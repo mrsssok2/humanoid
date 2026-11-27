@@ -70,6 +70,7 @@ def test_far_start_pose_is_not_a_refusal(sf, t2m):
     """Starting far from the clip's first frame is handled by the executor's approach move, not refused."""
     start = dict.fromkeys(UPPER_BODY_JOINTS, 0.0)
     start["left_shoulder_pitch_joint"] = -2.5
+    start["left_elbow_joint"] = 1.5     # straight arm raised forward-up: far from the clip start, but collision-free
     assert sf.check(t2m.generate("bow").clip, start=start).ok
 
 

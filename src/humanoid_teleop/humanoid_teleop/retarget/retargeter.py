@@ -416,3 +416,20 @@ class Retargeter:
             full = (np.pi / 2) * (0.6 if name == "thumb" else 1.0)
             out[name] = float(np.clip(np.mean(bends) / full, 0.0, 1.0))
         return out
+
+
+def solve_arm_directions(rt: "Retargeter", side: str, upper, fore, hand=None, palm=None, q_prev=None) -> dict:
+    """Public helper (used by the text-to-motion stub): joint angles for one arm from unit direction targets
+    in the torso frame (x forward, y left, z up). hand/palm optional (palm = out of the palm)."""
+    w = [rt.cfg.w_upper, rt.cfg.w_fore, rt.cfg.w_hand, rt.cfg.w_palm]
+    f = _unit(np.asarray(fore, float))
+    h = _unit(np.asarray(hand, float)) if hand is not None else f
+    if palm is None:
+        n, w[3] = np.zeros(3), 0.0
+    else:
+        p = np.asarray(palm, float)
+        n = _unit(p - np.dot(p, h) * h)
+    tgt = {"upper": _unit(np.asarray(upper, float)), "fore": f, "hand": h, "palm": n}
+    arm = rt.arms[side]
+    q, _ = arm.solve(tgt, w, None if q_prev is None else np.array([q_prev[k] for k in arm.names]))
+    return dict(zip(arm.names, map(float, q)))
