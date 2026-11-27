@@ -43,6 +43,9 @@ case "$1" in
           fail)  echo "[0.518s] ERROR:colcon:colcon build: Unable to order packages topologically:"; exit 1 ;;
           stdin) cat > /dev/null; echo "stdin reached EOF"; exit 1 ;;
           hang)  trap '' INT TERM; sleep 300 & echo $! >> "$FAKE_PIDS"; wait; wait ;;
+          big)   seq 1 200000; echo END-OF-BIG-OUTPUT; exit 0 ;;
+          exec)  while [ "$1" != -c ]; do shift; done; exec bash -c "$2" ;;   # run the step's real command
+                                                                             # against the fake ROS tools
         esac ;;
     esac ;;
 esac
@@ -196,3 +199,45 @@ def test_signal_stops_hung_step_within_5s(tree, sig, code, to_group):
 def test_build_step_checks_every_package():
     src = SCRIPT.read_text()
     assert "src/*/package.xml" in src or all(f.parent.name in src for f in REPO.glob("src/*/package.xml"))
+
+
+# ---------------------------------------------------------------- output capture (day-1 re-run: BrokenPipeError)
+FAKE_ROS = {
+    "colcon": "mkdir -p install && : > install/setup.bash && echo 'Summary: 8 packages finished'",
+    "xacro": "echo '<robot name=\"g1\"/>'",
+    "check_urdf": "echo 'robot name is: g1'; echo '---------- Successfully Parsed XML ---------------'",
+    # ros2 interface show prints far more than a pipe buffer, like the real one with nested messages
+    "ros2": 'case "$1 $2" in "pkg prefix") echo /opt/fake;; "interface show") seq 1 100000;; esac',
+}
+
+
+def test_step_with_lots_of_output_is_captured_whole(tree):
+    root, env = tree
+    p = start(root, env, "big", "01_build")
+    out = finish(p, 30)
+    assert p.returncode == 0 and "PASS 01_build" in out, out
+    log = (root / "docs/results/data/day1/01_build/console.log").read_text().splitlines()
+    assert log[-1] == "END-OF-BIG-OUTPUT" and "200000" in log
+
+
+def test_build_step_command_survives_long_tool_output(tree, tmp_path):
+    """The real 01_build command, run by fake docker against fake colcon / ros2 / xacro / check_urdf."""
+    root, env = tree
+    for name, body in FAKE_ROS.items():
+        _exe(tmp_path / "bin" / name, f"#!/usr/bin/env bash\n{body}\n")
+    home = tmp_path / "home"
+    home.mkdir()
+    (home / "humanoid").symlink_to(root)
+    p = start(root, dict(env, HOME=str(home)), "exec", "01_build")
+    out = finish(p, 30)
+    log = (root / "docs/results/data/day1/01_build/console.log").read_text()
+    assert "BrokenPipe" not in log and "Broken pipe" not in log, log[-2000:]
+    assert p.returncode == 0 and "PASS 01_build" in out, (out, log[-2000:])
+
+
+def test_no_early_exit_readers_under_pipefail():
+    """`cmd | head` / `cmd | grep -q` under pipefail: the reader exits early, cmd dies of EPIPE, the pipeline
+    fails (day 1: `ros2 interface show ... | head -3` failed 01_build after a good build)."""
+    import re
+    bad = [ln for ln in SCRIPT.read_text().splitlines() if re.search(r"\|\s*(head|grep -q|grep -m|sed [^|]*q)\b", ln)]
+    assert not bad, bad
