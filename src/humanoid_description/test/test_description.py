@@ -149,3 +149,56 @@ def test_mesh_paths_resolve(default):
         pytest.skip("meshes not fetched (scripts/fetch_meshes.sh)")
     missing = [f for f in files if not (MESHES / f.rsplit("/", 1)[1]).exists()]
     assert not missing, missing
+
+
+def _floats(s):
+    return np.array([float(x) for x in (s or "0 0 0").split()])
+
+
+def _rpy(r, p, y):
+    cr, sr, cp, sp, cy, sy = np.cos(r), np.sin(r), np.cos(p), np.sin(p), np.cos(y), np.sin(y)
+    return np.array([[cy * cp, cy * sp * sr - sy * cr, cy * sp * cr + sy * sr],
+                     [sy * cp, sy * sp * sr + cy * cr, sy * sp * cr - cy * sr],
+                     [-sp, cp * sr, cp * cr]])
+
+
+def test_collision_primitives_sane_size(default):
+    """Found by review: a mesh with scale="0.001" became a 178 m cylinder. Nothing on G1+ exceeds 1 m."""
+    for link in default.findall("link"):
+        for c in link.findall("collision"):
+            g = c.find("geometry")[0]
+            dims = ([float(x) for x in g.get("size").split()] if g.tag == "box" else
+                    [float(g.get("radius")) * 2, float(g.get("length"))] if g.tag == "cylinder" else
+                    [float(g.get("radius")) * 2])
+            assert max(dims) < 1.0 and min(dims) > 0, (link.get("name"), g.tag, dims)
+
+
+def test_collision_primitives_cover_meshes(upstream, default):
+    """Every vertex of each upstream collision mesh (with its origin AND scale) lies inside the primitive."""
+    if not any(MESHES.glob("*.STL")):
+        pytest.skip("meshes not fetched")
+    import struct
+    gen = {l.get("name"): l for l in default.findall("link")}
+    for link in upstream.findall("link"):
+        col = link.find("collision")
+        mesh = None if col is None else col.find("geometry/mesh")
+        if mesh is None:
+            continue
+        b = (MESHES / Path(mesh.get("filename")).name).read_bytes()
+        n = struct.unpack_from("<I", b, 80)[0]
+        V = np.frombuffer(b, np.dtype([("n", "<f4", 3), ("v", "<f4", (3, 3)), ("a", "<u2")]), n, 84)["v"]
+        V = V.reshape(-1, 3).astype(float) * _floats(mesh.get("scale") or "1 1 1")
+        o = col.find("origin")
+        if o is not None:
+            V = V @ _rpy(*_floats(o.get("rpy"))).T + _floats(o.get("xyz"))
+        g = gen[link.get("name")].find("collision")
+        go = g.find("origin")
+        L = (V - _floats(go.get("xyz"))) @ _rpy(*_floats(go.get("rpy")))
+        prim = g.find("geometry")[0]
+        tol = 1e-5
+        if prim.tag == "box":
+            inside = np.all(np.abs(L) <= _floats(prim.get("size")) / 2 + tol, axis=1)
+        else:
+            inside = (np.hypot(L[:, 0], L[:, 1]) <= float(prim.get("radius")) + tol) & \
+                     (np.abs(L[:, 2]) <= float(prim.get("length")) / 2 + tol)
+        assert inside.mean() == 1.0, (link.get("name"), inside.mean())
