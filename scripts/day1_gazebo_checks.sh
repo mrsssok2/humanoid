@@ -29,6 +29,7 @@ camera_mirror: false
 camera_use_hands: false
 camera_use_torso: false
 camera_use_head: false
+camera_unflip_mirrored_frames: false
 command_mode: true
 teach_mode: true
 voice_editing: true

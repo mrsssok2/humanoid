@@ -3,6 +3,8 @@
 The target goes to the safety node (stream gate), never to a controller. header.stamp of the target is the
 HumanPose receive stamp, so the safety node can drop stale targets and measure latency. Feature flags:
 camera_mode (required), camera_mirror / camera_use_torso / camera_use_head / camera_use_hands (options).
+Frames flagged `mirrored` (flipped before inference) are dropped unless camera_unflip_mirrored_frames is on
+(humanoid_teleop.pose_input), so a flipping sender can never swap the robot's arms.
 Not run yet; the retargeting core is host-tested (synthetic poses only).
 """
 import numpy as np
@@ -11,6 +13,7 @@ from rclpy.node import Node
 from sensor_msgs.msg import JointState
 
 from humanoid_interfaces.msg import HumanPose
+from humanoid_teleop.pose_input import prepare_pose
 from humanoid_teleop.retarget import RetargetConfig, Retargeter
 
 
@@ -38,7 +41,8 @@ class TeleopNode(Node):
             min_cutoff=g("min_cutoff"), beta=g("beta")))
         self.pub = self.create_publisher(JointState, "/humanoid/teleop/target", 5)
         self.create_subscription(HumanPose, "/humanoid/human_pose", self._on_pose, 5)
-        self.n, self.invalid = 0, 0
+        self.unflip = flags.get("camera_unflip_mirrored_frames", False)
+        self.n, self.invalid, self.dropped_mirrored = 0, 0, 0
 
     def _on_pose(self, m: HumanPose):
         if not m.valid or not m.has_pose or len(m.pose_world) != 33:
@@ -47,8 +51,15 @@ class TeleopNode(Node):
         if m.has_left_hand or m.has_right_hand:
             hands = {"left": _arr(m.left_hand) if m.has_left_hand else None,
                      "right": _arr(m.right_hand) if m.has_right_hand else None}
-        res = self.rt.retarget(_arr(m.pose_world), visibility=np.array(m.pose_visibility, float), t=m.t_capture,
-                               hands=hands)
+        prep = prepare_pose(_arr(m.pose_world), np.array(m.pose_visibility, float), hands, m.mirrored, self.unflip)
+        if prep is None:
+            self.dropped_mirrored += 1
+            if self.dropped_mirrored in (1, 100) or self.dropped_mirrored % 1000 == 0:
+                self.get_logger().warn(f"dropped {self.dropped_mirrored} mirrored frames (sender flips before "
+                                       "inference; set camera_unflip_mirrored_frames to accept them)")
+            return
+        pose, vis, hands = prep
+        res = self.rt.retarget(pose, visibility=vis, t=m.t_capture, hands=hands)
         if not (res.valid["left_arm"] or res.valid["right_arm"]):
             self.invalid += 1
             return

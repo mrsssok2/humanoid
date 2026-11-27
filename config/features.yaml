@@ -4,6 +4,7 @@ camera_mirror: false        # robot mirrors the user instead of copying anatomic
 camera_use_hands: false     # use MediaPipe Hands landmarks for wrist + finger curl
 camera_use_torso: false     # drive waist yaw/roll/pitch from shoulders vs hips
 camera_use_head: false      # drive neck pitch/yaw (G1+ only)
+camera_unflip_mirrored_frames: false  # accept frames flipped before inference (undo the flip); off = drop them
 command_mode: false         # voice -> Whisper -> LLM plan -> text-to-motion -> retarget
 teach_mode: false           # record / name / replay moves by voice
 voice_editing: false        # "faster", "only left hand", ...
