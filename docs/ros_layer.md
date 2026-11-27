@@ -72,7 +72,7 @@ day-1 script steps and thresholds. **204 host tests pass.**
 3. JTC streaming at 50 Hz with single points may jitter. The fallback is to activate
    `upper_body_position_controller` for camera mode (switch controllers on a mode change).
 4. Python 3.12 / numpy 1.26 in the image vs 3.14 / 2.x on the host: step 02 exists for this.
-5. `humanoid_bringup.flags` default path in an installed workspace: covered by `HUMANOID_FLAGS` (compose +
+5. `humanoid_common.flags` default path in an installed workspace: covered by `HUMANOID_FLAGS` (compose +
    launch), but other entry points may forget it.
 6. Sim time vs wall time: stale checks and latency use the node clock (sim time in Gazebo). With RTF < 1
    these numbers stretch.

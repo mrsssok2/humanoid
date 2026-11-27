@@ -33,7 +33,7 @@ LATCHED = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
 class BrainNode(Node):
     def __init__(self):
         super().__init__("brain_node")
-        from humanoid_bringup.flags import load_flags
+        from humanoid_common.flags import load_flags
         self.declare_parameter("library_path", str(Path.home() / ".humanoid/moves.db"))
         self.declare_parameter("confirm_timeout_s", 3.0)
         self.declare_parameter("llm", "none")

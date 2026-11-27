@@ -24,7 +24,7 @@ from os import PathLike
 import numpy as np
 
 from . import landmarks as L
-from .kinematics import URDFModel
+from humanoid_common.kinematics import URDFModel
 from .one_euro import OneEuroFilter
 
 ARM_JOINTS = ("shoulder_pitch", "shoulder_roll", "shoulder_yaw", "elbow", "wrist_roll", "wrist_pitch", "wrist_yaw")

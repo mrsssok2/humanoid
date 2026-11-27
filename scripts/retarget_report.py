@@ -13,7 +13,7 @@ from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT / "src/humanoid_teleop"), str(ROOT / "src/humanoid_teleop/test")]
+sys.path[:0] = [str(ROOT / "src/humanoid_common"), str(ROOT / "src/humanoid_teleop"), str(ROOT / "src/humanoid_teleop/test")]
 import synthetic_poses as sp  # noqa: E402
 from humanoid_teleop.retarget import RetargetConfig, Retargeter, URDFModel  # noqa: E402
 

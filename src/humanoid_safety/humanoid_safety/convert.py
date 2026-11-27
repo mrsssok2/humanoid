@@ -9,7 +9,7 @@ def clip_to_points(clip):
 
 
 def points_to_clip(joint_names, points):
-    from humanoid_brain.motion import Clip
+    from humanoid_common.clip import Clip
     return Clip(list(joint_names), np.array([t for _, t in points]), np.array([q for q, _ in points]))
 
 

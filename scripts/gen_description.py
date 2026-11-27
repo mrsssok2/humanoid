@@ -31,7 +31,7 @@ LEG = re.compile(r"_(hip|knee|ankle)_")
 ARM = ["shoulder_pitch", "shoulder_roll", "shoulder_yaw", "elbow", "wrist_roll", "wrist_pitch", "wrist_yaw"]
 CONTROLLED = ([f"{s}_{j}_joint" for s in ("left", "right") for j in ARM]
               + ["waist_yaw_joint", "waist_roll_joint", "waist_pitch_joint", "neck_pitch_joint", "neck_yaw_joint"])
-sys.path.insert(0, str(ROOT / "src/humanoid_teleop"))
+sys.path[:0] = [str(ROOT / "src/humanoid_common"), str(ROOT / "src/humanoid_teleop")]
 from humanoid_teleop.retarget.kinematics import URDFModel, rpy_to_matrix  # noqa: E402
 
 

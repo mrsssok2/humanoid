@@ -24,11 +24,11 @@ def _arr(points):
 class TeleopNode(Node):
     def __init__(self):
         super().__init__("teleop_node")
-        from humanoid_bringup.flags import load_flags
+        from humanoid_common.flags import load_flags
         flags = load_flags()
         if not flags.get("camera_mode"):
             raise SystemExit("camera_mode flag is off (config/features.yaml / HUMANOID_FLAGS)")
-        from humanoid_safety.paths import G1PL_URDF
+        from humanoid_common.paths import G1PL_URDF
         self.declare_parameter("urdf_path", str(G1PL_URDF))
         self.declare_parameter("min_cutoff", 1.0)
         self.declare_parameter("beta", 0.3)

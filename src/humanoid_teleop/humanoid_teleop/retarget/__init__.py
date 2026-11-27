@@ -1,5 +1,5 @@
 """Camera-mode retargeting core: pure Python + numpy, no ROS imports."""
-from .kinematics import URDFModel
+from humanoid_common.kinematics import URDFModel
 from .one_euro import OneEuroFilter
 from .retargeter import RetargetConfig, Retargeter, RetargetResult
 

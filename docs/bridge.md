@@ -45,5 +45,5 @@ These numbers show the protocol and accounting are correct. They say nothing abo
 - The left/right hand labels from Holistic are expected to be anatomical on an un-flipped image. This
   must be confirmed in the first live run (`windows/README.md` checklist).
 - `landmark_bridge_node.py` and `humanoid_interfaces` have not been built (no ROS on the prep host).
-- `humanoid_bringup.flags` finds `config/features.yaml` relative to the source tree. In an installed
+- `humanoid_common.flags` (alias `humanoid_bringup.flags`) finds `config/features.yaml` relative to the source tree. In an installed
   colcon workspace, set `HUMANOID_FLAGS=/path/to/features.yaml`.

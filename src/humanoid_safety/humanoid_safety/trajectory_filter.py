@@ -16,9 +16,9 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from humanoid_brain.motion import Clip
+from humanoid_common.clip import Clip
 from .config import SafetyConfig, load_safety_config
-from .paths import G1PL_URDF
+from humanoid_common.paths import G1PL_URDF
 
 _ARM = ["shoulder_pitch", "shoulder_roll", "shoulder_yaw", "elbow", "wrist_roll", "wrist_pitch", "wrist_yaw"]
 UPPER_BODY_JOINTS = tuple([f"{s}_{j}_joint" for s in ("left", "right") for j in _ARM]
@@ -82,7 +82,7 @@ def seg_seg_distance(p1, q1, p2, q2):
 
 class SafetyFilter:
     def __init__(self, urdf=G1PL_URDF, config: SafetyConfig | str | None = None):
-        from humanoid_teleop.retarget.kinematics import URDFModel
+        from humanoid_common.kinematics import URDFModel
         self.config = (config if isinstance(config, SafetyConfig)
                        else _DEFAULT if config is None else load_safety_config(config, known_joints=UPPER_BODY_JOINTS))
         self.model = URDFModel(urdf)

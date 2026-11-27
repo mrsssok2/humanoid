@@ -15,7 +15,7 @@ import unicodedata
 from dataclasses import dataclass
 from os import PathLike
 
-from .clip import Clip
+from humanoid_common.clip import Clip
 
 SCHEMA_VERSION = 1
 _NAME_RE = re.compile(r"^[a-z0-9][a-z0-9 _-]{0,63}$")

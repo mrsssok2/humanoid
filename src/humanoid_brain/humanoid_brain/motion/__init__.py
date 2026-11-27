@@ -1,5 +1,5 @@
 """Motion clips, exact voice-edit ops, teach-mode recorder and SQLite library (pure Python + numpy)."""
-from .clip import Clip
+from humanoid_common.clip import Clip
 from .library import ClipExists, ClipInfo, ClipNotFound, InvalidName, MotionLibrary, normalize_name
 from .ops import (GROUPS, Amplitude, EditStack, Loop, Mask, Mirror, Op, Reverse, Speed, Trim, blend,
                   joints_in_groups, mirror_name, mirror_sign, op_from_dict, sequence)

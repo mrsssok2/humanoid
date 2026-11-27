@@ -30,7 +30,7 @@ from trajectory_msgs.msg import JointTrajectory, JointTrajectoryPoint
 from humanoid_safety.arbiter import TickInbox
 from humanoid_safety.config import DEFAULT_SAFETY_CONFIG
 from humanoid_safety.convert import clip_to_points, points_to_clip, sec_to_duration
-from humanoid_safety.paths import G1PL_URDF
+from humanoid_common.paths import G1PL_URDF
 from humanoid_safety.stream_gate import StreamGate
 from humanoid_safety.tracker import TrajectoryTracker
 from humanoid_safety.trajectory_filter import UPPER_BODY_JOINTS, SafetyFilter

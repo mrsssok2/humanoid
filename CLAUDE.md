@@ -25,7 +25,12 @@
 - `src/humanoid_description` — G1+ (31-DoF): `urdf/upstream/` (unmodified), `urdf/g1_plus.urdf.xacro` (top level,
   fixed base default on) + pieces **generated** by `scripts/gen_description.py` (never hand-edit those). See docs/description.md.
 - `src/humanoid_interfaces` — messages (`HumanPose.msg`).
-- `src/humanoid_bringup` — launch files, `flags.py` reader for `config/features.yaml`.
+- `src/humanoid_common` — bottom of the package graph (imports no other humanoid package): `flags.py` reader for
+  `config/features.yaml`, `clip.py` (Clip), `kinematics.py` (URDFModel), `paths.py` (G1PL_URDF). Old import paths
+  (`humanoid_bringup.flags`, `humanoid_brain.motion.clip`, `humanoid_teleop.retarget.kinematics`, `humanoid_safety.paths`)
+  are aliases. Dependencies point one way: common ← teleop / safety / control; brain → safety, teleop; bringup → all.
+  No cycles (`src/humanoid_common/test/test_package_graph.py`); declare every cross-package import in `package.xml`.
+- `src/humanoid_bringup` — launch files only (the top: nothing depends on it).
 - `src/humanoid_control` — `config/controllers.yaml` (generated), command arbitration (later).
 - `src/humanoid_teleop` — camera mode. `humanoid_teleop/retarget/` is **pure Python + numpy** (no rclpy):
   MediaPipe world landmarks -> joint angles via direction-matching IK on the real URDF chain.

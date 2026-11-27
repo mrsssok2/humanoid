@@ -17,7 +17,7 @@ LATCHED = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
 class ModeManagerNode(Node):
     def __init__(self):
         super().__init__("mode_manager")
-        from humanoid_bringup.flags import load_flags
+        from humanoid_common.flags import load_flags
         self.declare_parameter("initial_mode", "idle")
         self.mm = ModeManager(load_flags(), initial="idle")
         self.p_mode = self.create_publisher(String, "/humanoid/mode", LATCHED)

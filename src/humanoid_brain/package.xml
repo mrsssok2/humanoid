@@ -7,7 +7,7 @@
   <maintainer email="maintainer@example.com">S. Mahadev</maintainer>
   <license>Apache-2.0</license>
   <exec_depend>rclpy</exec_depend>
-  <exec_depend>humanoid_bringup</exec_depend>
+  <exec_depend>humanoid_common</exec_depend>
   <exec_depend>humanoid_safety</exec_depend>
   <exec_depend>builtin_interfaces</exec_depend>
   <exec_depend>trajectory_msgs</exec_depend>

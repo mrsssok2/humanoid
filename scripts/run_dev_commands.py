@@ -8,7 +8,7 @@ from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT / "src/humanoid_brain"), str(ROOT / "src/humanoid_teleop"), str(ROOT / "src/humanoid_safety")]
+sys.path[:0] = [str(ROOT / "src/humanoid_common"), str(ROOT / "src/humanoid_brain"), str(ROOT / "src/humanoid_teleop"), str(ROOT / "src/humanoid_safety")]
 from humanoid_brain.agent.devsuite import run_suite  # noqa: E402
 
 ap = argparse.ArgumentParser()

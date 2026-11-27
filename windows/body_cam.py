@@ -27,9 +27,10 @@ import time
 import numpy as np
 
 _here = pathlib.Path(__file__).resolve().parent
-for cand in (_here.parent / "src" / "humanoid_teleop", _here / "src" / "humanoid_teleop"):
-    if (cand / "humanoid_teleop" / "bridge").is_dir():
-        sys.path.insert(0, str(cand))
+for src in (_here.parent / "src", _here / "src"):
+    if (src / "humanoid_teleop" / "humanoid_teleop" / "bridge").is_dir():
+        # humanoid_teleop.retarget imports URDFModel from humanoid_common (copied along with the whole repo)
+        sys.path[:0] = [str(src / "humanoid_teleop"), str(src / "humanoid_common")]
         break
 from humanoid_teleop.bridge import protocol as P  # noqa: E402
 from humanoid_teleop.retarget.one_euro import OneEuroFilter  # noqa: E402

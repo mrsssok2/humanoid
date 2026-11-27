@@ -21,7 +21,7 @@ import re
 
 import numpy as np
 
-from .clip import Clip
+from humanoid_common.clip import Clip
 
 # ------------------------------------------------------------------ joint groups
 _GROUP_PATTERNS = {

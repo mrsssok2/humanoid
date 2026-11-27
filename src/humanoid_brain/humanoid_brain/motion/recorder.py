@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from .clip import Clip
+from humanoid_common.clip import Clip
 
 
 class ClipRecorder:

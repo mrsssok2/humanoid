@@ -32,7 +32,7 @@ class LandmarkBridge(Node):
         self.declare_parameter("stats_period", 5.0)
         self.declare_parameter("ignore_flags", False)
         if not self.get_parameter("ignore_flags").value:
-            from humanoid_bringup.flags import enabled
+            from humanoid_common.flags import enabled
             if not enabled("camera_mode"):
                 raise SystemExit("camera_mode flag is off (config/features.yaml); set it or pass ignore_flags:=true")
         g = lambda n: self.get_parameter(n).value  # noqa: E731
