@@ -36,7 +36,10 @@
   constrained-JSON picker, rule router, FakeLLM, MockRobot. `safety.py`: trajectory filter (limits,
   speed, capsule self-collision). `t2m.py`: text-to-motion seam + built-in stub. See docs/brain.md.
   `suites/dev_commands.yaml` is the DEV set (not held-out); the user's blind suite stays out of view.
-- `src/humanoid_safety` — limits / rate / self-collision / balance filter + red-team suite (later).
+- `src/humanoid_safety` — the LAST gate: `trajectory_filter.py` (limits, speed, capsule self-collision),
+  `stream_gate.py`, `tracker.py`, `safety_node.py` (only publisher to the controller). See docs/ros_layer.md.
+- `docker/ros/Dockerfile` + `compose.yaml` — image `humanoid/ros:jazzy` (never reuse/modify gurdy images).
+  `scripts/day1_gazebo_checks.sh` — day-1 checks, thresholds pre-registered in `docs/day1_thresholds.yaml`.
 - `third_party/` — git-ignored clones of upstream repos (sparse).
 - `docs/plan.md` — stages, risks, prior work. `docs/model_choice.md` — why G1+.
 
@@ -45,7 +48,8 @@
 python3 -m venv .venv && .venv/bin/pip install -r requirements-host.txt
 .venv/bin/python -m pytest            # runs every package's pure-Python tests
 ```
-ROS-dependent code must import `rclpy` only in `*_node.py` files so the cores stay host-testable.
+ROS-dependent code must import `rclpy` only in `*_node.py` files so the cores stay host-testable
+(enforced by `src/humanoid_bringup/test/test_static_ros_layer.py`).
 
 ## Conventions
 - Robot frame: x forward, y left, z up (REP-103). Angles in radians internally, degrees only in logs/docs.

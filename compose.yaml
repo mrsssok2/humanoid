@@ -1,0 +1,53 @@
+# Humanoid (Project 5). One image, two services. Run ONE at a time (CLAUDE.md rule 4; the GPU is shared).
+#   docker compose build sim                     # first time (see docker/README.md for size / time)
+#   docker compose run --rm sim bash             # shell; colcon build; ros2 launch humanoid_bringup sim.launch.py
+#   docker compose run --rm mock bash            # no Gazebo, no GPU: mock hardware (mock:=true)
+#   scripts/day1_gazebo_checks.sh list           # the day-1 checks
+name: humanoid
+
+x-common: &common
+  image: humanoid/ros:jazzy
+  volumes:
+    - .:/home/ubuntu/humanoid
+  mem_limit: 6g
+  init: true
+  stdin_open: true
+  tty: true
+
+x-env: &env
+  ROS_DOMAIN_ID: ${ROS_DOMAIN_ID:-43}                       # != Gurdy's 42
+  ROS_AUTOMATIC_DISCOVERY_RANGE: ${ROS_DISCOVERY_RANGE:-LOCALHOST}
+  HUMANOID_FLAGS: ${HUMANOID_FLAGS:-/home/ubuntu/humanoid/config/features.yaml}
+
+services:
+  sim:
+    <<: *common
+    build:
+      context: docker/ros
+    environment:
+      <<: *env
+      DISPLAY: ${DISPLAY:-:0}
+      WAYLAND_DISPLAY: ${WAYLAND_DISPLAY:-wayland-0}
+      XDG_RUNTIME_DIR: /mnt/wslg/runtime-dir
+      PULSE_SERVER: unix:/mnt/wslg/PulseServer
+      LD_LIBRARY_PATH: /usr/lib/wsl/lib
+      GALLIUM_DRIVER: ${GZ_GALLIUM_DRIVER:-d3d12}               # llvmpipe = CPU rendering fallback
+      MESA_D3D12_DEFAULT_ADAPTER_NAME: ${GPU_ADAPTER:-NVIDIA}
+      QT_QPA_PLATFORM: xcb
+      QT_X11_NO_MITSHM: "1"
+    devices:
+      - /dev/dxg
+    volumes:
+      - .:/home/ubuntu/humanoid
+      - /mnt/wslg:/mnt/wslg
+      - /mnt/wslg/.X11-unix:/tmp/.X11-unix
+      - /usr/lib/wsl:/usr/lib/wsl:ro
+    ports:
+      - "9871:9871/udp"          # landmark bridge: Windows body_cam.py -> 127.0.0.1:9871
+    command: ["bash"]
+
+  mock:
+    <<: *common
+    environment:
+      <<: *env
+    command: ["bash"]

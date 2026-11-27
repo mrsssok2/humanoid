@@ -1,0 +1,164 @@
+#!/usr/bin/env bash
+# Humanoid day-1 Gazebo / ROS checks, in order. Written 2026-11-27, NOT run yet.
+#
+#   scripts/day1_gazebo_checks.sh list             # show the steps
+#   scripts/day1_gazebo_checks.sh all              # every step in order (stops at the first FAIL of a [gate] step)
+#   scripts/day1_gazebo_checks.sh 04_spawn         # one step (several may be given)
+#   scripts/day1_gazebo_checks.sh stop             # remove the check container
+#
+# Every step: headless (gui:=false), ONE container at a time (name humanoid_day1), a hard timeout, its own log
+# directory docs/results/data/day1/<step>/ (console.log, launch.log, probe JSON) and exactly one line
+# 'PASS <step> ...' / 'FAIL <step> ...' / 'SKIP <step> ...' appended to docs/results/data/day1/summary.txt.
+# Thresholds are pre-registered in docs/day1_thresholds.yaml. Nothing else may run in Docker (checked: the GPU
+# and RAM are shared with other projects, CLAUDE.md rule 4).
+set -uo pipefail
+cd "$(dirname "$0")/.."
+OUT=docs/results/data/day1
+SUMMARY=$OUT/summary.txt
+NAME=humanoid_day1
+mkdir -p "$OUT"
+
+STEPS=(01_build 02_unit_in_image 03_mock_hw 04_spawn 05_builtin_clips 06_pose_stream 07_safety_gate 08_stop 09_rtf)
+GATES=" 01_build 03_mock_hw 04_spawn "        # a FAIL here stops `all`
+
+# day-1 flags: the committed config/features.yaml stays all-off; this local copy turns on what the checks need
+FLAGS=$OUT/flags_day1.yaml
+cat > "$FLAGS" <<'YAML'
+camera_mode: true
+camera_mirror: false
+camera_use_hands: false
+camera_use_torso: false
+camera_use_head: false
+command_mode: true
+teach_mode: true
+voice_editing: true
+vision_commands: false
+dance_mode: false
+rl_balance_policy: false
+prosthetic_hand_link: false
+YAML
+
+cleanup() { docker rm -f "$NAME" >/dev/null 2>&1 || true; }
+trap 'echo "interrupted: removing $NAME"; cleanup; exit 130' INT TERM
+
+result() {   # result STEP STATUS MESSAGE
+  echo "$2 $1 $(date '+%F %T') $3" | tee -a "$SUMMARY"
+}
+
+# run_in STEP TIMEOUT_S SERVICE 'bash commands inside the container (repo at ~/humanoid, workspace sourced)'
+run_in() {
+  local step=$1 tmo=$2 svc=$3 cmd=$4 dir=$OUT/$1
+  rm -rf "$dir"; mkdir -p "$dir"
+  if docker ps --format '{{.Names}}' | grep -q .; then
+    echo "other containers are running:"; docker ps --format '  {{.Names}}'
+    result "$step" FAIL "not started: docker ps not empty (one heavy job at a time)"; return 1
+  fi
+  timeout --signal=INT "$tmo" docker compose run --rm -T --name "$NAME" "$svc" bash -c "
+    set -o pipefail; cd ~/humanoid; set +u; source install/setup.bash 2>/dev/null || true
+    export HUMANOID_FLAGS=\$HOME/humanoid/$FLAGS STEP_DIR=\$HOME/humanoid/$dir
+    $cmd" > "$dir/console.log" 2>&1
+  local rc=$?
+  cleanup
+  [ $rc -eq 124 ] && echo "TIMEOUT after ${tmo}s" >> "$dir/console.log"
+  return $rc
+}
+
+# start the stack in the background inside the container and wait until /joint_states flows
+SIM_UP='(ros2 launch humanoid_bringup sim.launch.py gui:=false flags_file:=$HUMANOID_FLAGS $LAUNCH_ARGS > $STEP_DIR/launch.log 2>&1 &)
+  for i in $(seq 1 90); do timeout 3 ros2 topic echo --once /joint_states >/dev/null 2>&1 && break; sleep 2; done
+  sleep 5
+  ros2 control list_controllers 2>&1 | tee $STEP_DIR/controllers.txt'
+
+probe_result() {   # probe_result STEP  -> turns the probe's PASS/FAIL line into the summary line
+  local l; l=$(grep -E "^(PASS|FAIL) " "$OUT/$1/console.log" | tail -1)
+  case $l in PASS*) result "$1" PASS "${l#PASS }";; FAIL*) result "$1" FAIL "${l#FAIL }"; return 1;;
+             *) result "$1" FAIL "no probe result (see console.log / launch.log)"; return 1;; esac
+}
+
+step_01_build() {      # [gate] workspace builds; xacro expands (fixed + floating, gz + mock); check_urdf is happy
+  run_in 01_build 1800 sim '
+    colcon build --symlink-install --event-handlers console_cohesion+ 2>&1 | tail -30 && source install/setup.bash &&
+    X=$(ros2 pkg prefix humanoid_description)/share/humanoid_description/urdf/g1_plus.urdf.xacro &&
+    xacro $X > $STEP_DIR/fixed.urdf && xacro $X fixed_base:=false > $STEP_DIR/floating.urdf &&
+    xacro $X sim:=mock > $STEP_DIR/mock.urdf && check_urdf $STEP_DIR/fixed.urdf | tail -3 &&
+    check_urdf $STEP_DIR/floating.urdf | tail -3 &&
+    for p in humanoid_interfaces humanoid_description humanoid_bringup humanoid_control humanoid_teleop humanoid_brain humanoid_safety; do
+      ros2 pkg prefix $p >/dev/null || { echo "MISSING $p"; exit 1; }; done &&
+    ros2 interface show humanoid_interfaces/msg/HumanPose | head -3'
+  if [ $? -eq 0 ]; then result 01_build PASS "built 7 packages, URDFs valid (fixed/floating/mock), HumanPose generated"
+  else result 01_build FAIL "see $OUT/01_build/console.log"; return 1; fi
+}
+
+step_02_unit_in_image() {   # the whole host suite again inside the image (Python 3.12, numpy 1.26 instead of 3.14 / 2.x)
+  run_in 02_unit_in_image 900 sim 'python3 -m pytest -q 2>&1 | tail -15'
+  local s; s=$(grep -E "[0-9]+ (passed|failed)" "$OUT/02_unit_in_image/console.log" | tail -1)
+  if grep -qE "[0-9]+ failed|[0-9]+ errors?" "$OUT/02_unit_in_image/console.log" || [ -z "$s" ]; then
+    result 02_unit_in_image FAIL "${s:-no pytest summary} $(grep ^FAILED "$OUT/02_unit_in_image/console.log" | head -5 | tr '\n' ' ')"
+  else result 02_unit_in_image PASS "$s"; fi
+}
+
+step_03_mock_hw() {    # [gate] mock hardware (no Gazebo): controllers active, brain -> safety -> JTC loop runs every clip
+  LAUNCH_ARGS="mock:=true" run_in 03_mock_hw 600 mock "$SIM_UP
+    grep -q 'upper_body_trajectory_controller.*active' \$STEP_DIR/controllers.txt || { echo 'FAIL mock: trajectory controller not active'; exit 1; }
+    grep -q 'joint_state_broadcaster.*active' \$STEP_DIR/controllers.txt || { echo 'FAIL mock: joint_state_broadcaster not active'; exit 1; }
+    python3 scripts/day1_probe.py clips \$STEP_DIR/clips.json"
+  probe_result 03_mock_hw
+}
+
+step_04_spawn() {      # [gate] Gazebo: G1+ spawns welded at the pelvis, controllers active, holds still
+  LAUNCH_ARGS="" run_in 04_spawn 600 sim "$SIM_UP
+    grep -q 'upper_body_trajectory_controller.*active' \$STEP_DIR/controllers.txt || { echo 'FAIL trajectory controller not active'; exit 1; }
+    grep -q 'upper_body_position_controller.*inactive' \$STEP_DIR/controllers.txt || echo 'note: position controller not loaded inactive'
+    python3 scripts/day1_probe.py spawn \$STEP_DIR/spawn.json"
+  probe_result 04_spawn
+}
+
+step_05_builtin_clips() {   # every built-in clip via /humanoid/text; tracking error per clip vs the commanded trajectory
+  LAUNCH_ARGS="" run_in 05_builtin_clips 900 sim "$SIM_UP
+    python3 scripts/day1_probe.py clips \$STEP_DIR/clips.json"
+  probe_result 05_builtin_clips
+}
+
+step_06_pose_stream() {     # camera mode: synthetic HMN1 stream -> bridge -> teleop -> safety gate -> JTC; latency + tracking
+  LAUNCH_ARGS="" run_in 06_pose_stream 600 sim "$SIM_UP
+    python3 scripts/day1_probe.py stream \$STEP_DIR/stream.json"
+  probe_result 06_pose_stream
+}
+
+step_07_safety_gate() {     # unsafe trajectories straight to /humanoid/cmd/brain are rejected, nothing reaches the controller
+  LAUNCH_ARGS="brain:=false teleop:=false" run_in 07_safety_gate 300 sim "$SIM_UP
+    python3 scripts/day1_probe.py safety \$STEP_DIR/safety.json"
+  probe_result 07_safety_gate
+}
+
+step_08_stop() {            # /humanoid/stop mid-dance: cancelled event, joints settle fast
+  LAUNCH_ARGS="" run_in 08_stop 300 sim "$SIM_UP
+    python3 scripts/day1_probe.py stop \$STEP_DIR/stop.json"
+  probe_result 08_stop
+}
+
+step_09_rtf() {             # Gazebo real-time factor with the model loaded (headless)
+  LAUNCH_ARGS="brain:=false teleop:=false" run_in 09_rtf 300 sim "$SIM_UP
+    timeout 20 gz topic -e -t /stats -n 20 > \$STEP_DIR/stats.txt 2>&1
+    python3 - \$STEP_DIR/stats.txt <<'PY'
+import re, sys, yaml
+th = yaml.safe_load(open('docs/day1_thresholds.yaml'))['rtf_min']
+v = [float(x) for x in re.findall(r'real_time_factor:\s*([0-9.]+)', open(sys.argv[1]).read())]
+if not v: print('FAIL rtf no /stats messages'); sys.exit(1)
+m = sum(v) / len(v)
+print(('PASS' if m >= th else 'FAIL') + f' rtf mean {m:.2f} over {len(v)} msgs (>= {th})')
+PY"
+  probe_result 09_rtf
+}
+
+case "${1:-list}" in
+  list) printf '%s\n' "${STEPS[@]}" ;;
+  stop) cleanup; echo "removed $NAME (if it was running)" ;;
+  all)
+    echo "=== day1 all $(date '+%F %T') ===" >> "$SUMMARY"
+    for s in "${STEPS[@]}"; do
+      echo ">>> $s"
+      if ! "step_$s" && [[ $GATES == *" $s "* ]]; then echo "gate $s failed: stopping"; break; fi
+    done ;;
+  *) for s in "$@"; do "step_$s"; done ;;
+esac

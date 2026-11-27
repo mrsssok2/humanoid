@@ -13,7 +13,7 @@ host-tested on synthetic poses. Nothing has been built with colcon or run in Gaz
 ## Host quick start (no ROS / GPU)
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -r requirements-host.txt
-.venv/bin/python -m pytest                       # 176 tests
+.venv/bin/python -m pytest                       # 204 tests
 .venv/bin/python scripts/retarget_report.py      # accuracy on synthetic poses
 scripts/fetch_meshes.sh                          # G1 meshes (BSD-3), ~111 MB, git-ignored
 ```

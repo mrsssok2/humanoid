@@ -19,5 +19,5 @@ setup(
     description="Camera mode: MediaPipe landmarks to robot joint retargeting",
     license="Apache-2.0",
     tests_require=["pytest"],
-    entry_points={"console_scripts": ["landmark_bridge = humanoid_teleop.landmark_bridge_node:main"]},
+    entry_points={"console_scripts": ["teleop_node = humanoid_teleop.teleop_node:main", "landmark_bridge = humanoid_teleop.landmark_bridge_node:main"]},
 )

@@ -1,0 +1,187 @@
+"""Safety node: the LAST gate before the controllers. Nothing else publishes to the controller.
+
+  in : /humanoid/teleop/target (sensor_msgs/JointState, stream)     -> StreamGate at `rate_hz`
+       /humanoid/cmd/brain     (trajectory_msgs/JointTrajectory, frame_id "task:<id>") -> TrajectoryFilter.prepare
+       /humanoid/mode (std_msgs/String, latched)  which source may drive (camera/teach: teleop, command: brain)
+       /humanoid/stop (std_msgs/Empty)            always obeyed: cancel + hold measured pose, block until a new mode
+       /joint_states
+  out: /upper_body_trajectory_controller/joint_trajectory
+       /humanoid/safety/events (std_msgs/String, JSON): {"id","status": accepted|rejected|done|aborted|cancelled,"reason"}
+       /humanoid/safety/stream_stats (std_msgs/String, JSON every 2 s): gate status counts, target->command latency
+Cores (host-tested): humanoid_safety.{trajectory_filter, stream_gate, tracker, convert}. Not run yet.
+"""
+import json
+import time
+from collections import Counter, deque
+
+import numpy as np
+import rclpy
+from builtin_interfaces.msg import Duration
+from rclpy.node import Node
+from rclpy.qos import DurabilityPolicy, QoSProfile
+from sensor_msgs.msg import JointState
+from std_msgs.msg import Empty, String
+from trajectory_msgs.msg import JointTrajectory, JointTrajectoryPoint
+
+from humanoid_safety.convert import clip_to_points, points_to_clip, sec_to_duration
+from humanoid_safety.paths import G1PL_URDF
+from humanoid_safety.stream_gate import StreamGate
+from humanoid_safety.tracker import TrajectoryTracker
+from humanoid_safety.trajectory_filter import UPPER_BODY_JOINTS, SafetyFilter
+
+LATCHED = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
+
+
+class SafetyNode(Node):
+    def __init__(self):
+        super().__init__("safety_node")
+        self.declare_parameter("urdf_path", str(G1PL_URDF))
+        self.declare_parameter("rate_hz", 50.0)
+        self.declare_parameter("stale_timeout", 0.3)
+        self.declare_parameter("done_tolerance", 0.05)
+        self.declare_parameter("settle_s", 1.5)
+        self.declare_parameter("controller_topic", "/upper_body_trajectory_controller/joint_trajectory")
+        g = lambda n: self.get_parameter(n).value  # noqa: E731
+        self.sf = SafetyFilter(g("urdf_path"))
+        self.gate = StreamGate(self.sf, g("rate_hz"), g("stale_timeout"))
+        self.mode, self.stopped = "idle", True
+        self.measured = dict.fromkeys(UPPER_BODY_JOINTS, 0.0)
+        self.have_state = False
+        self.cmd = None                       # last streaming command
+        self.target, self.target_t = None, None
+        self.task_id, self.tracker = None, None
+        self.counts, self.lat = Counter(), deque(maxlen=500)
+        self.pub = self.create_publisher(JointTrajectory, g("controller_topic"), 10)
+        self.ev = self.create_publisher(String, "/humanoid/safety/events", 20)
+        self.stats = self.create_publisher(String, "/humanoid/safety/stream_stats", 5)
+        self.create_subscription(JointState, "/joint_states", self._on_js, 20)
+        self.create_subscription(JointState, "/humanoid/teleop/target", self._on_target, 5)
+        self.create_subscription(JointTrajectory, "/humanoid/cmd/brain", self._on_brain, 5)
+        self.create_subscription(String, "/humanoid/mode", self._on_mode, LATCHED)
+        self.create_subscription(Empty, "/humanoid/stop", self._on_stop, 10)
+        self.create_timer(1.0 / g("rate_hz"), self._tick)
+        self.create_timer(2.0, self._publish_stats)
+        self.get_logger().info("safety node up: blocking all motion until a mode is set")
+
+    # ------------------------------------------------------------------ helpers
+    def _now(self):
+        return self.get_clock().now().nanoseconds * 1e-9
+
+    def _event(self, tid, status, reason=""):
+        self.ev.publish(String(data=json.dumps({"id": tid, "status": status, "reason": reason})))
+
+    def _send(self, names, points):
+        msg = JointTrajectory()
+        msg.joint_names = list(names)
+        for q, t in points:
+            p = JointTrajectoryPoint(positions=list(q))
+            s, ns = sec_to_duration(t)
+            p.time_from_start = Duration(sec=s, nanosec=ns)
+            msg.points.append(p)
+        self.pub.publish(msg)
+
+    def _hold(self):
+        self._send(UPPER_BODY_JOINTS, [([self.measured[n] for n in UPPER_BODY_JOINTS], 0.2)])
+        self.cmd = dict(self.measured)
+
+    def _cancel_task(self, reason):
+        if self.tracker is not None and self.tracker.status == "running":
+            self.tracker.cancel()
+            self._event(self.task_id, "cancelled", reason)
+        self.tracker = None
+
+    # ------------------------------------------------------------------ callbacks
+    def _on_js(self, m):
+        for n, p in zip(m.name, m.position):
+            if n in self.measured:
+                self.measured[n] = float(p)
+        self.have_state = True
+
+    def _on_target(self, m):
+        self.target = {n: float(p) for n, p in zip(m.name, m.position)}
+        self.target_t = m.header.stamp.sec + m.header.stamp.nanosec * 1e-9
+
+    def _on_mode(self, m):
+        new = m.data
+        if new != self.mode:
+            self._cancel_task(f"mode changed to {new}")
+            if self.have_state:
+                self._hold()
+        self.mode, self.stopped = new, new == "idle"
+        self.cmd = dict(self.measured)
+        self.get_logger().info(f"mode -> {new}")
+
+    def _on_stop(self, _):
+        self.stopped = True
+        self._cancel_task("stopped")
+        if self.have_state:
+            self._hold()
+        self.get_logger().warn("STOP: holding measured pose until a new mode is set")
+
+    def _on_brain(self, m):
+        tid = None
+        if m.header.frame_id.startswith("task:"):
+            try:
+                tid = int(m.header.frame_id[5:])
+            except ValueError:
+                tid = None
+        if self.stopped or self.mode != "command":
+            return self._event(tid, "rejected", f"not accepting brain motion in mode {self.mode}"
+                               + (" (stopped)" if self.stopped else ""))
+        if not self.have_state:
+            return self._event(tid, "rejected", "no /joint_states yet")
+        try:
+            pts = [(list(p.positions), p.time_from_start.sec + p.time_from_start.nanosec * 1e-9) for p in m.points]
+            clip = points_to_clip(m.joint_names, pts)
+        except Exception as e:  # noqa: BLE001  malformed trajectory
+            return self._event(tid, "rejected", f"invalid trajectory: {e}")
+        traj, v = self.sf.prepare(clip, start=dict(self.measured))
+        if not v.ok:
+            return self._event(tid, "rejected", f"{v.rule}: {v.reason}")
+        self._cancel_task("replaced by a new motion")
+        names, points = clip_to_points(traj)
+        self._send(names, points)
+        self.task_id = tid
+        final = dict(zip(names, points[-1][0]))
+        self.tracker = TrajectoryTracker(final, self._now(), traj.duration, self.get_parameter("done_tolerance").value,
+                                         self.get_parameter("settle_s").value)
+        self._event(tid, "accepted")
+
+    # ------------------------------------------------------------------ periodic
+    def _tick(self):
+        now = self._now()
+        if self.tracker is not None:
+            st = self.tracker.update(now, self.measured)
+            if st in ("done", "aborted"):
+                reason = "" if st == "done" else f"tracking error {self.tracker.max_err:.3f} rad at the end"
+                self._event(self.task_id, st, reason)
+                self.tracker = None
+        if self.stopped or self.mode not in ("camera", "teach") or not self.have_state:
+            return
+        if self.cmd is None:
+            self.cmd = dict(self.measured)
+        out = self.gate.step(self.target, self.target_t, now, self.cmd)
+        self.counts[out.status] += 1
+        if out.status in ("ok", "clamped", "rate_limited"):
+            self._send(UPPER_BODY_JOINTS, [([out.command[n] for n in UPPER_BODY_JOINTS], 2.0 / self.get_parameter("rate_hz").value)])
+            self.cmd = out.command
+            if self.target_t is not None:
+                self.lat.append((now - self.target_t) * 1e3)
+
+    def _publish_stats(self):
+        lat = np.asarray(self.lat) if self.lat else np.array([np.nan])
+        self.stats.publish(String(data=json.dumps({"mode": self.mode, "stopped": self.stopped, "gate": dict(self.counts),
+                                                   "target_to_cmd_ms": {"p50": float(np.nanpercentile(lat, 50)),
+                                                                        "p95": float(np.nanpercentile(lat, 95)),
+                                                                        "n": int(len(self.lat))}})))
+
+
+def main():
+    rclpy.init()
+    node = SafetyNode()
+    try:
+        rclpy.spin(node)
+    except KeyboardInterrupt:
+        pass
+    node.destroy_node()
+    rclpy.try_shutdown()

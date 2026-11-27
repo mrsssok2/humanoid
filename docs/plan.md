@@ -10,6 +10,9 @@ Status as of 2026-11-27 (prep day; no Docker, Gazebo or GPU used):
   logic). 104 host tests in total. Still nothing launched in ROS or Gazebo.
 - Day 3 (light work): command-mode brain on a mock robot ([brain.md](brain.md)): agent graph, tools, picker,
   router, T2M stub, offline trajectory safety filter; dev set 45/45 (not held-out). 176 host tests.
+- Day 4 (light work): ROS 2 layer written, not built or run ([ros_layer.md](ros_layer.md)): image + compose,
+  teleop / brain / mode-manager / safety nodes, sim launch (Gazebo fixed pelvis or mock hardware),
+  day-1 check script with pre-registered thresholds. 204 host tests.
 
 ## Tech stack
 | layer | choice | runs on |

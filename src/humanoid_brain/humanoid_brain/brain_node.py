@@ -1,0 +1,103 @@
+"""Brain node: /humanoid/text (std_msgs/String) -> Agent (RosRobot backend) -> /humanoid/cmd/brain trajectories.
+
+Replies go to /humanoid/reply (String, JSON: reply, outcome, path, claims). Completion comes ONLY from
+/humanoid/safety/events; modes only from /humanoid/mode (mode manager). A stop phrase is acted on in the
+subscription callback itself (publishes /humanoid/stop immediately), even if the agent thread is busy waiting
+for a motion. Teach mode records /humanoid/teleop/target. No LLM yet (rule router); param `llm` reserved.
+Feature flags via HUMANOID_FLAGS. Not run yet; agent + RosRobot are host-tested.
+"""
+import json
+import queue
+import threading
+from pathlib import Path
+
+import rclpy
+from rclpy.callback_groups import ReentrantCallbackGroup
+from rclpy.executors import MultiThreadedExecutor
+from rclpy.node import Node
+from rclpy.qos import DurabilityPolicy, QoSProfile
+from sensor_msgs.msg import JointState
+from std_msgs.msg import Empty, String
+from trajectory_msgs.msg import JointTrajectory, JointTrajectoryPoint
+from builtin_interfaces.msg import Duration
+
+from humanoid_brain.agent import Agent
+from humanoid_brain.agent.guard import is_stop
+from humanoid_brain.agent.ros_backend import RosRobot
+from humanoid_brain.motion import MotionLibrary
+from humanoid_safety.convert import clip_to_points, sec_to_duration
+
+LATCHED = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
+
+
+class BrainNode(Node):
+    def __init__(self):
+        super().__init__("brain_node")
+        from humanoid_bringup.flags import load_flags
+        self.declare_parameter("library_path", str(Path.home() / ".humanoid/moves.db"))
+        self.declare_parameter("confirm_timeout_s", 3.0)
+        self.declare_parameter("llm", "none")
+        lib = Path(self.get_parameter("library_path").value)
+        lib.parent.mkdir(parents=True, exist_ok=True)
+        cg = ReentrantCallbackGroup()
+        self.p_traj = self.create_publisher(JointTrajectory, "/humanoid/cmd/brain", 5)
+        self.p_stop = self.create_publisher(Empty, "/humanoid/stop", 10)
+        self.p_mode = self.create_publisher(String, "/humanoid/mode_request", 5)
+        self.p_reply = self.create_publisher(String, "/humanoid/reply", 10)
+        self.robot = RosRobot(self._pub_traj, lambda: self.p_stop.publish(Empty()),
+                              lambda m: self.p_mode.publish(String(data=m)),
+                              confirm_timeout_s=self.get_parameter("confirm_timeout_s").value)
+        self.agent = Agent(self.robot, MotionLibrary(lib), llm=None, flags=load_flags())
+        self.create_subscription(String, "/humanoid/text", self._on_text, 10, callback_group=cg)
+        self.create_subscription(String, "/humanoid/safety/events",
+                                 lambda m: self.robot.on_event(json.loads(m.data)), 20, callback_group=cg)
+        self.create_subscription(String, "/humanoid/mode", lambda m: self.robot.on_mode(m.data), LATCHED, callback_group=cg)
+        self.create_subscription(JointState, "/joint_states",
+                                 lambda m: self.robot.on_joint_state(dict(zip(m.name, m.position))), 10, callback_group=cg)
+        self.create_subscription(JointState, "/humanoid/teleop/target", self._on_teleop, 10, callback_group=cg)
+        self.q: queue.Queue = queue.Queue()
+        threading.Thread(target=self._worker, daemon=True).start()
+        self.get_logger().info("brain node up (rule router, no LLM)")
+
+    def _pub_traj(self, task_id, traj):
+        names, pts = clip_to_points(traj)
+        msg = JointTrajectory()
+        msg.header.frame_id = f"task:{task_id}"
+        msg.joint_names = names
+        for q, t in pts:
+            s, ns = sec_to_duration(t)
+            msg.points.append(JointTrajectoryPoint(positions=q, time_from_start=Duration(sec=s, nanosec=ns)))
+        self.p_traj.publish(msg)
+
+    def _on_teleop(self, m):
+        t = m.header.stamp.sec + m.header.stamp.nanosec * 1e-9
+        self.robot.on_camera_joints(t, dict(zip(m.name, m.position)))
+
+    def _on_text(self, m):
+        if is_stop(m.data):
+            self.robot.stop()            # immediately, even if the worker is waiting on a motion
+        self.q.put(m.data)
+
+    def _worker(self):
+        while rclpy.ok():
+            text = self.q.get()
+            try:
+                r = self.agent.say(text)
+                out = {"text": text, "reply": r.reply, "outcome": r.outcome, "path": r.path, "claims": r.claims}
+            except Exception as e:  # noqa: BLE001
+                out = {"text": text, "reply": "Internal error; I did nothing.", "outcome": "failed", "error": str(e)}
+            self.p_reply.publish(String(data=json.dumps(out)))
+            self.get_logger().info(f"{text!r} -> {out['outcome']}: {out['reply']}")
+
+
+def main():
+    rclpy.init()
+    node = BrainNode()
+    ex = MultiThreadedExecutor(num_threads=4)
+    ex.add_node(node)
+    try:
+        ex.spin()
+    except KeyboardInterrupt:
+        pass
+    node.destroy_node()
+    rclpy.try_shutdown()

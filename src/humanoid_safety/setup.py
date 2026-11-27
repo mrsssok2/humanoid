@@ -19,5 +19,5 @@ setup(
     description="Safety filter between every motion source and the controllers",
     license="Apache-2.0",
     tests_require=["pytest"],
-    entry_points={"console_scripts": []},
+    entry_points={"console_scripts": ["safety_node = humanoid_safety.safety_node:main"]},
 )

@@ -57,3 +57,11 @@ upper_body_trajectory_controller:
     command_interfaces: [position]
     state_interfaces: [position, velocity]
     allow_partial_joints_goal: true
+    # camera mode streams single-point trajectories (one per safety-node tick): each new one replaces the last
+    allow_nonzero_velocity_at_trajectory_end: true
+    interpolation_method: splines
+    state_publish_rate: 50.0
+    action_monitor_rate: 20.0
+    constraints:
+      stopped_velocity_tolerance: 0.0     # tracking is judged by the safety node + day-1 probe, not by JTC
+      goal_time: 0.0

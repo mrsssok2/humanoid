@@ -19,5 +19,5 @@ setup(
     description="Voice, LLM planning, text-to-motion, teach mode",
     license="Apache-2.0",
     tests_require=["pytest"],
-    entry_points={"console_scripts": []},
+    entry_points={"console_scripts": ["brain_node = humanoid_brain.brain_node:main"]},
 )

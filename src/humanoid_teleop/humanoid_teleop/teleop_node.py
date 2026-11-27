@@ -1,0 +1,71 @@
+"""Teleop node: /humanoid/human_pose (HumanPose) -> Retargeter -> /humanoid/teleop/target (JointState).
+
+The target goes to the safety node (stream gate), never to a controller. header.stamp of the target is the
+HumanPose receive stamp, so the safety node can drop stale targets and measure latency. Feature flags:
+camera_mode (required), camera_mirror / camera_use_torso / camera_use_head / camera_use_hands (options).
+Not run yet; the retargeting core is host-tested (synthetic poses only).
+"""
+import numpy as np
+import rclpy
+from rclpy.node import Node
+from sensor_msgs.msg import JointState
+
+from humanoid_interfaces.msg import HumanPose
+from humanoid_teleop.retarget import RetargetConfig, Retargeter
+
+
+def _arr(points):
+    return np.array([[p.x, p.y, p.z] for p in points], float)
+
+
+class TeleopNode(Node):
+    def __init__(self):
+        super().__init__("teleop_node")
+        from humanoid_bringup.flags import load_flags
+        flags = load_flags()
+        if not flags.get("camera_mode"):
+            raise SystemExit("camera_mode flag is off (config/features.yaml / HUMANOID_FLAGS)")
+        from humanoid_safety.paths import G1PL_URDF
+        self.declare_parameter("urdf_path", str(G1PL_URDF))
+        self.declare_parameter("min_cutoff", 1.0)
+        self.declare_parameter("beta", 0.3)
+        self.declare_parameter("min_visibility", 0.5)
+        g = lambda n: self.get_parameter(n).value  # noqa: E731
+        self.rt = Retargeter(RetargetConfig(
+            g("urdf_path"), mirror=flags.get("camera_mirror", False), smoothing=True,
+            use_torso=flags.get("camera_use_torso", False), use_head=flags.get("camera_use_head", False),
+            use_hands=flags.get("camera_use_hands", False), min_visibility=g("min_visibility"),
+            min_cutoff=g("min_cutoff"), beta=g("beta")))
+        self.pub = self.create_publisher(JointState, "/humanoid/teleop/target", 5)
+        self.create_subscription(HumanPose, "/humanoid/human_pose", self._on_pose, 5)
+        self.n, self.invalid = 0, 0
+
+    def _on_pose(self, m: HumanPose):
+        if not m.valid or not m.has_pose or len(m.pose_world) != 33:
+            return
+        hands = None
+        if m.has_left_hand or m.has_right_hand:
+            hands = {"left": _arr(m.left_hand) if m.has_left_hand else None,
+                     "right": _arr(m.right_hand) if m.has_right_hand else None}
+        res = self.rt.retarget(_arr(m.pose_world), visibility=np.array(m.pose_visibility, float), t=m.t_capture,
+                               hands=hands)
+        if not (res.valid["left_arm"] or res.valid["right_arm"]):
+            self.invalid += 1
+            return
+        out = JointState()
+        out.header.stamp = m.header.stamp
+        out.name = list(res.joints)
+        out.position = [float(v) for v in res.joints.values()]
+        self.pub.publish(out)
+        self.n += 1
+
+
+def main():
+    rclpy.init()
+    node = TeleopNode()
+    try:
+        rclpy.spin(node)
+    except KeyboardInterrupt:
+        pass
+    node.destroy_node()
+    rclpy.try_shutdown()
