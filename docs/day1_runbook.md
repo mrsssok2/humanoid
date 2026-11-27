@@ -1,7 +1,7 @@
 # Day-1 runbook: first Docker / Gazebo run
 
-Written 2026-11-27, before any run. **Nothing on this page has run yet.** The step logic was exercised only
-with stub `docker` / `nvidia-smi` binaries. Times are estimates; the first run replaces them with measured
+Written 2026-11-27. **Only `00_preflight` and `00_image` have run on real Docker so far** (see "Day 1, first
+attempt"). Everything else was exercised only with stub `docker` / `nvidia-smi` binaries. Times are estimates; the first run replaces them with measured
 numbers (each PASS line records what it measured).
 
 ## The one command
@@ -18,10 +18,15 @@ That is all. It:
 
 While it runs, it holds the rule-4 line in `docs/gpu_lock.md` and removes it on exit or Ctrl-C.
 
+**Ctrl-C / SIGTERM** kill the running step's whole process group (KILL after 1 s), run `docker rm -f humanoid_day1`,
+release the lock and exit 130 / 143. With fake docker that takes about 1.2 s; real `docker rm -f` is capped at 3 s.
+
 Other entry points:
+- `scripts/day1_gazebo_checks.sh from 01_build`: preflight + GPU lock, then `01_build` through `09_rtf`, with the
+  same gates and the same summary/exit code as `all`. Use it to resume after a fixed gate.
 - `scripts/day1_gazebo_checks.sh list`: lists the steps.
-- `scripts/day1_gazebo_checks.sh 05_builtin_clips 08_stop`: re-runs single steps after a fix. Single steps skip
-  preflight and the GPU lock, so check `nvidia-smi` yourself first.
+- `scripts/day1_gazebo_checks.sh 05_builtin_clips 08_stop`: re-runs single steps after a fix (exit 1 if any FAILs).
+  Single steps skip preflight and the GPU lock, so check `nvidia-smi` yourself first.
 - `scripts/day1_gazebo_checks.sh stop`: removes a stuck `humanoid_day1` container.
 
 ## Before you press enter (about 1 minute)
@@ -43,7 +48,7 @@ Every step has a hard timeout, so the worst case is 3 h.
 |---|---|---|---|---|
 | `00_preflight` [gate] | host checks above; starts nothing | < 5 s | — | Docker idle, no GPU compute apps, RAM ≥ 3000 MB, meshes present, GPU lock free |
 | `00_image` [gate] | `docker compose build sim` → `humanoid/ros:jazzy` | 10–25 min first time, < 1 min cached | 60 min | build succeeds; the image size is recorded (estimate 4.5–5.5 GB) |
-| `01_build` [gate] | `colcon build` of 7 packages; xacro fixed / floating / mock; `check_urdf` | 3–8 min | 30 min | all packages found, all URDFs valid, `HumanPose` generated |
+| `01_build` [gate] | `colcon build` of every `src/*/package.xml` (8 packages); xacro fixed / floating / mock; `check_urdf` | 3–8 min | 30 min | all packages found, all URDFs valid, `HumanPose` generated |
 | `02_unit_in_image` | the host pytest suite on Python 3.12 / numpy 1.26 | 2–5 min | 15 min | 0 failed, 0 errors |
 | `03_mock_hw` [gate] | mock hardware (no Gazebo): controllers, then every built-in clip through brain → safety → JTC | 3–5 min | 10 min | JTC + joint_state_broadcaster active; every clip `done`; tracking RMS ≤ 2°, max ≤ 6°, lag ≤ 0.15 s |
 | `04_spawn` [gate] | Gazebo headless, pelvis welded, hold | 2–4 min | 10 min | JTC active; all 19 joints within 0.02 rad of 0 for 2 s, after a 5 s settle |
@@ -76,6 +81,14 @@ Rules while fixing:
 - One known flaky test: `test_retarget.py::test_worst_case_frame_time_on_bad_input` (p95 < 33 ms) fails when
   the CPU is busy. On 2026-11-27, during the YOLO run, it measured p95 32–71 ms; earlier, with the machine idle,
   p95 was 15 ms. If `02` fails only on that test, check the load (`uptime`) before suspecting code.
+
+## Day 1, first attempt (2026-11-27 16:28)
+
+`00_preflight` PASS, `00_image` PASS (humanoid/ros:jazzy, 4.98 GB, cached), then `01_build` FAILED in 0.5 s:
+"colcon build: Unable to order packages topologically" (every package depended on the others). The script then
+hung at `>>> 01_build` and ignored Ctrl-C. Both are fixed and host-tested (`test_package_graph.py`,
+`test_day1_runner.py`); colcon itself has not run since the fix. Resume with
+`scripts/day1_gazebo_checks.sh from 01_build`.
 
 ## Afterwards
 
