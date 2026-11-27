@@ -39,6 +39,7 @@ class Probe(Node):
     def __init__(self):
         super().__init__("day1_probe")
         self.js_t, self.js_q, self.js_v = [], [], []
+        self.js_lock = threading.Lock()
         self.cmds, self.events, self.replies, self.stats, self.mode = [], [], [], [], None
         self.create_subscription(JointState, "/joint_states", self._js, 50)
         self.create_subscription(JointTrajectory, "/upper_body_trajectory_controller/joint_trajectory", self._cmd, 50)
@@ -58,9 +59,16 @@ class Probe(Node):
         d = dict(zip(m.name, m.position))
         v = dict(zip(m.name, m.velocity)) if len(m.velocity) == len(m.name) else {}
         if all(n in d for n in J):
-            self.js_t.append(self.now())
-            self.js_q.append([d[n] for n in J])
-            self.js_v.append([v.get(n, 0.0) for n in J])
+            with self.js_lock:
+                self.js_t.append(self.now())
+                self.js_q.append([d[n] for n in J])
+                self.js_v.append([v.get(n, 0.0) for n in J])
+
+    def js(self):
+        """(t, q, v) arrays of one consistent length: the spin thread keeps appending while we compute."""
+        with self.js_lock:
+            k = len(self.js_t)
+            return np.array(self.js_t[:k]), np.array(self.js_q[:k]), np.array(self.js_v[:k])
 
     def _cmd(self, m):
         idx = [m.joint_names.index(n) for n in J if n in m.joint_names]
@@ -124,8 +132,9 @@ def _clip_error(n, t_from, t_to):
     pts = cmd[-1][1]
     tc = np.array([p[0] for p in pts])
     qc = np.array([p[1] for p in pts])
-    m = (np.array(n.js_t) >= tc[0] - 0.2) & (np.array(n.js_t) <= tc[-1] + 0.5)
-    return tracking_error(tc, qc, np.array(n.js_t)[m], np.array(n.js_q)[m], max_lag_s=0.3)
+    t, q, _ = n.js()
+    m = (t >= tc[0] - 0.2) & (t <= tc[-1] + 0.5)
+    return tracking_error(tc, qc, t[m], q[m], max_lag_s=0.3)
 
 
 def p_clips(n, path):
@@ -167,8 +176,9 @@ def p_stream(n, path):
                    {"stats": st, "synth": proc.stdout})
     tc = np.array([c[1][-1][0] for c in cmds])
     qc = np.array([c[1][-1][1] for c in cmds])
-    m = np.array(n.js_t) >= tc[0]
-    err = tracking_error(tc, qc, np.array(n.js_t)[m], np.array(n.js_q)[m], max_lag_s=0.3)
+    t, q, _ = n.js()
+    m = t >= tc[0]
+    err = tracking_error(tc, qc, t[m], q[m], max_lag_s=0.3)
     gate = st.get("gate", {})
     total = sum(gate.values()) or 1
     ok_frac = sum(gate.get(s, 0) for s in ("ok", "clamped", "rate_limited")) / total
@@ -223,8 +233,8 @@ def p_stop(n, path):
     t_stop = n.now()
     n.p_stop.publish(Empty())
     n.wait(lambda: n.now() > t_stop + 2.0, 5)
-    t = np.array(n.js_t)
-    v = np.abs(np.array(n.js_v))
+    t, _, v = n.js()
+    v = np.abs(v)
     after = t > t_stop
     still = np.nonzero(after & (v.max(axis=1) < TH["stop_speed_rad_s"]))[0]
     settle = float(t[still[0]] - t_stop) if len(still) else float("inf")
