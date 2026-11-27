@@ -62,7 +62,7 @@ def test_safety_node_rejection_is_reported(status, reason):
         robot.on_event({"id": task_id, "status": status, "reason": reason})
     robot, _ = make(resp, lambda r, m: r.on_mode(m))
     r = build_agent(flags=ON, robot=robot).say("take a bow")
-    assert r.outcome == "failed" and r.claims == [] and reason.split()[0] in r.reply.replace("_", " ")
+    assert r.outcome == "failed" and r.claims == [] and reason.replace("_", " ").split()[0] in r.reply.replace("_", " ")
 
 
 def test_mode_needs_confirmation():
