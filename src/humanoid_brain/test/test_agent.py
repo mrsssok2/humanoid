@@ -92,7 +92,8 @@ def test_teach_flow(agent):
     r = agent.say("learn this move and call it victory dance")
     assert r.outcome == "done" and agent.robot.mode == "teach"
     for k in range(60):     # the user demonstrates; camera mode feeds retargeted joints
-        agent.robot.feed_camera(k / 30, {"right_shoulder_roll_joint": -0.8 * np.sin(k / 10),
+        # right roll stays <= 0 (abduction); positive roll would drive the upper arm into the torso
+        agent.robot.feed_camera(k / 30, {"right_shoulder_roll_joint": -0.4 - 0.4 * np.sin(k / 10),
                                          "left_elbow_joint": 0.5 + 0.3 * np.sin(k / 8)})
     r = agent.say("done")
     assert r.outcome == "done" and "victory dance" in [i.name for i in agent.library.list()]
