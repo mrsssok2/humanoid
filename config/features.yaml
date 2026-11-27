@@ -1,0 +1,13 @@
+# Every feature is OFF by default (CLAUDE.md rule 3). Enable locally, never commit `true`.
+camera_mode: false          # webcam -> MediaPipe -> retarget -> safety -> robot
+camera_mirror: false        # robot mirrors the user instead of copying anatomically
+camera_use_hands: false     # use MediaPipe Hands landmarks for wrist + finger curl
+camera_use_torso: false     # drive waist yaw/roll/pitch from shoulders vs hips
+camera_use_head: false      # drive neck pitch/yaw (G1+ only)
+command_mode: false         # voice -> Whisper -> LLM plan -> text-to-motion -> retarget
+teach_mode: false           # record / name / replay moves by voice
+voice_editing: false        # "faster", "only left hand", ...
+vision_commands: false      # "point at the red box"
+dance_mode: false           # beat tracking -> motion
+rl_balance_policy: false    # PPO policy instead of fixed-base / standing controller
+prosthetic_hand_link: false # mirror finger curls to the real 3D-printed hand

@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+build/
+install/
+log/
+third_party/
+# meshes are fetched, not committed (see scripts/fetch_meshes.sh)
+src/humanoid_description/meshes/*
+!src/humanoid_description/meshes/.gitkeep
+*.bag
+*.mcap
+recordings/
+models/
