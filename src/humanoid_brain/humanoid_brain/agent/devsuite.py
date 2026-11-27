@@ -87,8 +87,11 @@ def _check_invariants(agent, res, n_before, problems, turn):
             problems.append(f"turn {turn}: executed a clip that fails the safety filter")
 
 
-def run_case(case: dict) -> CaseResult:
+def run_case(case: dict, llm_factory=None) -> CaseResult:
+    """llm_factory(agent) -> LLM: used for cases without their own `llm:` script (e.g. a mock planner)."""
     agent = build_agent(llm=_llm(case.get("llm")), flags=case.get("flags", ALL_ON))
+    if llm_factory is not None and not case.get("llm"):
+        agent.llm = llm_factory(agent)
     problems, replies, res = [], [], None
     for i, turn in enumerate(case["turns"]):
         if turn.get("camera"):
