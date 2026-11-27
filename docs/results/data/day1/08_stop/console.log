@@ -1,8 +1,8 @@
  Container humanoid_day1 Creating 
  Container humanoid_day1 Created 
-joint_state_broadcaster          joint_state_broadcaster/JointStateBroadcaster          active  
 upper_body_trajectory_controller joint_trajectory_controller/JointTrajectoryController  active  
+joint_state_broadcaster          joint_state_broadcaster/JointStateBroadcaster          active  
 upper_body_position_controller   position_controllers/JointGroupPositionController      inactive
-PASS stop settled in 0.03 s (<= 0.5), cancelled event: True
+PASS stop settled in 0.01 s (<= 0.5), cancelled event: True
 terminate called without an active exception
 

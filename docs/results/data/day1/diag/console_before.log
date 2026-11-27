@@ -1,0 +1,23 @@
+ Container humanoid_day1 Creating 
+ Container humanoid_day1 Created 
+/usr/lib/python3/dist-packages/numpy/lib/function_base.py:1242: RuntimeWarning: divide by zero encountered in divide
+  a = -(dx2)/(dx1 * (dx1 + dx2))
+/usr/lib/python3/dist-packages/numpy/lib/function_base.py:1242: RuntimeWarning: invalid value encountered in divide
+  a = -(dx2)/(dx1 * (dx1 + dx2))
+/usr/lib/python3/dist-packages/numpy/lib/function_base.py:1243: RuntimeWarning: divide by zero encountered in divide
+  b = (dx2 - dx1) / (dx1 * dx2)
+/usr/lib/python3/dist-packages/numpy/lib/function_base.py:1243: RuntimeWarning: invalid value encountered in divide
+  b = (dx2 - dx1) / (dx1 * dx2)
+/usr/lib/python3/dist-packages/numpy/lib/function_base.py:1244: RuntimeWarning: divide by zero encountered in divide
+  c = dx1 / (dx2 * (dx1 + dx2))
+/usr/lib/python3/dist-packages/numpy/lib/function_base.py:1244: RuntimeWarning: invalid value encountered in divide
+  c = dx1 / (dx2 * (dx1 + dx2))
+/usr/lib/python3/dist-packages/numpy/lib/function_base.py:1250: RuntimeWarning: invalid value encountered in add
+  out[tuple(slice1)] = a * f[tuple(slice2)] + b * f[tuple(slice3)] + c * f[tuple(slice4)]
+/usr/lib/python3/dist-packages/numpy/lib/function_base.py:1266: RuntimeWarning: divide by zero encountered in scalar divide
+  out[tuple(slice1)] = (f[tuple(slice2)] - f[tuple(slice3)]) / dx_n
+DIAG {"list /gz_ros_control": "hold_joints\n  position_proportional_gain\n  qos_overrides./parameter_events.publisher.depth\n  qos_overrides./parameter_events.publisher.durability\n  qos_overrides./parameter_events.publisher.history\n  qos_overrides./parameter_events.publisher.reliability\n  start_type_description_service\n  use_sim_time", "get /gz_ros_control position_proportional_gain": "Double value is: 0.1", "get /gz_ros_control hold_joints": "Boolean value is: True", "get /controller_manager update_rate": "Integer value is: 500", "mode": "command", "wave_reply": {"text": "wave", "reply": "I started waving but had to stop: no confirmation from the safety node.", "outcome": "failed", "path": "router", "claims": []}}
+DIAG ramp {"joint": "left_shoulder_roll_joint", "n": 3208, "dt_s": 0.0019999999999988916, "ref_range_deg": 45.836623610473495, "fb_range_deg": 45.836623610352405, "rms_err_deg": 0.45654849422239524, "max_err_deg": 0.8820225970436194, "final_err_deg": 7.631927000273531e-12, "best_lag_s": 0.017999999999990024, "rms_after_lag_deg": 0.033347760947256506, "peak_fb_speed_rad_s": NaN}
+DIAG wave {"joint": "right_shoulder_roll_joint", "n": 3289, "dt_s": 0.0019999999999988916, "ref_range_deg": 82.95955193447841, "fb_range_deg": 82.95904483257186, "rms_err_deg": 0.7624886073193746, "max_err_deg": 2.664594057134795, "final_err_deg": 1.996821550185099, "best_lag_s": 0.017999999999990024, "rms_after_lag_deg": 0.0451465050074165, "peak_fb_speed_rad_s": NaN}
+terminate called without an active exception
+

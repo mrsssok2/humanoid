@@ -1,9 +1,8 @@
  Container humanoid_day1 Creating 
  Container humanoid_day1 Created 
-[INFO] [1795782176.186652638] [_ros2cli_320]: waiting for service /controller_manager/list_controllers to become available...
-upper_body_trajectory_controller joint_trajectory_controller/JointTrajectoryController  active  
-joint_state_broadcaster          joint_state_broadcaster/JointStateBroadcaster          active  
 upper_body_position_controller   position_controllers/JointGroupPositionController      inactive
-PASS clips worst rms 0.03 deg; all 6 done
+joint_state_broadcaster          joint_state_broadcaster/JointStateBroadcaster          active  
+upper_body_trajectory_controller joint_trajectory_controller/JointTrajectoryController  active  
+PASS clips worst rms 0.04 deg (wall clock); all 6 done
 terminate called without an active exception
 

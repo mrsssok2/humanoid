@@ -28,3 +28,14 @@ PASS 06_pose_stream 2026-11-27 12:26:04 stream latency p95 ~52 ms (target->cmd 3
 PASS 07_safety_gate 2026-11-27 12:26:35 safety both unsafe trajectories rejected, nothing sent
 PASS 08_stop 2026-11-27 12:27:25 stop settled in 0.03 s (<= 0.5), cancelled event: True
 PASS 09_rtf 2026-11-27 12:27:43 rtf mean 1.02 over 20 msgs (>= 0.8)
+FAIL 05_builtin_clips 2026-11-27 13:24:40 no probe result (see console.log / launch.log)
+FAIL 05_builtin_clips 2026-11-27 13:26:35 clips worst rms 23.66 deg; wave: rms 7.22 max 82.68 deg lag 0.097 s; clap: rms 5.58 max 43.55 deg lag 0.286 s; bow: rms 2.40 max 25.78 deg lag 0.067 s; point: rms 5.46 max 39.33 deg lag 0.299 s; raise both arms: rms 11.51 max 71.28 deg lag 0.299 s; dance: rms 23.66 max 124.87 deg lag 0.298 s
+PASS 04_spawn 2026-11-27 13:27:45 spawn 19 joints, max |q| over 2 s = 0.0000 rad (<= 0.02)
+FAIL 05_builtin_clips 2026-11-27 13:28:59 clips worst rms 0.06 deg (sim clock, RTF during clips 0.59-0.85); dance: outcome failed (I started dancing but had to stop: no confirmation from the safety node.)
+PASS 06_pose_stream 2026-11-27 13:29:44 stream latency p95 ~52 ms (target->cmd 37 ms + 15 ms capture), tracking rms 0.96 deg lag 0.066 s, gate ok 97%
+PASS 08_stop 2026-11-27 13:30:09 stop settled in 0.01 s (<= 0.5), cancelled event: True
+PASS 04_spawn 2026-11-27 13:33:49 spawn 19 joints, max |q| over 2 s = 0.0000 rad (<= 0.02)
+PASS 05_builtin_clips 2026-11-27 13:34:53 clips worst rms 0.04 deg (sim clock, RTF during clips 0.72-0.95); all 6 done
+PASS 06_pose_stream 2026-11-27 13:35:38 stream latency p95 ~53 ms (target->cmd 38 ms + 15 ms capture), tracking rms 0.80 deg lag 0.054 s, gate ok 88%
+PASS 08_stop 2026-11-27 13:36:02 stop settled in 0.01 s (<= 0.5), cancelled event: True
+PASS 03_mock_hw 2026-11-27 13:37:05 clips worst rms 0.04 deg (wall clock); all 6 done

@@ -1,8 +1,9 @@
  Container humanoid_day1 Creating 
  Container humanoid_day1 Created 
+[INFO] [1795786444.104552429] [_ros2cli_320]: waiting for service /controller_manager/list_controllers to become available...
+upper_body_position_controller   position_controllers/JointGroupPositionController      inactive
 upper_body_trajectory_controller joint_trajectory_controller/JointTrajectoryController  active  
 joint_state_broadcaster          joint_state_broadcaster/JointStateBroadcaster          active  
-upper_body_position_controller   position_controllers/JointGroupPositionController      inactive
-FAIL clips worst rms 14.92 deg; wave: rms 6.68 max 82.46 deg lag 0.293 s; clap: rms 5.18 max 35.52 deg lag 0.298 s; bow: rms 1.80 max 15.57 deg lag 0.298 s; point: rms 2.84 max 22.97 deg lag 0.177 s; raise both arms: rms 2.15 max 11.64 deg lag 0.193 s; dance: rms 14.92 max 101.28 deg lag 0.299 s
+PASS clips worst rms 0.04 deg (sim clock, RTF during clips 0.72-0.95); all 6 done
 terminate called without an active exception
 

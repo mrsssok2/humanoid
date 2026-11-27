@@ -103,7 +103,7 @@ Final pass per step (log: `docs/results/data/day1/summary.txt`; steps 00–02 fr
 | 02_unit_in_image | PASS | 383 passed in 47 s (Python 3.12 / numpy 1.26) |
 | 03_mock_hw | PASS | all 6 clips `done`, worst tracking RMS 0.03° |
 | 04_spawn | PASS | max \|q\| 5e-12 rad over 2 s (suspiciously exact: joints look kinematically held; worth understanding) |
-| 05_builtin_clips | **FAIL** | worst RMS 14.9° (dance), max 11.6–101° on every clip, lag ≈ 0.3 s (= the search limit) vs ≤ 2° / 6° / 0.15 s |
+| 05_builtin_clips | FAIL → **PASS** after the fix below | first: 14.9° worst RMS on the wall clock (artefact); re-run: 0.04° on the sim clock |
 | 06_pose_stream | PASS | tracking RMS 1.10°, gate 91%; latency p95 "~52 ms" = 37 ms measured target→cmd + 15 ms **assumed** capture |
 | 07_safety_gate | PASS | both unsafe trajectories rejected, nothing sent to the controller |
 | 08_stop | PASS | settled in 0.03 s, `cancelled` event |
@@ -115,9 +115,29 @@ hid the pytest summary; probe mode request lost before discovery; MotionLibrary 
 worker thread (every clip failed); probe joint-state race; LAUNCH_ARGS never reached the container (03 had
 run Gazebo, not mock hardware).
 
-Open: 05 (Gazebo clip tracking) is a real FAIL against the pre-registered thresholds; mock hardware tracks
-perfectly, so the gap is Gazebo-side (controller gains / position interface / JTC interpolation of fast
-clips). Not investigated yet. Thresholds unchanged.
+### 05 fixed (2026-11-27, 18:52–19:08 IST)
+
+05 was a **measurement artefact, not a tracking problem**. The probe timed commands and joint states on its wall
+clock; in Gazebo JTC executes on sim time, and the sim ran at RTF 0.6–0.87 with the full stack, so the robot fell
+behind the wall-clock reference. Same run, wave: rms 7.22° / max 82.7° (wall) vs 0.018° / 0.47° (sim clock).
+JTC's own `controller_state` agrees (`scripts/day1_diag.py`, `docs/results/data/day1/diag/`): lag 18 ms =
+1 / (`position_proportional_gain` 0.1 × 500 Hz). Clip tracking is now judged on the controller's clock (sim time
+in Gazebo, wall on mock hardware); thresholds unchanged. The same clock mix-up made the brain give up on long
+clips ("no confirmation from the safety node", dance at RTF 0.6); its deadline now runs on the ROS clock with a
+wall backstop.
+
+**04's 5e-12 rad**: gz_ros2_control turns a position command into a velocity command (P on the position error,
+gain 0.1 × 500 Hz = 50 /s) and the physics engine enforces that velocity as a servo with up to the effort limit
+(41–60 Nm for the arms). With the target still, the command is 0 velocity and the solver holds the joint
+exactly against gravity: a velocity constraint, not a spring, so no sag. Effectively kinematic; not a model of
+the real motors. Confirmed live: `position_proportional_gain` 0.1, `hold_joints` true, update_rate 500.
+
+Re-run after the fixes (thresholds unchanged): 03 PASS (0.04°, wall clock), 04 PASS, **05 PASS** (all 6 done,
+worst rms 0.04°, sim clock, RTF during clips 0.72–0.95), 06 PASS (tracking 0.80°, gate 88%), 08 PASS (0.01 s).
+
+Still open: RTF 0.6–0.95 with brain + teleop + safety running (09 measures 1.02 with them off), i.e. motion
+plays slower than real time; 06's tracking is still measured on the wall clock (conservative); 06's "~53 ms"
+includes an assumed 15 ms capture term.
 
 ## Afterwards
 

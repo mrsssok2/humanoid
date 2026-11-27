@@ -1,8 +1,9 @@
  Container humanoid_day1 Creating 
  Container humanoid_day1 Created 
+[INFO] [1795786509.007968467] [_ros2cli_321]: waiting for service /controller_manager/list_controllers to become available...
 upper_body_position_controller   position_controllers/JointGroupPositionController      inactive
 joint_state_broadcaster          joint_state_broadcaster/JointStateBroadcaster          active  
 upper_body_trajectory_controller joint_trajectory_controller/JointTrajectoryController  active  
-PASS stream latency p95 ~52 ms (target->cmd 37 ms + 15 ms capture), tracking rms 1.10 deg lag 0.068 s, gate ok 91%
+PASS stream latency p95 ~53 ms (target->cmd 38 ms + 15 ms capture), tracking rms 0.80 deg lag 0.054 s, gate ok 88%
 terminate called without an active exception
 
