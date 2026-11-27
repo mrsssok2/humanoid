@@ -202,3 +202,10 @@ def test_udp_poll_returns_latest_only():
     got = rx.poll(timeout=0.2)
     rx.close()
     assert got is not None and got[0].seq == 10
+
+
+def test_late_frame_older_than_first_extends_range():
+    """First frame seen is 5, then 3 arrives: range becomes 3..5, so 4 is dropped (never negative)."""
+    tr = StreamTracker()
+    assert feed(tr, [5, 3]) == [True, False]
+    assert tr.stats.dropped == 1 and tr.stats.late == 1
