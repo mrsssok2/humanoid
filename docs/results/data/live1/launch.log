@@ -1,0 +1,483 @@
+[INFO] [launch]: All log files can be found below /home/ubuntu/.ros/log/2026-11-27-14-03-14-427995-dc74fb84506d-32
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [robot_state_publisher-1]: process started with pid [54]
+[INFO] [gazebo-2]: process started with pid [55]
+[INFO] [parameter_bridge-3]: process started with pid [56]
+[INFO] [create-4]: process started with pid [57]
+[INFO] [mode_manager_node-5]: process started with pid [59]
+[INFO] [safety_node-6]: process started with pid [60]
+[INFO] [landmark_bridge-7]: process started with pid [61]
+[INFO] [teleop_node-8]: process started with pid [62]
+[create-4] [INFO] [1795788195.087571519] [ros_gz_sim]: Requesting list of world names.
+[robot_state_publisher-1] [INFO] [1795788195.093967419] [robot_state_publisher]: Robot initialized
+[parameter_bridge-3] [INFO] [1795788195.171452877] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/clock (gz.msgs.Clock) -> /clock (rosgraph_msgs/msg/Clock)] (Lazy 0)
+[gazebo-2] QStandardPaths: wrong permissions on runtime directory /mnt/wslg/runtime-dir, 0777 instead of 0700
+[landmark_bridge-7] [INFO] [1795788195.852450900] [landmark_bridge]: listening on udp/9871
+[gazebo-2] [1;32m[Msg] [0m[1;32mReceived world [[0m[1;32mempty.sdf[0m[1;32m] from the GUI.[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mGazebo Sim Server v[0m[1;32m8.15.0[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mLoading SDF world file[[0m[1;32m/opt/ros/jazzy/opt/gz_sim_vendor/share/gz/gz-sim8/worlds/empty.sdf[0m[1;32m].[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mServing entity system service on [[0m[1;32m/[0m[1;32mentity/system/add[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mCreate[0m[1;32m service on [[0m[1;32m/world/empty/create_multiple[0m[1;32m] (async)[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mCreate[0m[1;32m service on [[0m[1;32m/world/empty/create_multiple/blocking[0m[1;32m] (blocking)[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mRemove[0m[1;32m service on [[0m[1;32m/world/empty/remove[0m[1;32m] (async)[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mRemove[0m[1;32m service on [[0m[1;32m/world/empty/remove/blocking[0m[1;32m] (blocking)[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mPose[0m[1;32m service on [[0m[1;32m/world/empty/set_pose[0m[1;32m] (async)[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mPose[0m[1;32m service on [[0m[1;32m/world/empty/set_pose/blocking[0m[1;32m] (blocking)[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mPose[0m[1;32m service on [[0m[1;32m/world/empty/set_pose_vector[0m[1;32m] (async)[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mPose[0m[1;32m service on [[0m[1;32m/world/empty/set_pose_vector/blocking[0m[1;32m] (blocking)[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mLight configuration[0m[1;32m service on [[0m[1;32m/world/empty/light_config[0m[1;32m] (async)[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mLight configuration[0m[1;32m service on [[0m[1;32m/world/empty/light_config/blocking[0m[1;32m] (blocking)[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mPhysics[0m[1;32m service on [[0m[1;32m/world/empty/set_physics[0m[1;32m] (async)[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mPhysics[0m[1;32m service on [[0m[1;32m/world/empty/set_physics/blocking[0m[1;32m] (blocking)[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mSphericalCoordinates[0m[1;32m service on [[0m[1;32m/world/empty/set_spherical_coordinates[0m[1;32m] (async)[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mSphericalCoordinates[0m[1;32m service on [[0m[1;32m/world/empty/set_spherical_coordinates/blocking[0m[1;32m] (blocking)[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mEnable collision[0m[1;32m service on [[0m[1;32m/world/empty/enable_collision[0m[1;32m] (async)[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mEnable collision[0m[1;32m service on [[0m[1;32m/world/empty/enable_collision/blocking[0m[1;32m] (blocking)[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mDisable collision[0m[1;32m service on [[0m[1;32m/world/empty/disable_collision[0m[1;32m] (async)[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mDisable collision[0m[1;32m service on [[0m[1;32m/world/empty/disable_collision/blocking[0m[1;32m] (blocking)[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mMaterial[0m[1;32m service on [[0m[1;32m/world/empty/visual_config[0m[1;32m] (async)[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mMaterial[0m[1;32m service on [[0m[1;32m/world/empty/visual_config/blocking[0m[1;32m] (blocking)[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mMaterial[0m[1;32m service on [[0m[1;32m/world/empty/wheel_slip[0m[1;32m] (async)[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mMaterial[0m[1;32m service on [[0m[1;32m/world/empty/wheel_slip/blocking[0m[1;32m] (blocking)[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mLoaded level [[0m[1;32mdefault[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mServing world controls on [[0m[1;32m/world/empty[0m[1;32m/control], [[0m[1;32m/world/empty[0m[1;32m/control/state] and [[0m[1;32m/world/empty[0m[1;32m/playback/control][0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mServing GUI information on [[0m[1;32m/world/empty[0m[1;32m/[0m[1;32mgui/info[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mWorld [[0m[1;32mempty[0m[1;32m] initialized with [[0m[1;32m1ms[0m[1;32m] physics profile.[0m[1;32m[0m
+[safety_node-6] [INFO] [1795788195.937388412] [safety_node]: safety node up: blocking all motion until a mode is set
+[create-4] [INFO] [1795788196.024598679] [ros_gz_sim]: Waiting messages on topic [robot_description].
+[create-4] [INFO] [1795788196.039589636] [ros_gz_sim]: Entity creation successful.
+[INFO] [create-4]: process has finished cleanly [pid 57]
+[INFO] [spawner-9]: process started with pid [184]
+[INFO] [spawner-10]: process started with pid [185]
+[INFO] [spawner-11]: process started with pid [186]
+[spawner-11] [INFO] [1795788197.534888448] [spawner_upper_body_position_controller]: waiting for service /controller_manager/list_controllers to become available...
+[gazebo-2] [INFO] [1795788200.029165858] [gz_ros_control]: [gz_ros2_control] Fixed joint ['world_to_pelvis'] (Entity='106') is skipped.
+[gazebo-2] [INFO] [1795788200.037522372] [gz_ros_control]: Loading controller_manager
+[gazebo-2] [INFO] [1795788200.161900762] [controller_manager]: Using ROS clock for triggering controller manager cycles.
+[gazebo-2] [WARN] [1795788200.162359371] [controller_manager]: The resource manager is not yet initialized, will wait for the robot description to initialize it..
+[gazebo-2] [INFO] [1795788200.215175737] [controller_manager]: Subscribing to '/robot_description' topic for robot description.
+[gazebo-2] [WARN] [1795788200.215364593] [gz_ros_control]: Waiting RM to load and initialize hardware...
+[gazebo-2] [INFO] [1795788200.226728321] [controller_manager]: Received robot description from topic.
+[gazebo-2] [INFO] [1795788200.226911168] [controller_manager]: Enforcing command limits is disabled. Command limits from URDF will be ignored.
+[gazebo-2] [INFO] [1795788200.243145887] [gz_ros_control]: The position_proportional_gain has been set to: 0.1
+[gazebo-2] [INFO] [1795788200.243698954] [gz_ros_control]: Loading joint: left_shoulder_pitch_joint
+[gazebo-2] [INFO] [1795788200.243788671] [gz_ros_control]: 	State:
+[gazebo-2] [INFO] [1795788200.243834854] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795788200.243882666] [gz_ros_control]: 			 found initial value: 0.000000
+[gazebo-2] [INFO] [1795788200.243905337] [gz_ros_control]: 		 velocity
+[gazebo-2] [INFO] [1795788200.243996950] [gz_ros_control]: 	Command:
+[gazebo-2] [INFO] [1795788200.244010622] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795788200.244076335] [gz_ros_control]: Loading joint: left_shoulder_roll_joint
+[gazebo-2] [INFO] [1795788200.244124937] [gz_ros_control]: 	State:
+[gazebo-2] [INFO] [1795788200.244131695] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795788200.244142075] [gz_ros_control]: 			 found initial value: 0.000000
+[gazebo-2] [INFO] [1795788200.244149730] [gz_ros_control]: 		 velocity
+[gazebo-2] [INFO] [1795788200.244155360] [gz_ros_control]: 	Command:
+[gazebo-2] [INFO] [1795788200.244159830] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795788200.244182348] [gz_ros_control]: Loading joint: left_shoulder_yaw_joint
+[gazebo-2] [INFO] [1795788200.244197178] [gz_ros_control]: 	State:
+[gazebo-2] [INFO] [1795788200.244201912] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795788200.244207529] [gz_ros_control]: 			 found initial value: 0.000000
+[gazebo-2] [INFO] [1795788200.244212551] [gz_ros_control]: 		 velocity
+[gazebo-2] [INFO] [1795788200.244216730] [gz_ros_control]: 	Command:
+[gazebo-2] [INFO] [1795788200.244220582] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795788200.244235221] [gz_ros_control]: Loading joint: left_elbow_joint
+[gazebo-2] [INFO] [1795788200.244240521] [gz_ros_control]: 	State:
+[gazebo-2] [INFO] [1795788200.244245001] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795788200.244249467] [gz_ros_control]: 			 found initial value: 0.000000
+[gazebo-2] [INFO] [1795788200.244254376] [gz_ros_control]: 		 velocity
+[gazebo-2] [INFO] [1795788200.244259071] [gz_ros_control]: 	Command:
+[gazebo-2] [INFO] [1795788200.244263043] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795788200.244275717] [gz_ros_control]: Loading joint: left_wrist_roll_joint
+[gazebo-2] [INFO] [1795788200.244280437] [gz_ros_control]: 	State:
+[gazebo-2] [INFO] [1795788200.244284832] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795788200.244291406] [gz_ros_control]: 			 found initial value: 0.000000
+[gazebo-2] [INFO] [1795788200.244296495] [gz_ros_control]: 		 velocity
+[gazebo-2] [INFO] [1795788200.244301242] [gz_ros_control]: 	Command:
+[gazebo-2] [INFO] [1795788200.244305694] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795788200.244319710] [gz_ros_control]: Loading joint: left_wrist_pitch_joint
+[gazebo-2] [INFO] [1795788200.244324757] [gz_ros_control]: 	State:
+[gazebo-2] [INFO] [1795788200.244329240] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795788200.244333778] [gz_ros_control]: 			 found initial value: 0.000000
+[gazebo-2] [INFO] [1795788200.244338854] [gz_ros_control]: 		 velocity
+[gazebo-2] [INFO] [1795788200.244343372] [gz_ros_control]: 	Command:
+[gazebo-2] [INFO] [1795788200.244347742] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795788200.244359733] [gz_ros_control]: Loading joint: left_wrist_yaw_joint
+[gazebo-2] [INFO] [1795788200.244364726] [gz_ros_control]: 	State:
+[gazebo-2] [INFO] [1795788200.244369212] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795788200.244373573] [gz_ros_control]: 			 found initial value: 0.000000
+[gazebo-2] [INFO] [1795788200.244379009] [gz_ros_control]: 		 velocity
+[gazebo-2] [INFO] [1795788200.244426562] [gz_ros_control]: 	Command:
+[gazebo-2] [INFO] [1795788200.244433006] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795788200.244453946] [gz_ros_control]: Loading joint: right_shoulder_pitch_joint
+[gazebo-2] [INFO] [1795788200.244460063] [gz_ros_control]: 	State:
+[gazebo-2] [INFO] [1795788200.244464928] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795788200.244469689] [gz_ros_control]: 			 found initial value: 0.000000
+[gazebo-2] [INFO] [1795788200.244474788] [gz_ros_control]: 		 velocity
+[gazebo-2] [INFO] [1795788200.244479696] [gz_ros_control]: 	Command:
+[gazebo-2] [INFO] [1795788200.244484660] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795788200.244497353] [gz_ros_control]: Loading joint: right_shoulder_roll_joint
+[gazebo-2] [INFO] [1795788200.244502707] [gz_ros_control]: 	State:
+[gazebo-2] [INFO] [1795788200.244507054] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795788200.244514062] [gz_ros_control]: 			 found initial value: 0.000000
+[gazebo-2] [INFO] [1795788200.244519658] [gz_ros_control]: 		 velocity
+[gazebo-2] [INFO] [1795788200.244524297] [gz_ros_control]: 	Command:
+[gazebo-2] [INFO] [1795788200.244528778] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795788200.244545198] [gz_ros_control]: Loading joint: right_shoulder_yaw_joint
+[gazebo-2] [INFO] [1795788200.244550367] [gz_ros_control]: 	State:
+[gazebo-2] [INFO] [1795788200.244555134] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795788200.244559305] [gz_ros_control]: 			 found initial value: 0.000000
+[gazebo-2] [INFO] [1795788200.244564280] [gz_ros_control]: 		 velocity
+[gazebo-2] [INFO] [1795788200.244568961] [gz_ros_control]: 	Command:
+[gazebo-2] [INFO] [1795788200.244573156] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795788200.244585676] [gz_ros_control]: Loading joint: right_elbow_joint
+[gazebo-2] [INFO] [1795788200.244590637] [gz_ros_control]: 	State:
+[gazebo-2] [INFO] [1795788200.244595284] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795788200.244599688] [gz_ros_control]: 			 found initial value: 0.000000
+[gazebo-2] [INFO] [1795788200.244604865] [gz_ros_control]: 		 velocity
+[gazebo-2] [INFO] [1795788200.244609517] [gz_ros_control]: 	Command:
+[gazebo-2] [INFO] [1795788200.244613993] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795788200.244626494] [gz_ros_control]: Loading joint: right_wrist_roll_joint
+[gazebo-2] [INFO] [1795788200.244631560] [gz_ros_control]: 	State:
+[gazebo-2] [INFO] [1795788200.244636929] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795788200.244641612] [gz_ros_control]: 			 found initial value: 0.000000
+[gazebo-2] [INFO] [1795788200.244646495] [gz_ros_control]: 		 velocity
+[gazebo-2] [INFO] [1795788200.244650701] [gz_ros_control]: 	Command:
+[gazebo-2] [INFO] [1795788200.244654693] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795788200.244666664] [gz_ros_control]: Loading joint: right_wrist_pitch_joint
+[gazebo-2] [INFO] [1795788200.244672457] [gz_ros_control]: 	State:
+[gazebo-2] [INFO] [1795788200.244676907] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795788200.244681570] [gz_ros_control]: 			 found initial value: 0.000000
+[gazebo-2] [INFO] [1795788200.244686765] [gz_ros_control]: 		 velocity
+[gazebo-2] [INFO] [1795788200.244695706] [gz_ros_control]: 	Command:
+[gazebo-2] [INFO] [1795788200.244700443] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795788200.244715258] [gz_ros_control]: Loading joint: right_wrist_yaw_joint
+[gazebo-2] [INFO] [1795788200.244720622] [gz_ros_control]: 	State:
+[gazebo-2] [INFO] [1795788200.244725375] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795788200.244730422] [gz_ros_control]: 			 found initial value: 0.000000
+[gazebo-2] [INFO] [1795788200.244736225] [gz_ros_control]: 		 velocity
+[gazebo-2] [INFO] [1795788200.244740873] [gz_ros_control]: 	Command:
+[gazebo-2] [INFO] [1795788200.244747141] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795788200.244766055] [gz_ros_control]: Loading joint: waist_yaw_joint
+[gazebo-2] [INFO] [1795788200.244771523] [gz_ros_control]: 	State:
+[gazebo-2] [INFO] [1795788200.244776430] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795788200.244781060] [gz_ros_control]: 			 found initial value: 0.000000
+[gazebo-2] [INFO] [1795788200.244786326] [gz_ros_control]: 		 velocity
+[gazebo-2] [INFO] [1795788200.244790581] [gz_ros_control]: 	Command:
+[gazebo-2] [INFO] [1795788200.244795075] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795788200.244806581] [gz_ros_control]: Loading joint: waist_roll_joint
+[gazebo-2] [INFO] [1795788200.244811652] [gz_ros_control]: 	State:
+[gazebo-2] [INFO] [1795788200.244816391] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795788200.244820872] [gz_ros_control]: 			 found initial value: 0.000000
+[gazebo-2] [INFO] [1795788200.244839175] [gz_ros_control]: 		 velocity
+[gazebo-2] [INFO] [1795788200.244845497] [gz_ros_control]: 	Command:
+[gazebo-2] [INFO] [1795788200.244849958] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795788200.244862391] [gz_ros_control]: Loading joint: waist_pitch_joint
+[gazebo-2] [INFO] [1795788200.244867142] [gz_ros_control]: 	State:
+[gazebo-2] [INFO] [1795788200.244871499] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795788200.244881912] [gz_ros_control]: 			 found initial value: 0.000000
+[gazebo-2] [INFO] [1795788200.244887314] [gz_ros_control]: 		 velocity
+[gazebo-2] [INFO] [1795788200.244892145] [gz_ros_control]: 	Command:
+[gazebo-2] [INFO] [1795788200.244896371] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795788200.244911725] [gz_ros_control]: Loading joint: neck_pitch_joint
+[gazebo-2] [INFO] [1795788200.244916318] [gz_ros_control]: 	State:
+[gazebo-2] [INFO] [1795788200.244920309] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795788200.244924303] [gz_ros_control]: 			 found initial value: 0.000000
+[gazebo-2] [INFO] [1795788200.244929628] [gz_ros_control]: 		 velocity
+[gazebo-2] [INFO] [1795788200.244934031] [gz_ros_control]: 	Command:
+[gazebo-2] [INFO] [1795788200.244938175] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795788200.244950481] [gz_ros_control]: Loading joint: neck_yaw_joint
+[gazebo-2] [INFO] [1795788200.244959275] [gz_ros_control]: 	State:
+[gazebo-2] [INFO] [1795788200.244963241] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795788200.244967932] [gz_ros_control]: 			 found initial value: 0.000000
+[gazebo-2] [INFO] [1795788200.244972719] [gz_ros_control]: 		 velocity
+[gazebo-2] [INFO] [1795788200.244976786] [gz_ros_control]: 	Command:
+[gazebo-2] [INFO] [1795788200.244981437] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795788200.245947158] [controller_manager]: Initialize hardware 'g1_plus_upper_body' 
+[gazebo-2] [WARN] [1795788200.246199630] [controller_manager.hardware_component.system.g1_plus_upper_body]: Executor is not available during hardware component initialization for 'g1_plus_upper_body'. Skipping node creation!
+[gazebo-2] [INFO] [1795788200.246561566] [controller_manager]: Successful initialization of hardware 'g1_plus_upper_body'
+[gazebo-2] [INFO] [1795788200.248055009] [controller_manager]: Activating component 'g1_plus_upper_body'.
+[gazebo-2] [INFO] [1795788200.248227625] [resource_manager]: 'configure' hardware 'g1_plus_upper_body' 
+[gazebo-2] [INFO] [1795788200.248284537] [gz_ros_control]: System Successfully configured!
+[gazebo-2] [INFO] [1795788200.248314837] [resource_manager]: Successful 'configure' of hardware 'g1_plus_upper_body'
+[gazebo-2] [INFO] [1795788200.248390807] [resource_manager]: 'activate' hardware 'g1_plus_upper_body' 
+[gazebo-2] [INFO] [1795788200.248462561] [resource_manager]: Successful 'activate' of hardware 'g1_plus_upper_body'
+[gazebo-2] [WARN] [1795788200.248748288] [controller_manager]: Component 'g1_plus_upper_body' does not have read or write statistics initialized, skipping registration.
+[gazebo-2] [INFO] [1795788200.248801956] [controller_manager]: Resource Manager has been successfully initialized. Starting Controller Manager services...
+[gazebo-2] [1;32m[Msg] [0m[1;32mServing world SDF[1;32m[Msg] [0m[1;32mGazebo Sim GUI    v[0m[1;32m8.15.0[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mCopied installed config [[0m[1;32m/opt/ros/jazzy/opt/gz_sim_vendor/share/gz/gz-sim8/gui/gui.config[0m[1;32m] to default config [[0m[1;32m/home/ubuntu/.gz/sim/8/gui.config[0m[1;32m].[0m[1;32m[0m
+[gazebo-2] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mLoading config [[0m[1;32m/home/ubuntu/.gz/sim/8/gui.config[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mAdded plugin [[0m[1;32m3D View[0m[1;32m] to main window[0m[1;32m[0m
+[gazebo-2] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mLoaded plugin [[0m[1;32mMinimalScene[0m[1;32m] from path [[0m[1;32m/opt/ros/jazzy/opt/gz_gui_vendor/lib/gz-gui-8/plugins/libMinimalScene.so[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mCurrently tracking topic on [[0m[1;32m/gui/currently_tracked[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mAdded plugin [[0m[1;32mEntity Context Menu[0m[1;32m] to main window[0m[1;32m[0m
+[gazebo-2] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mLoaded plugin [[0m[1;32mEntityContextMenuPlugin[0m[1;32m] from path [[0m[1;32m/opt/ros/jazzy/opt/gz_sim_vendor/lib/gz-sim-8/plugins/gui/libEntityContextMenuPlugin.so[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mAdded plugin [[0m[1;32mScene Manager[0m[1;32m] to main window[0m[1;32m[0m
+[gazebo-2] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mLoaded plugin [[0m[1;32mGzSceneManager[0m[1;32m] from path [[0m[1;32m/opt/ros/jazzy/opt/gz_sim_vendor/lib/gz-sim-8/plugins/gui/libGzSceneManager.so[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mCamera view controller topic advertised on [[0m[1;32m/gui/camera/view_control[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mCamera reference visual topic advertised on [[0m[1;32m/gui/camera/view_control/reference_visual[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mCamera view control sensitivity advertised on [[0m[1;32m/gui/camera/view_control/sensitivity[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mAdded plugin [[0m[1;32mInteractive view control[0m[1;32m] to main window[0m[1;32m[0m
+[gazebo-2] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mLoaded plugin [[0m[1;32mInteractiveViewControl[0m[1;32m] from path [[0m[1;32m/opt/ros/jazzy/opt/gz_gui_vendor/lib/gz-gui-8/plugins/libInteractiveViewControl.so[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mAdded plugin [[0m[1;32mCamera tracking[0m[1;32m] to main window[0m[1;32m[0m
+[gazebo-2] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mLoaded plugin [[0m[1;32mCameraTracking[0m[1;32m] from path [[0m[1;32m/opt/ros/jazzy/opt/gz_gui_vendor/lib/gz-gui-8/plugins/libCameraTracking.so[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mListening to stats on [[0m[1;32m/world/empty/stats[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mAdded plugin [[0m[1;32mMarker Manager[0m[1;32m] to main window[0m[1;32m[0m
+[gazebo-2] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mLoaded plugin [[0m[1;32mMarkerManager[0m[1;32m] from path [[0m[1;32m/opt/ros/jazzy/opt/gz_gui_vendor/lib/gz-gui-8/plugins/libMarkerManager.so[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mAdded plugin [[0m[1;32mSelect entities[0m[1;32m] to main window[0m[1;32m[0m
+[gazebo-2] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mLoaded plugin [[0m[1;32mSelectEntities[0m[1;32m] from path [[0m[1;32m/opt/ros/jazzy/opt/gz_sim_vendor/lib/gz-sim-8/plugins/gui/libSelectEntities.so[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mAdded plugin [[0m[1;32mSpawn[0m[1;32m] to main window[0m[1;32m[0m
+[gazebo-2] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mLoaded plugin [[0m[1;32mSpawn[0m[1;32m] from path [[0m[1;32m/opt/ros/jazzy/opt/gz_sim_vendor/lib/gz-sim-8/plugins/gui/libSpawn.so[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mView as transparent service on [[0m[1;32m/gui/view/transparent[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [INFO] [1795788201.829877444] [controller_manager]: Loading controller : 'upper_body_position_controller' of type 'position_controllers/JointGroupPositionController'
+[gazebo-2] [INFO] [1795788201.830570509] [controller_manager]: Loading controller 'upper_body_position_controller'
+[gazebo-2] [INFO] [1795788201.841366812] [controller_manager]: Controller 'upper_body_position_controller' node arguments: --ros-args --params-file /home/ubuntu/humanoid/install/humanoid_control/share/humanoid_control/config/controllers.yaml -p use_sim_time:=true --param use_sim_time:=true 
+[spawner-11] [INFO] [1795788201.951717675] [spawner_upper_body_position_controller]: Loaded upper_body_position_controller
+[gazebo-2] [INFO] [1795788201.956011636] [controller_manager]: Configuring controller: 'upper_body_position_controller'
+[gazebo-2] [INFO] [1795788201.965763588] [upper_body_position_controller]: configure successful
+[gazebo-2] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mView as wireframes service on [[0m[1;32m/gui/view/wireframes[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mView center of mass service on [[0m[1;32m/gui/view/com[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mView inertia service on [[0m[1;32m/gui/view/inertia[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mView collisions service on [[0m[1;32m/gui/view/collisions[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mView joints service on [[0m[1;32m/gui/view/joints[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mView frames service on [[0m[1;32m/gui/view/frames[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mAdded plugin [[0m[1;32mVisualization capabilities[0m[1;32m] to main window[0m[1;32m[0m
+[gazebo-2] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mLoaded plugin [[0m[1;32mVisualizationCapabilities[0m[1;32m] from path [[0m[1;32m/opt/ros/jazzy/opt/gz_sim_vendor/lib/gz-sim-8/plugins/gui/libVisualizationCapabilities.so[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mUsing world control service [[0m[1;32m/world/empty/control[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mListening to stats on [[0m[1;32m/world/empty/stats[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mAdded plugin [[0m[1;32mWorld control[0m[1;32m] to main window[0m[1;32m[0m
+[gazebo-2] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mLoaded plugin [[0m[1;32mWorldControl[0m[1;32m] from path [[0m[1;32m/opt/ros/jazzy/opt/gz_gui_vendor/lib/gz-gui-8/plugins/libWorldControl.so[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mListening to stats on [[0m[1;32m/world/empty/stats[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mAdded plugin [[0m[1;32mWorld stats[0m[1;32m] to main window[0m[1;32m[0m
+[gazebo-2] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mLoaded plugin [[0m[1;32mWorldStats[0m[1;32m] from path [[0m[1;32m/opt/ros/jazzy/opt/gz_gui_vendor/lib/gz-gui-8/plugins/libWorldStats.so[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mAdded plugin [[0m[1;32mShapes[0m[1;32m] to main window[0m[1;32m[0m
+[gazebo-2] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mLoaded plugin [[0m[1;32mShapes[0m[1;32m] from path [[0m[1;32m/opt/ros/jazzy/opt/gz_sim_vendor/lib/gz-sim-8/plugins/gui/libShapes.so[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mAdded plugin [[0m[1;32mLights[0m[1;32m] to main window[0m[1;32m[0m
+[gazebo-2] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mLoaded plugin [[0m[1;32mLights[0m[1;32m] from path [[0m[1;32m/opt/ros/jazzy/opt/gz_sim_vendor/lib/gz-sim-8/plugins/gui/libLights.so[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mAdded plugin [[0m[1;32mTransform control[0m[1;32m] to main window[0m[1;32m[0m
+[gazebo-2] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mLoaded plugin [[0m[1;32mTransformControl[0m[1;32m] from path [[0m[1;32m/opt/ros/jazzy/opt/gz_sim_vendor/lib/gz-sim-8/plugins/gui/libTransformControl.so[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mScreenshot service on [[0m[1;32m/gui/screenshot[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mAdded plugin [[0m[1;32mScreenshot[0m[1;32m] to main window[0m[1;32m[0m
+[gazebo-2] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mLoaded plugin [[0m[1;32mScreenshot[0m[1;32m] from path [[0m[1;32m/opt/ros/jazzy/opt/gz_gui_vendor/lib/gz-gui-8/plugins/libScreenshot.so[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mAdded plugin [[0m[1;32mCopy/Paste[0m[1;32m] to main window[0m[1;32m[0m
+[gazebo-2] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mLoaded plugin [[0m[1;32mCopyPaste[0m[1;32m] from path [[0m[1;32m/opt/ros/jazzy/opt/gz_sim_vendor/lib/gz-sim-8/plugins/gui/libCopyPaste.so[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mAdded plugin [[0m[1;32mComponent inspector[0m[1;32m] to main window[0m[1;32m[0m
+[INFO] [spawner-11]: process has finished cleanly [pid 186]
+[gazebo-2] [WARN] [1795788202.319927400] [gz_ros_control]:  Desired controller update period (0.002 s) is slower than the gazebo simulation period (0.001 s).
+[gazebo-2] [INFO] [1795788202.322507337] [controller_manager]: Loading controller : 'upper_body_trajectory_controller' of type 'joint_trajectory_controller/JointTrajectoryController'
+[gazebo-2] [INFO] [1795788202.322564377] [controller_manager]: Loading controller 'upper_body_trajectory_controller'
+[safety_node-6] [INFO] [1795788202.355227933] [safety_node]: mode -> idle
+[gazebo-2] [INFO] [1795788202.360936151] [controller_manager]: Controller 'upper_body_trajectory_controller' node arguments: --ros-args --params-file /home/ubuntu/humanoid/install/humanoid_control/share/humanoid_control/config/controllers.yaml -p use_sim_time:=true --param use_sim_time:=true 
+[spawner-10] [INFO] [1795788202.561518064] [spawner_upper_body_trajectory_controller]: Loaded upper_body_trajectory_controller
+[gazebo-2] [INFO] [1795788202.566720034] [controller_manager]: Configuring controller: 'upper_body_trajectory_controller'
+[gazebo-2] [INFO] [1795788202.568718960] [upper_body_trajectory_controller]: No specific joint names are used for command interfaces. Using 'joints' parameter.
+[gazebo-2] [INFO] [1795788202.569166305] [upper_body_trajectory_controller]: Command interfaces are [position] and state interfaces are [position velocity].
+[gazebo-2] [INFO] [1795788202.569263366] [upper_body_trajectory_controller]: Using 'splines' interpolation method.
+[gazebo-2] [INFO] [1795788202.633237155] [upper_body_trajectory_controller]: Goals with partial set of joints are allowed
+[gazebo-2] [INFO] [1795788202.633307083] [upper_body_trajectory_controller]: Action status changes will be monitored at 20.00 Hz.
+[gazebo-2] [1;33m[GUI] [Wrn] [Application.cc:908] [0m[1;33m[QT] file::/WorldStats/WorldStats.qml:53:3: QML RowLayout: Binding loop detected for property "x"[0m[1;33m[0m
+[gazebo-2] [INFO] [1795788202.681950302] [upper_body_trajectory_controller]: Setting initial scaling factor to 1.000000
+[gazebo-2] [INFO] [1795788202.682027098] [upper_body_trajectory_controller]: No scaling interface set. This controller will not read speed scaling from the hardware.
+[gazebo-2] [INFO] [1795788202.688827152] [controller_manager]: Activating controllers: [ upper_body_trajectory_controller ]
+[gazebo-2] [INFO] [1795788202.692926247] [upper_body_trajectory_controller]: action_execution_timeout is disabled (set to 0.0)
+[gazebo-2] [INFO] [1795788202.693205169] [controller_manager]: Successfully switched controllers!
+[spawner-10] [INFO] [1795788202.698005996] [spawner_upper_body_trajectory_controller]: Configured and activated upper_body_trajectory_controller
+[INFO] [spawner-10]: process has finished cleanly [pid 185]
+[spawner-9] [INFO] [1795788203.436312252] [spawner_joint_state_broadcaster]: waiting for service /controller_manager/list_controllers to become available...
+[gazebo-2] [INFO] [1795788203.783924919] [controller_manager]: Loading controller : 'joint_state_broadcaster' of type 'joint_state_broadcaster/JointStateBroadcaster'
+[gazebo-2] [INFO] [1795788203.784116419] [controller_manager]: Loading controller 'joint_state_broadcaster'
+[gazebo-2] [INFO] [1795788203.793295853] [controller_manager]: Controller 'joint_state_broadcaster' node arguments: --ros-args --params-file /home/ubuntu/humanoid/install/humanoid_control/share/humanoid_control/config/controllers.yaml -p use_sim_time:=true --param use_sim_time:=true 
+[spawner-9] [INFO] [1795788203.873977261] [spawner_joint_state_broadcaster]: Loaded joint_state_broadcaster
+[gazebo-2] [INFO] [1795788203.877100906] [controller_manager]: Configuring controller: 'joint_state_broadcaster'
+[gazebo-2] [INFO] [1795788203.877915036] [joint_state_broadcaster]: 'joints' or 'interfaces' parameter is empty. All available state interfaces will be published
+[gazebo-2] [INFO] [1795788203.901174361] [controller_manager]: Activating controllers: [ joint_state_broadcaster ]
+[gazebo-2] [INFO] [1795788203.902077886] [controller_manager]: Successfully switched controllers!
+[spawner-9] [INFO] [1795788203.909784507] [spawner_joint_state_broadcaster]: Configured and activated joint_state_broadcaster
+[INFO] [spawner-9]: process has finished cleanly [pid 184]
+[gazebo-2] [1;32m[GUI] [0m[1;32m[Msg] [0m[1;32mLoaded plugin [[0m[1;32mComponentInsp generation service on [[0m[1;32m/world/empty[0m[1;32m/[0m[1;32mgenerate_world_sdf[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mServing world names on [[0m[1;32m/gazebo/worlds[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mResource path add service on [[0m[1;32m/gazebo/resource_paths/add[0m[1;32m].[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mResource path get service on [[0m[1;32m/gazebo/resource_paths/get[0m[1;32m].[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mResource path resolve service on [[0m[1;32m/gazebo/resource_paths/resolve[0m[1;32m].[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mResource paths published on [[0m[1;32m/gazebo/resource_paths[0m[1;32m].[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mServer control service on [[0m[1;32m/server_control[0m[1;32m].[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mFound no publishers on /stats, adding root stats topic[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mFound no publishers on /clock, adding root clock topic[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mServing scene information on [[0m[1;32m/world/empty[0m[1;32m/[0m[1;32mscene/info[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mServing graph information on [[0m[1;32m/world/empty[0m[1;32m/[0m[1;32mscene/graph[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mServing full state on [[0m[1;32m/world/empty[0m[1;32m/[0m[1;32mstate[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mServing full state (async) on [[0m[1;32m/world/empty[0m[1;32m/[0m[1;32mstate_async[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mPublishing scene information on [[0m[1;32m/world/empty/scene/info[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mPublishing entity deletions on [[0m[1;32m/world/empty/scene/deletion[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mPublishing state changes on [[0m[1;32m/world/empty/state[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mPublishing pose messages on [[0m[1;32m/world/empty[0m[1;32m/[0m[1;32mpose/info[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mPublishing dynamic pose messages on [[0m[1;32m/world/empty[0m[1;32m/[0m[1;32mdynamic_pose/info[0m[1;32m][0m[1;32m[0m
+[safety_node-6] /usr/lib/python3/dist-packages/numpy/lib/nanfunctions.py:1384: RuntimeWarning: All-NaN slice encountered
+[safety_node-6]   return _nanquantile_unchecked(
+[landmark_bridge-7] [INFO] [1795788210.303429518] [landmark_bridge]: rx 0 acc 0 drop 0 late 0 dup 0 bad 0 | net p50 nan p99 nan ms | capture->rx p50 nan p99 nan ms
+[mode_manager_node-5] [INFO] [1795788215.053499215] [mode_manager]: mode = camera
+[safety_node-6] [INFO] [1795788215.057868484] [safety_node]: mode -> camera
+[landmark_bridge-7] [INFO] [1795788218.134697311] [landmark_bridge]: rx 0 acc 0 drop 0 late 0 dup 0 bad 0 | net p50 nan p99 nan ms | capture->rx p50 nan p99 nan ms
+[landmark_bridge-7] [INFO] [1795788225.627566191] [landmark_bridge]: rx 0 acc 0 drop 0 late 0 dup 0 bad 0 | net p50 nan p99 nan ms | capture->rx p50 nan p99 nan ms
+[landmark_bridge-7] [INFO] [1795788234.568587440] [landmark_bridge]: rx 0 acc 0 drop 0 late 0 dup 0 bad 0 | net p50 nan p99 nan ms | capture->rx p50 nan p99 nan ms
+[landmark_bridge-7] [INFO] [1795788244.190473383] [landmark_bridge]: rx 0 acc 0 drop 0 late 0 dup 0 bad 0 | net p50 nan p99 nan ms | capture->rx p50 nan p99 nan ms
+[landmark_bridge-7] [INFO] [1795788254.350893677] [landmark_bridge]: rx 0 acc 0 drop 0 late 0 dup 0 bad 0 | net p50 nan p99 nan ms | capture->rx p50 nan p99 nan ms
+[landmark_bridge-7] [INFO] [1795788263.804618456] [landmark_bridge]: rx 0 acc 0 drop 0 late 0 dup 0 bad 0 | net p50 nan p99 nan ms | capture->rx p50 nan p99 nan ms
+[landmark_bridge-7] [INFO] [1795788271.518768562] [landmark_bridge]: rx 0 acc 0 drop 0 late 0 dup 0 bad 0 | net p50 nan p99 nan ms | capture->rx p50 nan p99 nan ms
+[landmark_bridge-7] [INFO] [1795788277.791573254] [landmark_bridge]: rx 0 acc 0 drop 0 late 0 dup 0 bad 0 | net p50 nan p99 nan ms | capture->rx p50 nan p99 nan ms
+[landmark_bridge-7] [INFO] [1795788284.997957522] [landmark_bridge]: rx 0 acc 0 drop 0 late 0 dup 0 bad 0 | net p50 nan p99 nan ms | capture->rx p50 nan p99 nan ms
+[landmark_bridge-7] [INFO] [1795788292.271252346] [landmark_bridge]: rx 0 acc 0 drop 0 late 0 dup 0 bad 0 | net p50 nan p99 nan ms | capture->rx p50 nan p99 nan ms
+[landmark_bridge-7] [INFO] [1795788301.017400982] [landmark_bridge]: rx 0 acc 0 drop 0 late 0 dup 0 bad 0 | net p50 nan p99 nan ms | capture->rx p50 nan p99 nan ms
+[landmark_bridge-7] [INFO] [1795788309.089154559] [landmark_bridge]: rx 0 acc 0 drop 0 late 0 dup 0 bad 0 | net p50 nan p99 nan ms | capture->rx p50 nan p99 nan ms
+[landmark_bridge-7] [INFO] [1795788317.644183659] [landmark_bridge]: rx 0 acc 0 drop 0 late 0 dup 0 bad 0 | net p50 nan p99 nan ms | capture->rx p50 nan p99 nan ms
+[landmark_bridge-7] [INFO] [1795788325.381339632] [landmark_bridge]: rx 0 acc 0 drop 0 late 0 dup 0 bad 0 | net p50 nan p99 nan ms | capture->rx p50 nan p99 nan ms
+[landmark_bridge-7] [INFO] [1795788333.327606076] [landmark_bridge]: rx 0 acc 0 drop 0 late 0 dup 0 bad 0 | net p50 nan p99 nan ms | capture->rx p50 nan p99 nan ms
+[landmark_bridge-7] [INFO] [1795788341.742542576] [landmark_bridge]: rx 0 acc 0 drop 0 late 0 dup 0 bad 0 | net p50 nan p99 nan ms | capture->rx p50 nan p99 nan ms
+[landmark_bridge-7] [INFO] [1795788349.769445428] [landmark_bridge]: rx 0 acc 0 drop 0 late 0 dup 0 bad 0 | net p50 nan p99 nan ms | capture->rx p50 nan p99 nan ms
+[landmark_bridge-7] [INFO] [1795788356.055040359] [landmark_bridge]: rx 0 acc 0 drop 0 late 0 dup 0 bad 0 | net p50 nan p99 nan ms | capture->rx p50 nan p99 nan ms
+[landmark_bridge-7] [INFO] [1795788362.056559643] [landmark_bridge]: rx 0 acc 0 drop 0 late 0 dup 0 bad 0 | net p50 nan p99 nan ms | capture->rx p50 nan p99 nan ms
+[landmark_bridge-7] [INFO] [1795788368.006480056] [landmark_bridge]: rx 0 acc 0 drop 0 late 0 dup 0 bad 0 | net p50 nan p99 nan ms | capture->rx p50 nan p99 nan ms
+[landmark_bridge-7] [INFO] [1795788373.800795335] [landmark_bridge]: rx 0 acc 0 drop 0 late 0 dup 0 bad 0 | net p50 nan p99 nan ms | capture->rx p50 nan p99 nan ms
+[landmark_bridge-7] [INFO] [1795788379.987974398] [landmark_bridge]: rx 0 acc 0 drop 0 late 0 dup 0 bad 0 | net p50 nan p99 nan ms | capture->rx p50 nan p99 nan ms
+[landmark_bridge-7] [INFO] [1795788386.815298992] [landmark_bridge]: rx 0 acc 0 drop 0 late 0 dup 0 bad 0 | net p50 nan p99 nan ms | capture->rx p50 nan p99 nan ms
+[landmark_bridge-7] [INFO] [1795788394.866759790] [landmark_bridge]: rx 0 acc 0 drop 0 late 0 dup 0 bad 0 | net p50 nan p99 nan ms | capture->rx p50 nan p99 nan ms
+[landmark_bridge-7] [INFO] [1795788403.999088142] [landmark_bridge]: rx 0 acc 0 drop 0 late 0 dup 0 bad 0 | net p50 nan p99 nan ms | capture->rx p50 nan p99 nan ms
+[landmark_bridge-7] [INFO] [1795788413.759563318] [landmark_bridge]: rx 0 acc 0 drop 0 late 0 dup 0 bad 0 | net p50 nan p99 nan ms | capture->rx p50 nan p99 nan ms
+[landmark_bridge-7] [INFO] [1795788424.381114197] [landmark_bridge]: rx 0 acc 0 drop 0 late 0 dup 0 bad 0 | net p50 nan p99 nan ms | capture->rx p50 nan p99 nan ms
+[landmark_bridge-7] [INFO] [1795788432.364073157] [landmark_bridge]: rx 0 acc 0 drop 0 late 0 dup 0 bad 0 | net p50 nan p99 nan ms | capture->rx p50 nan p99 nan ms
+[landmark_bridge-7] [INFO] [1795788441.569961456] [landmark_bridge]: rx 0 acc 0 drop 0 late 0 dup 0 bad 0 | net p50 nan p99 nan ms | capture->rx p50 nan p99 nan ms
+[landmark_bridge-7] [INFO] [1795788450.521578039] [landmark_bridge]: rx 0 acc 0 drop 0 late 0 dup 0 bad 0 | net p50 nan p99 nan ms | capture->rx p50 nan p99 nan ms
+[landmark_bridge-7] [INFO] [1795788459.146068648] [landmark_bridge]: rx 0 acc 0 drop 0 late 0 dup 0 bad 0 | net p50 nan p99 nan ms | capture->rx p50 nan p99 nan ms
+[landmark_bridge-7] [INFO] [1795788466.720436576] [landmark_bridge]: rx 0 acc 0 drop 0 late 0 dup 0 bad 0 | net p50 nan p99 nan ms | capture->rx p50 nan p99 nan ms
+[landmark_bridge-7] [INFO] [1795788475.974189776] [landmark_bridge]: rx 0 acc 0 drop 0 late 0 dup 0 bad 0 | net p50 nan p99 nan ms | capture->rx p50 nan p99 nan ms
+[landmark_bridge-7] [INFO] [1795788488.308705328] [landmark_bridge]: rx 0 acc 0 drop 0 late 0 dup 0 bad 0 | net p50 nan p99 nan ms | capture->rx p50 nan p99 nan ms
+[landmark_bridge-7] [INFO] [1795788498.939149501] [landmark_bridge]: rx 0 acc 0 drop 0 late 0 dup 0 bad 0 | net p50 nan p99 nan ms | capture->rx p50 nan p99 nan ms
+[landmark_bridge-7] [INFO] [1795788507.893814258] [landmark_bridge]: rx 0 acc 0 drop 0 late 0 dup 0 bad 0 | net p50 nan p99 nan ms | capture->rx p50 nan p99 nan ms
+[landmark_bridge-7] [INFO] [1795788515.813013106] [landmark_bridge]: rx 0 acc 0 drop 0 late 0 dup 0 bad 0 | net p50 nan p99 nan ms | capture->rx p50 nan p99 nan ms
+[landmark_bridge-7] [INFO] [1795788522.331359915] [landmark_bridge]: rx 0 acc 0 drop 0 late 0 dup 0 bad 0 | net p50 nan p99 nan ms | capture->rx p50 nan p99 nan ms
+[landmark_bridge-7] [INFO] [1795788530.528485050] [landmark_bridge]: rx 0 acc 0 drop 0 late 0 dup 0 bad 0 | net p50 nan p99 nan ms | capture->rx p50 nan p99 nan ms
+[landmark_bridge-7] [INFO] [1795788540.566593370] [landmark_bridge]: rx 0 acc 0 drop 0 late 0 dup 0 bad 0 | net p50 nan p99 nan ms | capture->rx p50 nan p99 nan ms
+[landmark_bridge-7] [INFO] [1795788552.771901775] [landmark_bridge]: rx 0 acc 0 drop 0 late 0 dup 0 bad 0 | net p50 nan p99 nan ms | capture->rx p50 nan p99 nan ms
+[landmark_bridge-7] [INFO] [1795788565.884282623] [landmark_bridge]: rx 0 acc 0 drop 0 late 0 dup 0 bad 0 | net p50 nan p99 nan ms | capture->rx p50 nan p99 nan ms
+[landmark_bridge-7] [INFO] [1795788581.420639585] [landmark_bridge]: rx 0 acc 0 drop 0 late 0 dup 0 bad 0 | net p50 nan p99 nan ms | capture->rx p50 nan p99 nan ms
+[landmark_bridge-7] [INFO] [1795788593.683662261] [landmark_bridge]: rx 0 acc 0 drop 0 late 0 dup 0 bad 0 | net p50 nan p99 nan ms | capture->rx p50 nan p99 nan ms
+[landmark_bridge-7] [INFO] [1795788606.872486008] [landmark_bridge]: rx 0 acc 0 drop 0 late 0 dup 0 bad 0 | net p50 nan p99 nan ms | capture->rx p50 nan p99 nan ms
+[landmark_bridge-7] [INFO] [1795788617.694864824] [landmark_bridge]: rx 0 acc 0 drop 0 late 0 dup 0 bad 0 | net p50 nan p99 nan ms | capture->rx p50 nan p99 nan ms
+[landmark_bridge-7] [INFO] [1795788628.108631447] [landmark_bridge]: rx 0 acc 0 drop 0 late 0 dup 0 bad 0 | net p50 nan p99 nan ms | capture->rx p50 nan p99 nan ms
+[landmark_bridge-7] [INFO] [1795788636.436554049] [landmark_bridge]: rx 0 acc 0 drop 0 late 0 dup 0 bad 0 | net p50 nan p99 nan ms | capture->rx p50 nan p99 nan ms
+[landmark_bridge-7] [INFO] [1795788644.970478403] [landmark_bridge]: rx 0 acc 0 drop 0 late 0 dup 0 bad 0 | net p50 nan p99 nan ms | capture->rx p50 nan p99 nan ms
+[landmark_bridge-7] [INFO] [1795788658.333575288] [landmark_bridge]: rx 0 acc 0 drop 0 late 0 dup 0 bad 0 | net p50 nan p99 nan ms | capture->rx p50 nan p99 nan ms
+[landmark_bridge-7] [INFO] [1795788668.647550937] [landmark_bridge]: rx 0 acc 0 drop 0 late 0 dup 0 bad 0 | net p50 nan p99 nan ms | capture->rx p50 nan p99 nan ms
+[landmark_bridge-7] [INFO] [1795788679.112606465] [landmark_bridge]: rx 0 acc 0 drop 0 late 0 dup 0 bad 0 | net p50 nan p99 nan ms | capture->rx p50 nan p99 nan ms
+[landmark_bridge-7] [INFO] [1795788689.594761278] [landmark_bridge]: rx 0 acc 0 drop 0 late 0 dup 0 bad 0 | net p50 nan p99 nan ms | capture->rx p50 nan p99 nan ms
+[landmark_bridge-7] [INFO] [1795788698.972018370] [landmark_bridge]: rx 0 acc 0 drop 0 late 0 dup 0 bad 0 | net p50 nan p99 nan ms | capture->rx p50 nan p99 nan ms
+[landmark_bridge-7] [INFO] [1795788708.224873456] [landmark_bridge]: rx 0 acc 0 drop 0 late 0 dup 0 bad 0 | net p50 nan p99 nan ms | capture->rx p50 nan p99 nan ms
+[landmark_bridge-7] [INFO] [1795788716.660178713] [landmark_bridge]: rx 0 acc 0 drop 0 late 0 dup 0 bad 0 | net p50 nan p99 nan ms | capture->rx p50 nan p99 nan ms
+[landmark_bridge-7] [INFO] [1795788723.937985554] [landmark_bridge]: rx 0 acc 0 drop 0 late 0 dup 0 bad 0 | net p50 nan p99 nan ms | capture->rx p50 nan p99 nan ms
+[landmark_bridge-7] [INFO] [1795788731.381507661] [landmark_bridge]: rx 0 acc 0 drop 0 late 0 dup 0 bad 0 | net p50 nan p99 nan ms | capture->rx p50 nan p99 nan ms
+[landmark_bridge-7] [INFO] [1795788740.109285556] [landmark_bridge]: rx 23 acc 23 drop 0 late 0 dup 0 bad 0 | net p50 2.0 p99 48.9 ms | capture->rx p50 3.3 p99 65.7 ms
+[landmark_bridge-7] [WARN] [1795788744.903854203] [landmark_bridge]: landmark stream stale -> published valid=false
+[landmark_bridge-7] [INFO] [1795788747.615322446] [landmark_bridge]: rx 150 acc 150 drop 0 late 0 dup 0 bad 0 | net p50 1.8 p99 29.5 ms | capture->rx p50 2.9 p99 38.8 ms
+[landmark_bridge-7] [INFO] [1795788755.770772934] [landmark_bridge]: rx 150 acc 150 drop 0 late 0 dup 0 bad 0 | net p50 1.8 p99 29.5 ms | capture->rx p50 2.9 p99 38.8 ms
+[landmark_bridge-7] [INFO] [1795788763.157899145] [landmark_bridge]: rx 150 acc 150 drop 0 late 0 dup 0 bad 0 | net p50 1.8 p99 29.5 ms | capture->rx p50 2.9 p99 38.8 ms
+[landmark_bridge-7] [INFO] [1795788774.612800494] [landmark_bridge]: rx 253 acc 253 drop 0 late 0 dup 0 bad 0 | net p50 1.6 p99 20.0 ms | capture->rx p50 4.3 p99 114.3 ms
+[landmark_bridge-7] [INFO] [1795788784.273174126] [landmark_bridge]: rx 366 acc 366 drop 0 late 0 dup 0 bad 0 | net p50 1.9 p99 18.6 ms | capture->rx p50 71.1 p99 112.8 ms
+[landmark_bridge-7] [INFO] [1795788795.394359974] [landmark_bridge]: rx 479 acc 479 drop 0 late 0 dup 0 bad 0 | net p50 2.2 p99 16.9 ms | capture->rx p50 77.4 p99 119.1 ms
+[landmark_bridge-7] [INFO] [1795788805.383102189] [landmark_bridge]: rx 582 acc 582 drop 0 late 0 dup 0 bad 0 | net p50 2.1 p99 15.7 ms | capture->rx p50 86.8 p99 116.2 ms
+[landmark_bridge-7] [INFO] [1795788815.854633475] [landmark_bridge]: rx 688 acc 688 drop 0 late 0 dup 0 bad 0 | net p50 2.2 p99 15.2 ms | capture->rx p50 91.1 p99 115.8 ms
+[landmark_bridge-7] [INFO] [1795788824.895227876] [landmark_bridge]: rx 781 acc 781 drop 0 late 0 dup 0 bad 0 | net p50 2.3 p99 14.1 ms | capture->rx p50 92.1 p99 114.7 ms
+[landmark_bridge-7] [INFO] [1795788833.972479303] [landmark_bridge]: rx 877 acc 877 drop 0 late 0 dup 0 bad 0 | net p50 2.3 p99 12.5 ms | capture->rx p50 92.3 p99 113.3 ms
+[landmark_bridge-7] [WARN] [1795788841.830809374] [landmark_bridge]: landmark stream stale -> published valid=false
+[landmark_bridge-7] [INFO] [1795788842.385584110] [landmark_bridge]: rx 954 acc 954 drop 0 late 0 dup 0 bad 0 | net p50 2.4 p99 11.8 ms | capture->rx p50 92.5 p99 112.8 ms
+[landmark_bridge-7] [INFO] [1795788850.874209744] [landmark_bridge]: rx 1039 acc 1039 drop 0 late 0 dup 0 bad 0 | net p50 2.6 p99 11.3 ms | capture->rx p50 92.3 p99 112.7 ms
+[landmark_bridge-7] [WARN] [1795788851.845543165] [landmark_bridge]: landmark stream stale -> published valid=false
+[landmark_bridge-7] [INFO] [1795788860.225846240] [landmark_bridge]: rx 1137 acc 1137 drop 0 late 0 dup 0 bad 0 | net p50 2.5 p99 13.2 ms | capture->rx p50 92.0 p99 112.8 ms
+[landmark_bridge-7] [INFO] [1795788869.937246897] [landmark_bridge]: rx 1246 acc 1246 drop 0 late 0 dup 0 bad 0 | net p50 2.6 p99 13.0 ms | capture->rx p50 91.8 p99 112.7 ms
+[landmark_bridge-7] [INFO] [1795788881.695514128] [landmark_bridge]: rx 1388 acc 1388 drop 0 late 0 dup 0 bad 0 | net p50 2.7 p99 15.3 ms | capture->rx p50 90.2 p99 112.4 ms
+[landmark_bridge-7] [INFO] [1795788893.721475220] [landmark_bridge]: rx 1523 acc 1523 drop 0 late 0 dup 0 bad 0 | net p50 2.6 p99 21.9 ms | capture->rx p50 89.5 p99 117.1 ms
+[landmark_bridge-7] [INFO] [1795788905.901417539] [landmark_bridge]: rx 1658 acc 1658 drop 0 late 0 dup 0 bad 0 | net p50 2.8 p99 48.4 ms | capture->rx p50 89.6 p99 134.7 ms
+[landmark_bridge-7] [INFO] [1795788916.306003385] [landmark_bridge]: rx 1761 acc 1761 drop 0 late 0 dup 0 bad 0 | net p50 2.7 p99 43.1 ms | capture->rx p50 89.7 p99 140.5 ms
+[landmark_bridge-7] [INFO] [1795788928.720508856] [landmark_bridge]: rx 1875 acc 1875 drop 0 late 0 dup 0 bad 0 | net p50 2.7 p99 40.2 ms | capture->rx p50 90.2 p99 160.7 ms
+[landmark_bridge-7] [INFO] [1795788939.476400390] [landmark_bridge]: rx 1982 acc 1982 drop 0 late 0 dup 0 bad 0 | net p50 2.7 p99 39.4 ms | capture->rx p50 90.2 p99 160.6 ms
+[landmark_bridge-7] [INFO] [1795788947.421586084] [landmark_bridge]: rx 2070 acc 2070 drop 0 late 0 dup 0 bad 0 | net p50 2.7 p99 34.8 ms | capture->rx p50 90.5 p99 160.4 ms
+[landmark_bridge-7] [INFO] [1795788955.747274834] [landmark_bridge]: rx 2171 acc 2171 drop 0 late 0 dup 0 bad 0 | net p50 2.8 p99 34.8 ms | capture->rx p50 90.8 p99 160.0 ms
+[landmark_bridge-7] [INFO] [1795788965.258744291] [landmark_bridge]: rx 2253 acc 2253 drop 0 late 0 dup 0 bad 0 | net p50 2.9 p99 34.8 ms | capture->rx p50 91.6 p99 161.9 ms
+[landmark_bridge-7] [INFO] [1795788974.568584791] [landmark_bridge]: rx 2344 acc 2344 drop 0 late 0 dup 0 bad 0 | net p50 3.0 p99 34.8 ms | capture->rx p50 92.1 p99 161.9 ms
+[landmark_bridge-7] [INFO] [1795788982.642213121] [landmark_bridge]: rx 2417 acc 2417 drop 0 late 0 dup 0 bad 0 | net p50 2.9 p99 34.8 ms | capture->rx p50 92.3 p99 165.8 ms
+[landmark_bridge-7] [INFO] [1795788989.896831836] [landmark_bridge]: rx 2485 acc 2485 drop 0 late 0 dup 0 bad 0 | net p50 2.9 p99 34.8 ms | capture->rx p50 92.4 p99 165.8 ms
+[landmark_bridge-7] [INFO] [1795788997.260925076] [landmark_bridge]: rx 2554 acc 2554 drop 0 late 0 dup 0 bad 0 | net p50 3.0 p99 34.8 ms | capture->rx p50 92.6 p99 165.8 ms
+[landmark_bridge-7] [INFO] [1795789007.811574451] [landmark_bridge]: rx 2656 acc 2656 drop 0 late 0 dup 0 bad 0 | net p50 3.0 p99 34.8 ms | capture->rx p50 92.3 p99 167.8 ms
+[landmark_bridge-7] [INFO] [1795789017.353015988] [landmark_bridge]: rx 2748 acc 2748 drop 0 late 0 dup 0 bad 0 | net p50 2.9 p99 34.8 ms | capture->rx p50 91.7 p99 170.9 ms
+[landmark_bridge-7] [INFO] [1795789027.896641736] [landmark_bridge]: rx 2859 acc 2859 drop 0 late 0 dup 0 bad 0 | net p50 2.9 p99 39.3 ms | capture->rx p50 91.2 p99 170.9 ms
+[landmark_bridge-7] [INFO] [1795789038.132249596] [landmark_bridge]: rx 2966 acc 2966 drop 0 late 0 dup 0 bad 0 | net p50 2.9 p99 39.3 ms | capture->rx p50 90.6 p99 170.9 ms
+[landmark_bridge-7] [INFO] [1795789047.473006820] [landmark_bridge]: rx 3057 acc 3057 drop 0 late 0 dup 0 bad 0 | net p50 2.8 p99 39.3 ms | capture->rx p50 90.7 p99 174.5 ms
+[landmark_bridge-7] [INFO] [1795789055.208195331] [landmark_bridge]: rx 3130 acc 3130 drop 0 late 0 dup 0 bad 0 | net p50 2.9 p99 39.3 ms | capture->rx p50 91.6 p99 174.5 ms
+[landmark_bridge-7] [INFO] [1795789062.673548337] [landmark_bridge]: rx 3198 acc 3198 drop 0 late 0 dup 0 bad 0 | net p50 2.9 p99 39.3 ms | capture->rx p50 91.7 p99 174.5 ms
+[landmark_bridge-7] [INFO] [1795789070.467666903] [landmark_bridge]: rx 3270 acc 3270 drop 0 late 0 dup 0 bad 0 | net p50 2.9 p99 39.3 ms | capture->rx p50 92.6 p99 174.5 ms
+[landmark_bridge-7] [INFO] [1795789079.290402197] [landmark_bridge]: rx 3351 acc 3351 drop 0 late 0 dup 0 bad 0 | net p50 2.8 p99 39.3 ms | capture->rx p50 93.6 p99 174.7 ms
+[landmark_bridge-7] [INFO] [1795789087.470301033] [landmark_bridge]: rx 3427 acc 3427 drop 0 late 0 dup 0 bad 0 | net p50 2.9 p99 39.3 ms | capture->rx p50 94.4 p99 175.6 ms
+[landmark_bridge-7] [INFO] [1795789095.561174018] [landmark_bridge]: rx 3514 acc 3514 drop 0 late 0 dup 0 bad 0 | net p50 2.9 p99 27.9 ms | capture->rx p50 94.7 p99 175.6 ms
+[landmark_bridge-7] [INFO] [1795789101.499122467] [landmark_bridge]: rx 3584 acc 3584 drop 0 late 0 dup 0 bad 0 | net p50 2.7 p99 16.7 ms | capture->rx p50 94.1 p99 165.8 ms
+[landmark_bridge-7] [INFO] [1795789107.644867851] [landmark_bridge]: rx 3656 acc 3656 drop 0 late 0 dup 0 bad 0 | net p50 2.7 p99 15.7 ms | capture->rx p50 93.9 p99 160.0 ms
+[landmark_bridge-7] [INFO] [1795789115.062079096] [landmark_bridge]: rx 3740 acc 3740 drop 0 late 0 dup 0 bad 0 | net p50 2.7 p99 15.7 ms | capture->rx p50 93.5 p99 159.1 ms
+[landmark_bridge-7] [INFO] [1795789122.176870838] [landmark_bridge]: rx 3822 acc 3822 drop 0 late 0 dup 0 bad 0 | net p50 2.8 p99 15.7 ms | capture->rx p50 92.9 p99 155.9 ms
+[landmark_bridge-7] [INFO] [1795789128.551672933] [landmark_bridge]: rx 3894 acc 3894 drop 0 late 0 dup 0 bad 0 | net p50 2.7 p99 15.4 ms | capture->rx p50 92.1 p99 148.7 ms
+[landmark_bridge-7] [INFO] [1795789135.571410537] [landmark_bridge]: rx 3975 acc 3975 drop 0 late 0 dup 0 bad 0 | net p50 2.7 p99 15.4 ms | capture->rx p50 91.7 p99 148.7 ms
+[landmark_bridge-7] [INFO] [1795789142.547433149] [landmark_bridge]: rx 4060 acc 4060 drop 0 late 0 dup 0 bad 0 | net p50 2.7 p99 15.4 ms | capture->rx p50 91.4 p99 148.7 ms
+[landmark_bridge-7] [INFO] [1795789149.090274915] [landmark_bridge]: rx 4148 acc 4148 drop 0 late 0 dup 0 bad 0 | net p50 2.8 p99 15.4 ms | capture->rx p50 91.0 p99 148.7 ms
+[landmark_bridge-7] [INFO] [1795789156.108238241] [landmark_bridge]: rx 4248 acc 4248 drop 0 late 0 dup 0 bad 0 | net p50 2.7 p99 15.4 ms | capture->rx p50 88.8 p99 143.9 ms
+[landmark_bridge-7] [INFO] [1795789163.059177543] [landmark_bridge]: rx 4362 acc 4362 drop 0 late 0 dup 0 bad 0 | net p50 2.5 p99 15.2 ms | capture->rx p50 86.2 p99 140.4 ms
+[landmark_bridge-7] [INFO] [1795789169.888412634] [landmark_bridge]: rx 4470 acc 4470 drop 0 late 0 dup 0 bad 0 | net p50 2.4 p99 14.2 ms | capture->rx p50 83.0 p99 140.4 ms
+[landmark_bridge-7] [INFO] [1795789176.857630295] [landmark_bridge]: rx 4566 acc 4566 drop 0 late 0 dup 0 bad 0 | net p50 2.2 p99 14.2 ms | capture->rx p50 80.8 p99 140.4 ms
+[landmark_bridge-7] [INFO] [1795789183.904717512] [landmark_bridge]: rx 4641 acc 4641 drop 0 late 0 dup 0 bad 0 | net p50 2.2 p99 12.7 ms | capture->rx p50 80.5 p99 136.7 ms
+[landmark_bridge-7] [INFO] [1795789190.569232439] [landmark_bridge]: rx 4712 acc 4712 drop 0 late 0 dup 0 bad 0 | net p50 2.2 p99 12.4 ms | capture->rx p50 80.3 p99 134.2 ms
+[landmark_bridge-7] [INFO] [1795789196.967900930] [landmark_bridge]: rx 4780 acc 4780 drop 0 late 0 dup 0 bad 0 | net p50 2.2 p99 12.3 ms | capture->rx p50 80.3 p99 130.4 ms
+[landmark_bridge-7] [INFO] [1795789203.577746205] [landmark_bridge]: rx 4848 acc 4848 drop 0 late 0 dup 0 bad 0 | net p50 2.2 p99 11.4 ms | capture->rx p50 80.4 p99 130.4 ms
+[landmark_bridge-7] [INFO] [1795789210.826387032] [landmark_bridge]: rx 4923 acc 4923 drop 0 late 0 dup 0 bad 0 | net p50 2.2 p99 11.0 ms | capture->rx p50 80.6 p99 135.9 ms
+[landmark_bridge-7] [INFO] [1795789218.140058362] [landmark_bridge]: rx 4998 acc 4998 drop 0 late 0 dup 0 bad 0 | net p50 2.2 p99 10.9 ms | capture->rx p50 80.8 p99 135.9 ms
+[landmark_bridge-7] [INFO] [1795789224.300928760] [landmark_bridge]: rx 5065 acc 5065 drop 0 late 0 dup 0 bad 0 | net p50 2.1 p99 10.9 ms | capture->rx p50 80.5 p99 130.4 ms
+[landmark_bridge-7] [INFO] [1795789230.963601915] [landmark_bridge]: rx 5139 acc 5139 drop 0 late 0 dup 0 bad 0 | net p50 2.1 p99 11.3 ms | capture->rx p50 80.1 p99 130.4 ms
+[landmark_bridge-7] [INFO] [1795789237.941995595] [landmark_bridge]: rx 5213 acc 5213 drop 0 late 0 dup 0 bad 0 | net p50 2.2 p99 11.0 ms | capture->rx p50 80.1 p99 124.0 ms
+[landmark_bridge-7] [INFO] [1795789244.726405198] [landmark_bridge]: rx 5285 acc 5285 drop 0 late 0 dup 0 bad 0 | net p50 2.2 p99 10.4 ms | capture->rx p50 79.9 p99 120.6 ms
+[landmark_bridge-7] [INFO] [1795789251.374954234] [landmark_bridge]: rx 5357 acc 5357 drop 0 late 0 dup 0 bad 0 | net p50 2.0 p99 9.2 ms | capture->rx p50 79.6 p99 113.9 ms
+[landmark_bridge-7] [INFO] [1795789259.177902426] [landmark_bridge]: rx 5447 acc 5447 drop 0 late 0 dup 0 bad 0 | net p50 1.9 p99 9.4 ms | capture->rx p50 79.0 p99 116.0 ms
+[landmark_bridge-7] [INFO] [1795789266.501918103] [landmark_bridge]: rx 5522 acc 5522 drop 0 late 0 dup 0 bad 0 | net p50 2.1 p99 8.9 ms | capture->rx p50 79.5 p99 114.2 ms
+[landmark_bridge-7] [WARN] [1795789271.619441372] [landmark_bridge]: landmark stream stale -> published valid=false
+[landmark_bridge-7] [INFO] [1795789273.820487427] [landmark_bridge]: rx 5574 acc 5574 drop 0 late 0 dup 0 bad 0 | net p50 2.1 p99 8.9 ms | capture->rx p50 79.8 p99 118.2 ms
+[landmark_bridge-7] [INFO] [1795789282.306757415] [landmark_bridge]: rx 5680 acc 5680 drop 0 late 0 dup 0 bad 0 | net p50 2.1 p99 8.9 ms | capture->rx p50 80.0 p99 116.0 ms
+[landmark_bridge-7] [INFO] [1795789289.740812073] [landmark_bridge]: rx 5761 acc 5761 drop 0 late 0 dup 0 bad 0 | net p50 2.1 p99 8.8 ms | capture->rx p50 80.4 p99 116.0 ms
+[landmark_bridge-7] [INFO] [1795789297.571168918] [landmark_bridge]: rx 5848 acc 5848 drop 0 late 0 dup 0 bad 0 | net p50 2.2 p99 9.0 ms | capture->rx p50 80.9 p99 120.1 ms
+[landmark_bridge-7] [INFO] [1795789304.657936756] [landmark_bridge]: rx 5954 acc 5954 drop 0 late 0 dup 0 bad 0 | net p50 2.2 p99 9.0 ms | capture->rx p50 80.6 p99 120.1 ms
+[landmark_bridge-7] [INFO] [1795789312.332197765] [landmark_bridge]: rx 6053 acc 6053 drop 0 late 0 dup 0 bad 0 | net p50 2.0 p99 9.1 ms | capture->rx p50 80.9 p99 119.6 ms
+[landmark_bridge-7] [INFO] [1795789319.751487157] [landmark_bridge]: rx 6143 acc 6143 drop 0 late 0 dup 0 bad 0 | net p50 1.8 p99 8.9 ms | capture->rx p50 81.2 p99 120.1 ms
+[landmark_bridge-7] [WARN] [1795789326.336746248] [landmark_bridge]: landmark stream stale -> published valid=false
+[landmark_bridge-7] [INFO] [1795789326.528103273] [landmark_bridge]: rx 6216 acc 6216 drop 0 late 0 dup 0 bad 0 | net p50 1.9 p99 8.8 ms | capture->rx p50 81.5 p99 119.6 ms
+[landmark_bridge-7] [INFO] [1795789333.311437921] [landmark_bridge]: rx 6292 acc 6292 drop 0 late 0 dup 0 bad 0 | net p50 2.0 p99 8.9 ms | capture->rx p50 81.6 p99 119.6 ms
+[landmark_bridge-7] [INFO] [1795789342.899090775] [landmark_bridge]: rx 6403 acc 6403 drop 0 late 0 dup 0 bad 0 | net p50 2.2 p99 9.2 ms | capture->rx p50 81.9 p99 121.6 ms
+[landmark_bridge-7] [INFO] [1795789351.012418654] [landmark_bridge]: rx 6498 acc 6498 drop 0 late 0 dup 0 bad 0 | net p50 2.3 p99 9.2 ms | capture->rx p50 82.2 p99 122.1 ms
+[landmark_bridge-7] [INFO] [1795789357.724430480] [landmark_bridge]: rx 6574 acc 6574 drop 0 late 0 dup 0 bad 0 | net p50 2.4 p99 9.2 ms | capture->rx p50 82.4 p99 121.6 ms
+[landmark_bridge-7] [INFO] [1795789364.736883393] [landmark_bridge]: rx 6659 acc 6659 drop 0 late 0 dup 0 bad 0 | net p50 2.5 p99 9.1 ms | capture->rx p50 82.0 p99 121.6 ms
+[landmark_bridge-7] [INFO] [1795789371.340861270] [landmark_bridge]: rx 6733 acc 6733 drop 0 late 0 dup 0 bad 0 | net p50 2.5 p99 9.1 ms | capture->rx p50 81.6 p99 121.6 ms
+[landmark_bridge-7] [INFO] [1795789378.498628118] [landmark_bridge]: rx 6817 acc 6817 drop 0 late 0 dup 0 bad 0 | net p50 2.4 p99 9.1 ms | capture->rx p50 81.1 p99 122.1 ms
+[landmark_bridge-7] [INFO] [1795789386.632483260] [landmark_bridge]: rx 6914 acc 6914 drop 0 late 0 dup 0 bad 0 | net p50 2.4 p99 9.0 ms | capture->rx p50 80.5 p99 121.4 ms
+[landmark_bridge-7] [INFO] [1795789394.439588907] [landmark_bridge]: rx 7027 acc 7027 drop 0 late 0 dup 0 bad 0 | net p50 2.4 p99 9.0 ms | capture->rx p50 79.2 p99 120.1 ms
+[landmark_bridge-7] [INFO] [1795789401.949094298] [landmark_bridge]: rx 7139 acc 7139 drop 0 late 0 dup 0 bad 0 | net p50 2.3 p99 8.8 ms | capture->rx p50 77.4 p99 120.1 ms
+[landmark_bridge-7] [INFO] [1795789409.443430863] [landmark_bridge]: rx 7246 acc 7246 drop 0 late 0 dup 0 bad 0 | net p50 2.1 p99 8.5 ms | capture->rx p50 75.5 p99 120.1 ms
+[landmark_bridge-7] [INFO] [1795789416.277019408] [landmark_bridge]: rx 7346 acc 7346 drop 0 late 0 dup 0 bad 0 | net p50 2.1 p99 8.5 ms | capture->rx p50 73.5 p99 119.6 ms
+[landmark_bridge-7] [INFO] [1795789423.105661383] [landmark_bridge]: rx 7453 acc 7453 drop 0 late 0 dup 0 bad 0 | net p50 2.1 p99 8.5 ms | capture->rx p50 71.8 p99 118.8 ms
+[landmark_bridge-7] [INFO] [1795789429.459182062] [landmark_bridge]: rx 7557 acc 7557 drop 0 late 0 dup 0 bad 0 | net p50 1.9 p99 8.5 ms | capture->rx p50 69.3 p99 110.6 ms
+[landmark_bridge-7] [INFO] [1795789435.844045032] [landmark_bridge]: rx 7662 acc 7662 drop 0 late 0 dup 0 bad 0 | net p50 1.9 p99 8.5 ms | capture->rx p50 68.5 p99 110.6 ms
+[landmark_bridge-7] [INFO] [1795789442.315297537] [landmark_bridge]: rx 7767 acc 7767 drop 0 late 0 dup 0 bad 0 | net p50 2.0 p99 8.3 ms | capture->rx p50 66.5 p99 110.1 ms
+[landmark_bridge-7] [INFO] [1795789449.117064647] [landmark_bridge]: rx 7874 acc 7874 drop 0 late 0 dup 0 bad 0 | net p50 2.0 p99 7.9 ms | capture->rx p50 65.0 p99 104.3 ms
+[landmark_bridge-7] [INFO] [1795789455.440548503] [landmark_bridge]: rx 7976 acc 7976 drop 0 late 0 dup 0 bad 0 | net p50 2.0 p99 8.2 ms | capture->rx p50 65.0 p99 104.3 ms
+[landmark_bridge-7] [INFO] [1795789461.848669545] [landmark_bridge]: rx 8079 acc 8079 drop 0 late 0 dup 0 bad 0 | net p50 2.0 p99 7.9 ms | capture->rx p50 64.1 p99 103.9 ms
+[landmark_bridge-7] [INFO] [1795789468.576416306] [landmark_bridge]: rx 8166 acc 8166 drop 0 late 0 dup 0 bad 0 | net p50 2.0 p99 7.9 ms | capture->rx p50 63.7 p99 105.1 ms
+[landmark_bridge-7] [INFO] [1795789476.687552481] [landmark_bridge]: rx 8254 acc 8254 drop 0 late 0 dup 0 bad 0 | net p50 2.0 p99 8.5 ms | capture->rx p50 64.2 p99 107.7 ms
+[landmark_bridge-7] [INFO] [1795789483.350334254] [landmark_bridge]: rx 8326 acc 8326 drop 0 late 0 dup 0 bad 0 | net p50 2.1 p99 8.3 ms | capture->rx p50 64.4 p99 106.0 ms
+[landmark_bridge-7] [INFO] [1795789489.570553278] [landmark_bridge]: rx 8398 acc 8398 drop 0 late 0 dup 0 bad 0 | net p50 2.0 p99 8.2 ms | capture->rx p50 64.4 p99 103.5 ms
+[landmark_bridge-7] [INFO] [1795789496.292074470] [landmark_bridge]: rx 8472 acc 8472 drop 0 late 0 dup 0 bad 0 | net p50 1.9 p99 8.4 ms | capture->rx p50 64.4 p99 103.5 ms
+[landmark_bridge-7] [INFO] [1795789502.140560365] [landmark_bridge]: rx 8535 acc 8535 drop 0 late 0 dup 0 bad 0 | net p50 1.9 p99 8.3 ms | capture->rx p50 64.4 p99 101.7 ms
+[landmark_bridge-7] [INFO] [1795789508.030363710] [landmark_bridge]: rx 8598 acc 8598 drop 0 late 0 dup 0 bad 0 | net p50 1.9 p99 7.9 ms | capture->rx p50 64.4 p99 103.0 ms
+[landmark_bridge-7] [INFO] [1795789514.369340232] [landmark_bridge]: rx 8666 acc 8666 drop 0 late 0 dup 0 bad 0 | net p50 1.9 p99 7.9 ms | capture->rx p50 64.7 p99 103.0 ms
+[landmark_bridge-7] [INFO] [1795789520.245218891] [landmark_bridge]: rx 8732 acc 8732 drop 0 late 0 dup 0 bad 0 | net p50 2.0 p99 7.9 ms | capture->rx p50 64.5 p99 103.5 ms
+[landmark_bridge-7] [INFO] [1795789526.422037086] [landmark_bridge]: rx 8815 acc 8815 drop 0 late 0 dup 0 bad 0 | net p50 2.0 p99 8.4 ms | capture->rx p50 63.9 p99 103.0 ms
