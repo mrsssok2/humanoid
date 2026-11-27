@@ -3,6 +3,7 @@
 #
 #   scripts/day1_gazebo_checks.sh list             # show the steps
 #   scripts/day1_gazebo_checks.sh all              # every step in order (stops at the first FAIL of a [gate] step)
+#                                                  # = 00_preflight, 00_image, 01..09; see docs/day1_runbook.md
 #   scripts/day1_gazebo_checks.sh 04_spawn         # one step (several may be given)
 #   scripts/day1_gazebo_checks.sh stop             # remove the check container
 #
@@ -18,8 +19,8 @@ SUMMARY=$OUT/summary.txt
 NAME=humanoid_day1
 mkdir -p "$OUT"
 
-STEPS=(01_build 02_unit_in_image 03_mock_hw 04_spawn 05_builtin_clips 06_pose_stream 07_safety_gate 08_stop 09_rtf)
-GATES=" 01_build 03_mock_hw 04_spawn "        # a FAIL here stops `all`
+STEPS=(00_preflight 00_image 01_build 02_unit_in_image 03_mock_hw 04_spawn 05_builtin_clips 06_pose_stream 07_safety_gate 08_stop 09_rtf)
+GATES=" 00_preflight 00_image 01_build 03_mock_hw 04_spawn "        # a FAIL here stops `all`
 
 # day-1 flags: the committed config/features.yaml stays all-off; this local copy turns on what the checks need
 FLAGS=$OUT/flags_day1.yaml
@@ -74,6 +75,45 @@ probe_result() {   # probe_result STEP  -> turns the probe's PASS/FAIL line into
   local l; l=$(grep -E "^(PASS|FAIL) " "$OUT/$1/console.log" | tail -1)
   case $l in PASS*) result "$1" PASS "${l#PASS }";; FAIL*) result "$1" FAIL "${l#FAIL }"; return 1;;
              *) result "$1" FAIL "no probe result (see console.log / launch.log)"; return 1;; esac
+}
+
+th() { python3 -c "import yaml,sys; print(yaml.safe_load(open('docs/day1_thresholds.yaml'))[sys.argv[1]])" "$1"; }
+
+step_00_preflight() {  # [gate] host only, nothing started: Docker free, GPU free, RAM, meshes, GPU lock
+  local dir=$OUT/00_preflight why="" ram gpu min_ram; rm -rf "$dir"; mkdir -p "$dir"
+  {
+    docker info >/dev/null 2>&1 || why+="docker daemon not reachable; "
+    [ -z "$(docker ps -q 2>/dev/null)" ] || why+="containers running: $(docker ps --format '{{.Names}}' | tr '\n' ' '); "
+    if command -v nvidia-smi >/dev/null; then
+      gpu=$(nvidia-smi --query-compute-apps=pid,process_name,used_memory --format=csv,noheader 2>&1)
+      echo "gpu compute apps: ${gpu:-none}"
+      [ -z "$gpu" ] || [ "${DAY1_IGNORE_GPU_APPS:-0}" = 1 ] || why+="GPU busy: ${gpu//$'\n'/; }; "
+    else echo "nvidia-smi missing: Gazebo will fall back to CPU rendering (GZ_GALLIUM_DRIVER=llvmpipe)"; fi
+    ram=$(free -m | awk '/^Mem:/ {print $7}'); min_ram=$(th preflight_min_available_mb)
+    echo "available RAM ${ram} MB (need >= ${min_ram})"
+    [ "$ram" -ge "$min_ram" ] || why+="only ${ram} MB RAM available (< ${min_ram}); "
+    ls src/humanoid_description/meshes/*.STL >/dev/null 2>&1 || why+="meshes missing: run scripts/fetch_meshes.sh; "
+    grep -qE '^\| [0-9]' docs/gpu_lock.md && why+="docs/gpu_lock.md has a running entry; "
+    true
+  } > "$dir/console.log" 2>&1
+  if [ -z "$why" ]; then result 00_preflight PASS "docker idle, GPU free, ${ram} MB RAM available, meshes present"
+  else result 00_preflight FAIL "${why% }"; return 1; fi
+}
+
+step_00_image() {      # [gate] build (or reuse cached layers of) humanoid/ros:jazzy; ~10-25 min the first time
+  local dir=$OUT/00_image t0=$SECONDS; rm -rf "$dir"; mkdir -p "$dir"
+  if timeout 3600 docker compose build sim > "$dir/console.log" 2>&1; then
+    result 00_image PASS "humanoid/ros:jazzy $(docker images humanoid/ros:jazzy --format '{{.Size}}') in $((SECONDS - t0)) s"
+  else result 00_image FAIL "docker compose build failed or timed out (see $dir/console.log)"; return 1; fi
+}
+
+gpu_lock() {   # gpu_lock on|off: the CLAUDE.md rule-4 lock line in docs/gpu_lock.md while `all` runs
+  local tag="<!-- day1 lock -->"
+  if [ "$1" = on ]; then
+    sed -i "s#^| _(none)_ | | | |\$#| $(TZ=Asia/Kolkata date '+%F %H:%M') | Gazebo day-1 checks (headless) | humanoid | ~2 h later | $tag#" docs/gpu_lock.md
+  else
+    sed -i "s#^| .* $tag\$#| _(none)_ | | | |#" docs/gpu_lock.md
+  fi
 }
 
 step_01_build() {      # [gate] workspace builds; xacro expands (fixed + floating, gz + mock); check_urdf is happy
@@ -157,9 +197,16 @@ case "${1:-list}" in
   stop) cleanup; echo "removed $NAME (if it was running)" ;;
   all)
     echo "=== day1 all $(date '+%F %T') ===" >> "$SUMMARY"
-    for s in "${STEPS[@]}"; do
+    step_00_preflight || { echo "preflight failed: nothing started (see $SUMMARY)"; exit 1; }
+    gpu_lock on; trap 'gpu_lock off' EXIT
+    trap 'echo "interrupted: removing $NAME"; cleanup; gpu_lock off; exit 130' INT TERM
+    for s in "${STEPS[@]:1}"; do
       echo ">>> $s"
       if ! "step_$s" && [[ $GATES == *" $s "* ]]; then echo "gate $s failed: stopping"; break; fi
-    done ;;
+    done
+    echo "=== summary (this run) ==="; RUN=$(sed -n "/=== day1 all/h; //!H; \${x;p}" "$SUMMARY"); echo "$RUN"
+    n_pass=$(grep -c '^PASS' <<<"$RUN"); n_fail=$(grep -c '^FAIL' <<<"$RUN")
+    echo "=== $n_pass PASS, $n_fail FAIL, $(( ${#STEPS[@]} - n_pass - n_fail )) not run ==="
+    [ "$n_fail" -eq 0 ] && [ "$n_pass" -eq ${#STEPS[@]} ] ;;
   *) for s in "$@"; do "step_$s"; done ;;
 esac

@@ -13,3 +13,4 @@ safety_reject_s: 2.0               # an unsafe /humanoid/cmd/brain trajectory is
 stop_settle_s: 0.5                 # after /humanoid/stop mid-dance: all joint speeds < stop_speed_rad_s within this
 stop_speed_rad_s: 0.05
 rtf_min: 0.8                       # Gazebo real-time factor with the model loaded (headless)
+preflight_min_available_mb: 3000  # host RAM available before starting (container mem_limit is 6g; added before any run)
