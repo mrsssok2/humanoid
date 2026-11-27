@@ -13,7 +13,9 @@
 5. **Honest limits.** Report measured numbers, not hopes. State what was *not* tested (e.g. "tested on
    synthetic poses only, not a real webcam"). No "works" without a test or a run log to point at.
 6. **Safety filter is mandatory.** Every motion source (camera, LLM/text-to-motion, teach replay, dance)
-   publishes to `humanoid_safety`, never straight to controllers.
+   goes through the trajectory safety filter (today `humanoid_brain/safety.py`; later the `humanoid_safety`
+   node), never straight to controllers. `stop` always wins and never depends on the LLM.
+8. **No false claims.** The robot says it did something only after the backend confirmed it.
 7. **Licences:** Unitree descriptions are BSD-3 (keep `LICENSE` + attribution). HumanML3D / AMASS and models
    trained on them (T2M-GPT, MoMask) are **research / non-commercial only** — never ship them in a
    commercial build, never commit their data or weights. Meshes are fetched by
@@ -29,8 +31,11 @@
   MediaPipe world landmarks -> joint angles via direction-matching IK on the real URDF chain.
   `humanoid_teleop/bridge/` — HMN1 UDP protocol + latest-wins receiver; `landmark_bridge_node.py` (ROS).
 - `windows/` — Windows-side capture app (`body_cam.py`, Python 3.11, mediapipe 0.10.14). See docs/bridge.md.
-- `src/humanoid_brain` — `humanoid_brain/motion/`: Clip, exact voice-edit ops + EditStack, recorder, SQLite
-  library (pure Python). Voice, LLM planner, text-to-motion later.
+- `src/humanoid_brain` — `motion/`: Clip, exact voice-edit ops + EditStack, recorder, SQLite library.
+  `agent/`: command-mode graph (route → plan → validate → act → respond), tools + strict validation,
+  constrained-JSON picker, rule router, FakeLLM, MockRobot. `safety.py`: trajectory filter (limits,
+  speed, capsule self-collision). `t2m.py`: text-to-motion seam + built-in stub. See docs/brain.md.
+  `suites/dev_commands.yaml` is the DEV set (not held-out); the user's blind suite stays out of view.
 - `src/humanoid_safety` — limits / rate / self-collision / balance filter + red-team suite (later).
 - `third_party/` — git-ignored clones of upstream repos (sparse).
 - `docs/plan.md` — stages, risks, prior work. `docs/model_choice.md` — why G1+.

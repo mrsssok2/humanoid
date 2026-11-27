@@ -8,6 +8,8 @@ Status as of 2026-11-27 (prep day; no Docker, Gazebo or GPU used):
 - Day 2 (light work): Windows→WSL landmark bridge ([bridge.md](bridge.md)), stage-1 description xacro prepared
   offline ([description.md](description.md)), motion clip/edit-op/teach-library core (stages 4 and 6
   logic). 104 host tests in total. Still nothing launched in ROS or Gazebo.
+- Day 3 (light work): command-mode brain on a mock robot ([brain.md](brain.md)): agent graph, tools, picker,
+  router, T2M stub, offline trajectory safety filter; dev set 45/45 (not held-out). 176 host tests.
 
 ## Tech stack
 | layer | choice | runs on |

@@ -1,0 +1,313 @@
+"""Command-mode agent as an explicit state machine (LangGraph-style, like Gurdy 3.0's brain; no dependency):
+
+    route -> plan -> validate -> act (safety + execute + observe) -> respond
+    route : stop fast path and unsafe-request refusals, no LLM; teach "done" while recording
+    plan  : LLM (constrained JSON via the picker) -> on any failure, the rule router
+    act   : per call: feature flag, mode handling, trajectory build, safety filter, mock execution, wait for events
+    respond: templates from confirmed results only; `claims` = motions the robot reported finished
+
+Each node is a method returning the next node name; `say()` runs them until "end".
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+from ..motion import ClipExists, EditStack, MotionLibrary, op_from_dict
+from ..safety import SafetyFilter
+from ..t2m import BUILTIN_MOTIONS, PAST_TENSE, PROGRESSIVE, StubT2M
+from . import guard, picker, router
+from .llm import LLM
+from .mock_robot import MockRobot
+from .tools import TOOLS
+
+SYSTEM = ("You control a humanoid robot's upper body. Reply with ONE JSON object: {\"calls\": [...]} using only "
+          "the given tools, or {\"reply\": \"...\"} to ask a question. Never invent motion names.")
+FLAG_FOR = {"play_motion": "command_mode", "edit_motion": "voice_editing", "teach_play": "command_mode",
+            "teach_start": "teach_mode", "teach_save": "teach_mode", "teach_list": "teach_mode", "teach_delete": "teach_mode"}
+MODE_FLAG = {"camera": "camera_mode", "teach": "teach_mode", "command": "command_mode"}
+_RANK = {"stopped": 6, "failed": 5, "refused": 4, "clarify": 3, "done": 2, "info": 1}
+
+
+@dataclass
+class TurnResult:
+    reply: str
+    calls: list = field(default_factory=list)
+    outcome: str = "done"
+    path: str = "none"
+    claims: list = field(default_factory=list)
+    errors: list = field(default_factory=list)
+
+
+class _Ctx:
+    def __init__(self, agent):
+        self.a = agent
+
+    library = property(lambda s: s.a.library)
+    t2m = property(lambda s: s.a.t2m)
+    recording = property(lambda s: s.a.robot.recorder is not None)
+    builtin_names = property(lambda s: {n for n in BUILTIN_MOTIONS} | {n.replace("_", " ") for n in BUILTIN_MOTIONS})
+    current_joints = property(lambda s: s.a.edit.current.joint_names if s.a.edit else None)
+
+
+class Agent:
+    def __init__(self, robot: MockRobot, library: MotionLibrary, llm: LLM | None = None, flags: dict | None = None,
+                 t2m=None, safety: SafetyFilter | None = None):
+        self.robot, self.library, self.llm = robot, library, llm
+        self.flags = {k: bool(v) for k, v in (flags or {}).items()}
+        self.t2m = t2m or StubT2M()
+        self.safety = safety or SafetyFilter()
+        self.ctx = _Ctx(self)
+        self.edit: EditStack | None = None        # last played motion + its edits
+        self.edit_label = ""
+        self.edit_motion_key = ""
+        self.pending_name: str | None = None
+        self.log: list[dict] = []
+
+    # ------------------------------------------------------------------ graph
+    def say(self, text: str, wait: bool = True) -> TurnResult:
+        st = {"text": text, "wait": wait, "res": TurnResult(reply="")}
+        node = "route"
+        while node != "end":
+            node = getattr(self, f"_n_{node}")(st)
+        self.log.append({"text": text, "path": st["res"].path, "calls": st["res"].calls, "outcome": st["res"].outcome,
+                         "reply": st["res"].reply})
+        return st["res"]
+
+    def _n_route(self, st):
+        res, text = st["res"], st["text"]
+        if guard.is_stop(text):
+            res.path, res.calls = "stop", [{"tool": "stop", "args": {}}]
+            st["calls"] = res.calls
+            return "act"
+        bad = guard.unsafe_request(text)
+        if bad:
+            res.path, res.outcome, res.reply = "refuse", "refused", bad[1]
+            res.errors = [f"unsafe:{bad[0]}"]
+            return "end"
+        if self.robot.recorder is not None:
+            r = router.route(text, self.ctx)
+            if r and r[0]["tool"] == "teach_save":
+                res.path, st["candidate"] = "router", r
+                return "validate"
+        return "plan"
+
+    def _n_plan(self, st):
+        res = st["res"]
+        if self.llm is not None:
+            try:
+                raw = self.llm.plan(SYSTEM, self._state_text(), [{"name": k, **v} for k, v in TOOLS.items()], st["text"])
+                pk = picker.pick(raw, self.ctx)
+                if pk.ok and pk.calls:
+                    res.path, st["calls"] = "llm", pk.calls
+                    return "act"
+                if pk.ok and pk.reply:
+                    res.path, res.outcome, res.reply = "llm", "clarify", pk.reply
+                    return "end"
+                res.errors += [f"llm: {e}" for e in pk.errors]
+            except Exception as e:        # LLM down / broken: never fatal, fall back
+                res.errors.append(f"llm unavailable: {type(e).__name__}: {e}")
+        r = router.route(st["text"], self.ctx)
+        if r is None:
+            res.path, res.outcome = ("llm" if res.errors else "none"), "clarify"
+            invalid = [e for e in res.errors if e.startswith("llm: call")]
+            if invalid:   # the model proposed something we rejected: say what, don't pretend we misheard
+                res.reply = f"I can't do that: the plan failed my checks ({invalid[0].split(': ', 2)[-1]})."
+                return "end"
+            res.reply = ("Sorry, I didn't get that. I can wave, clap, bow, point, raise my arms or dance, edit the "
+                         "last move (faster, bigger, mirror it, only the left arm), learn a move, or switch to camera mode.")
+            return "end"
+        res.path, st["candidate"] = "router", r
+        return "validate"
+
+    def _n_validate(self, st):
+        res = st["res"]
+        calls = []
+        for c in st["candidate"]:
+            v, errs = picker.validate_call(c, self.ctx)
+            if errs:
+                res.errors += errs
+                res.outcome = "clarify"
+                res.reply = self._clarify_text(c, errs)
+                return "end"
+            calls.append(v)
+        st["calls"] = calls
+        return "act"
+
+    def _n_act(self, st):
+        res = st["res"]
+        parts, outcomes = [], []
+        for c in st["calls"]:
+            out, text, claim = self._run(c, st["wait"])
+            res.calls.append(c) if c not in res.calls else None
+            outcomes.append(out)
+            parts.append(text)
+            if claim:
+                res.claims.append(claim)
+            if out in ("failed", "refused", "stopped", "clarify"):
+                break
+        res.outcome = max(outcomes, key=lambda o: _RANK[o]) if outcomes else "done"
+        res.reply = " ".join(p for p in parts if p)
+        return "end"
+
+    # ------------------------------------------------------------------ tools
+    def _flag_off(self, tool, args):
+        flag = MODE_FLAG.get(args.get("mode")) if tool == "switch_mode" else FLAG_FOR.get(tool)
+        return flag if flag and not self.flags.get(flag, False) else None
+
+    def _run(self, call, wait):
+        tool, args = call["tool"], call["args"]
+        if tool == "stop":
+            was = self.robot.running
+            self.robot.stop()
+            self.pending_name = None
+            return "stopped", "Stopped." if was else "Stopped (I wasn't moving).", None
+        off = self._flag_off(tool, args)
+        if off:
+            return "refused", f"That feature is switched off ({off} flag in config/features.yaml).", None
+        return getattr(self, f"_t_{tool}")(args, wait)
+
+    def _ensure_command_mode(self):
+        if self.robot.recorder is not None:
+            return "I'm recording a move: say 'done' to save it or 'stop' to cancel."
+        if self.robot.mode != "command":
+            self.robot.set_mode("command")
+            return "Switched to command mode."
+        return ""
+
+    def _t_play_motion(self, args, wait):
+        if "name" in args and self.library.exists(args["name"]):
+            return self._t_teach_play(args, wait)
+        text = args.get("description") or args["name"]
+        r = self.t2m.generate(text)
+        if r is None:
+            return "clarify", (f"I don't know how to do '{text}' yet. You can teach me: say 'learn this move and "
+                               f"call it ...'."), None
+        label = r.motion + (" (left)" if r.mirrored else "")
+        self.edit, self.edit_label, self.edit_motion_key = EditStack(r.clip), label, r.motion
+        return self._execute(r.clip, r.motion, label, r.motion, wait)
+
+    def _t_teach_play(self, args, wait):
+        clip = self.library.load(args["name"])
+        self.edit, self.edit_label, self.edit_motion_key = EditStack(clip), f"'{args['name']}'", args["name"]
+        return self._execute(clip, args["name"], f"'{args['name']}'", args["name"], wait)
+
+    def _t_edit_motion(self, args, wait):
+        if self.edit is None:
+            return "clarify", "There's no motion to change yet. Ask me to do something first.", None
+        op = args["op"]
+        try:
+            if op == "undo":
+                self.edit.undo()
+            elif op != "replay":
+                self.edit.push(op_from_dict({"op": op, **args["args"]}))
+        except (IndexError, ValueError) as e:
+            return "clarify", f"I can't do that edit: {e}.", None
+        desc = ", ".join(_op_words(o.to_dict()) for o in self.edit.ops) or "as before"
+        label = f"{self.edit_label} ({desc})"
+        return self._execute(self.edit.current, self.edit_motion_key, label, self.edit_motion_key, wait,
+                             undo_on_refuse=op not in ("undo", "replay"))
+
+    def _execute(self, clip, name, label, key, wait, undo_on_refuse=False):
+        note = self._ensure_command_mode()
+        if note.startswith("I'm recording"):
+            return "clarify", note, None
+        traj, v = self.safety.prepare(clip, start=self.robot.joints)
+        if not v.ok:
+            if undo_on_refuse and self.edit and self.edit.ops:
+                self.edit.undo()          # keep the last safe version as the base for the next edit
+            why = v.reason.replace("_joint", "").replace("_", " ")
+            return "refused", f"{note} I won't do that: {why} ({v.rule.replace('_', ' ')}).".strip(), None
+        if self.robot.running:
+            self.robot.stop()
+        self.robot.execute(traj, clip, name, label)
+        task = self.robot.executed[-1]
+        prog = PROGRESSIVE.get(key, f"playing {label}")
+        if not wait:
+            return "done", f"{note} Now {prog}.".strip(), None
+        self.robot.run_until_idle()
+        if task["status"] == "done":
+            past = PAST_TENSE.get(key, "played")
+            what = "" if key in PAST_TENSE else f" {label}"
+            extra = f" ({label.split('(', 1)[1]}" if "(" in label and key in PAST_TENSE else ""
+            return "done", f"{note} I {past}{what}{extra}.".strip(), key
+        reason = task["reason"].replace("_", " ")
+        return "failed", f"{note} I started {prog} but had to stop: {reason}.".strip(), None
+
+    def _t_switch_mode(self, args, wait):
+        if self.robot.running:
+            self.robot.stop()
+        if args["mode"] == "teach":
+            return self._t_teach_start({}, wait)
+        self.robot.recorder = None
+        self.robot.set_mode(args["mode"])
+        what = {"camera": "I'll copy your movements now.", "command": "I'm listening for commands."}[args["mode"]]
+        return "done", f"{args['mode'].capitalize()} mode. {what}", None
+
+    def _t_teach_start(self, args, wait):
+        if self.robot.running:
+            self.robot.stop()
+        self.robot.set_mode("teach")
+        self.robot.start_recording()
+        self.pending_name = args.get("name")
+        tail = f" I'll save it as '{self.pending_name}'." if self.pending_name else ""
+        return "done", f"Recording. Show me the move and say 'done' when you're finished.{tail}", None
+
+    def _t_teach_save(self, args, wait):
+        rec = self.robot.recorder
+        name = args.get("name") or self.pending_name
+        if rec is None:
+            return "clarify", "I'm not recording anything. Say 'learn this move' first.", None
+        if not name:
+            return "clarify", "What should I call it? Say 'call it ...'.", None
+        try:
+            clip = rec.to_clip(meta={"source": "teach"})
+        except ValueError:
+            return "clarify", "I didn't see enough of the move to save it. Try again.", None
+        try:
+            self.library.save(name, clip, source="teach")
+        except ClipExists:
+            return "clarify", f"I already know a move called '{name}'. Delete it first or pick another name.", None
+        self.robot.recorder, self.pending_name = None, None
+        self.robot.set_mode("command")
+        return "done", f"Saved '{name}' ({clip.duration:.1f} s).", None
+
+    def _t_teach_list(self, args, wait):
+        names = [i.name for i in self.library.list()]
+        builtin = ", ".join(n.replace("_", " ") for n in BUILTIN_MOTIONS)
+        mine = ", ".join(f"'{n}'" for n in names) if names else "none yet"
+        return "info", f"Built-in: {builtin}. Your moves: {mine}.", None
+
+    def _t_teach_delete(self, args, wait):
+        ok = self.library.delete(args["name"])
+        return ("done", f"Deleted '{args['name']}'.", None) if ok else ("clarify", f"No move called '{args['name']}'.", None)
+
+    # ------------------------------------------------------------------ text helpers
+    def _state_text(self):
+        names = [i.name for i in self.library.list()]
+        return (f"mode={self.robot.mode} running={self.robot.running} recording={self.robot.recorder is not None} "
+                f"last_motion={self.edit_label or 'none'} library={names} builtin={list(BUILTIN_MOTIONS)}")
+
+    def _clarify_text(self, call, errs):
+        e = errs[0]
+        if "no saved move" in e or "no motion called" in e:
+            names = [i.name for i in self.library.list()]
+            return f"I don't have a move called '{call['args'].get('name')}'. " + (
+                f"I know: {', '.join(names)}." if names else "You haven't taught me any moves yet.")
+        return f"I couldn't do that safely: {e}."
+
+
+def _op_words(d):
+    op = d["op"]
+    if op == "speed":
+        return f"{d['factor']:g}x speed"
+    if op == "amplitude":
+        return f"{d['factor']:g}x size"
+    if op == "mask":
+        return "only " + " and ".join(k.replace("_", " ") for k in d["keep"])
+    if op == "loop":
+        return f"{d['n']} times"
+    return {"mirror": "mirrored", "reverse": "reversed", "trim": "trimmed"}.get(op, op)
+
+
+def build_agent(llm: LLM | None = None, flags: dict | None = None, library_path: str = ":memory:", robot=None) -> Agent:
+    return Agent(robot or MockRobot(), MotionLibrary(library_path), llm=llm, flags=flags)
