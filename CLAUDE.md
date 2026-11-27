@@ -20,12 +20,17 @@
    `scripts/fetch_meshes.sh`, not committed.
 
 ## Layout
-- `src/humanoid_description` — G1+ (31-DoF, `g1_pl.urdf`) upstream URDFs, Gazebo/ros2_control xacro (later).
+- `src/humanoid_description` — G1+ (31-DoF): `urdf/upstream/` (unmodified), `urdf/g1_plus.urdf.xacro` (top level,
+  fixed base default on) + pieces **generated** by `scripts/gen_description.py` (never hand-edit those). See docs/description.md.
+- `src/humanoid_interfaces` — messages (`HumanPose.msg`).
 - `src/humanoid_bringup` — launch files, `flags.py` reader for `config/features.yaml`.
-- `src/humanoid_control` — ros2_control configs, command arbitration (later).
+- `src/humanoid_control` — `config/controllers.yaml` (generated), command arbitration (later).
 - `src/humanoid_teleop` — camera mode. `humanoid_teleop/retarget/` is **pure Python + numpy** (no rclpy):
   MediaPipe world landmarks -> joint angles via direction-matching IK on the real URDF chain.
-- `src/humanoid_brain` — voice, LLM planner, text-to-motion, teach mode, voice editing (later).
+  `humanoid_teleop/bridge/` — HMN1 UDP protocol + latest-wins receiver; `landmark_bridge_node.py` (ROS).
+- `windows/` — Windows-side capture app (`body_cam.py`, Python 3.11, mediapipe 0.10.14). See docs/bridge.md.
+- `src/humanoid_brain` — `humanoid_brain/motion/`: Clip, exact voice-edit ops + EditStack, recorder, SQLite
+  library (pure Python). Voice, LLM planner, text-to-motion later.
 - `src/humanoid_safety` — limits / rate / self-collision / balance filter + red-team suite (later).
 - `third_party/` — git-ignored clones of upstream repos (sparse).
 - `docs/plan.md` — stages, risks, prior work. `docs/model_choice.md` — why G1+.
@@ -41,4 +46,6 @@ ROS-dependent code must import `rclpy` only in `*_node.py` files so the cores st
 - Robot frame: x forward, y left, z up (REP-103). Angles in radians internally, degrees only in logs/docs.
 - MediaPipe world landmarks (x right-in-image = subject's left, y down, z toward camera negative) are
   converted once in `retarget/landmarks.py`; nothing else touches raw MediaPipe axes.
+- UDP ports: 9871 = humanoid landmark bridge (9870 belongs to the prosthetic-hand project).
+- Never modify `~/projects/robotic_prosthetic_hand` (read-only reference for the Windows bridge pattern).
 - Commit locally; there is no remote yet.

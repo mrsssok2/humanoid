@@ -5,6 +5,9 @@ Status as of 2026-11-27 (prep day; no Docker, Gazebo or GPU used):
 - Repo skeleton exists: 6 packages, `CLAUDE.md` rules, default-off feature flags with a test.
 - Retargeting core done and host-tested: 33 tests, synthetic poses only. Measured accuracy is in
   [retarget_report.md](retarget_report.md).
+- Day 2 (light work): Windows→WSL landmark bridge ([bridge.md](bridge.md)), stage-1 description xacro prepared
+  offline ([description.md](description.md)), motion clip/edit-op/teach-library core (stages 4 and 6
+  logic). 104 host tests in total. Still nothing launched in ROS or Gazebo.
 
 ## Tech stack
 | layer | choice | runs on |
