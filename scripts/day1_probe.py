@@ -44,7 +44,7 @@ class Probe(Node):
         self.sim_now = None         # latest /clock (None without Gazebo)
         self.cmds_sim = []          # (t0_sim, [(t_sim, q)]): command times on the sim clock
         self.js_lock = threading.Lock()
-        self.create_subscription(Clock, "/clock", self._clock, 10)
+        self.create_subscription(Clock, "/clock", self._on_clock, 10)
         self.cmds, self.events, self.replies, self.stats, self.mode = [], [], [], [], None
         self.create_subscription(JointState, "/joint_states", self._js, 50)
         self.create_subscription(JointTrajectory, "/upper_body_trajectory_controller/joint_trajectory", self._cmd, 50)
@@ -87,7 +87,7 @@ class Probe(Node):
             ts = self.sim_now
             self.cmds_sim.append((t0, [(ts + (t - t0), q) for t, q in pts]))
 
-    def _clock(self, m):
+    def _on_clock(self, m):
         self.sim_now = m.clock.sec + m.clock.nanosec * 1e-9
 
     def js_sim(self):
