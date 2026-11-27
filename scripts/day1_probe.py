@@ -83,6 +83,9 @@ class Probe(Node):
         published before discovery has matched the mode manager is dropped (day 1, 03_mock_hw), so wait for a
         subscriber and re-send every second until confirmed (a repeated request for the current mode is a no-op)."""
         self.wait(lambda: self.p_mode.get_subscription_count() > 0, timeout)
+        # text / brain / stop requests are sent once (not idempotent): let discovery match them first
+        # (on day 1 the first "wave" got no reply). Up to 5 s; some are unmatched on purpose (07: brain:=false).
+        self.wait(lambda: all(p.get_subscription_count() > 0 for p in (self.p_text, self.p_brain, self.p_stop)), 5.0)
         end = time.time() + timeout
         while time.time() < end:
             self.p_mode.publish(String(data=mode))

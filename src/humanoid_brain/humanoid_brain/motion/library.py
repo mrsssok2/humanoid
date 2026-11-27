@@ -9,7 +9,9 @@ from __future__ import annotations
 
 import json
 import re
+import functools
 import sqlite3
+import threading
 import time
 import unicodedata
 from dataclasses import dataclass
@@ -55,9 +57,21 @@ class ClipInfo:
     updated: float
 
 
+def _locked(fn):
+    @functools.wraps(fn)
+    def wrapper(self, *a, **kw):
+        with self._lock:
+            return fn(self, *a, **kw)
+    return wrapper
+
+
 class MotionLibrary:
+    """SQLite clip library. Usable from any thread (brain_node opens it on the main thread and runs agent turns
+    on a worker); one connection, every public method serialised by an RLock."""
+
     def __init__(self, path: str | PathLike):
-        self.con = sqlite3.connect(str(path))
+        self._lock = threading.RLock()
+        self.con = sqlite3.connect(str(path), check_same_thread=False)
         with self.con:
             self.con.execute("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)")
             self.con.execute("""CREATE TABLE IF NOT EXISTS clips (
@@ -69,6 +83,7 @@ class MotionLibrary:
         if v != SCHEMA_VERSION:
             raise RuntimeError(f"library schema {v} != supported {SCHEMA_VERSION}")
 
+    @_locked
     def close(self):
         self.con.close()
 
@@ -78,9 +93,11 @@ class MotionLibrary:
     def __exit__(self, *exc):
         self.close()
 
+    @_locked
     def exists(self, name: str) -> bool:
         return self.con.execute("SELECT 1 FROM clips WHERE name=?", (normalize_name(name),)).fetchone() is not None
 
+    @_locked
     def save(self, name: str, clip: Clip, overwrite: bool = False, source: str = "teach",
              ops: list | None = None, base: str | None = None) -> str:
         """Store a clip. `ops`/`base` record an edit history (base clip name + op dicts)."""
@@ -101,6 +118,7 @@ class MotionLibrary:
                                  (now,) + row + (n,))
         return n
 
+    @_locked
     def load(self, name: str) -> Clip:
         n = normalize_name(name)
         r = self.con.execute("SELECT data, meta FROM clips WHERE name=?", (n,)).fetchone()
@@ -108,15 +126,18 @@ class MotionLibrary:
             raise ClipNotFound(n)
         return Clip.from_npz_bytes(r[0], meta={**json.loads(r[1]), "name": n})
 
+    @_locked
     def list(self) -> list[ClipInfo]:
         rows = self.con.execute("""SELECT name, duration, n_frames, joint_names, source, ops, base, created, updated
                                    FROM clips ORDER BY created, id""").fetchall()
         return [ClipInfo(r[0], r[1], r[2], json.loads(r[3]), r[4], json.loads(r[5]), r[6], r[7], r[8]) for r in rows]
 
+    @_locked
     def delete(self, name: str) -> bool:
         with self.con:
             return self.con.execute("DELETE FROM clips WHERE name=?", (normalize_name(name),)).rowcount > 0
 
+    @_locked
     def rename(self, old: str, new: str) -> str:
         o, n = normalize_name(old), normalize_name(new)
         with self.con:
