@@ -95,8 +95,10 @@ def test_tighter_velocity_cap_from_file_refuses_wave(tmp_path):
 
 
 def test_tighter_joint_limit_from_file(tmp_path):
+    # arm held forward (pitch -0.8) so the near-straight elbow keeps the hand clear of the pelvis
+    goal = {"right_shoulder_pitch_joint": -0.8, "right_elbow_joint": 1.2}
     clip = Clip(list(UPPER_BODY_JOINTS), np.linspace(0, 2, 61),
-                np.outer(np.linspace(0, 1, 61), [1.2 if n == "right_elbow_joint" else 0.0 for n in UPPER_BODY_JOINTS]))
+                np.outer(np.linspace(0, 1, 61), [goal.get(n, 0.0) for n in UPPER_BODY_JOINTS]))
     assert SafetyFilter().check(clip).ok
     tight = SafetyFilter(config=write_cfg(tmp_path, joint_limit_overrides={"right_elbow_joint": [None, 1.0]}))
     v = tight.check(clip)
@@ -153,7 +155,7 @@ def test_no_numeric_clamp_constants_in_code(fname):
     tree = ast.parse((PKG / "humanoid_safety" / fname).read_text())
     for node in tree.body:
         if isinstance(node, ast.Assign):
-            names = {t.id for t in node.targets if isinstance(t, ast.Name)}
+            names = {t.id for tgt in node.targets for t in ast.walk(tgt) if isinstance(t, ast.Name)}   # incl. a, b = ...
             if names & GEOMETRY or isinstance(node.value, ast.Call):   # e.g. QoSProfile(depth=1) is not a clamp
                 continue
             nums = [c for c in ast.walk(node.value) if isinstance(c, ast.Constant) and isinstance(c.value, (int, float))
