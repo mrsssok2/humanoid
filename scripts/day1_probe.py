@@ -21,6 +21,7 @@ import rclpy
 import yaml
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile
+from rosgraph_msgs.msg import Clock
 from sensor_msgs.msg import JointState
 from std_msgs.msg import Empty, String
 from trajectory_msgs.msg import JointTrajectory, JointTrajectoryPoint
@@ -39,7 +40,11 @@ class Probe(Node):
     def __init__(self):
         super().__init__("day1_probe")
         self.js_t, self.js_q, self.js_v = [], [], []
+        self.js_s = []              # /joint_states header stamps (the controller's clock: sim time in Gazebo)
+        self.sim_now = None         # latest /clock (None without Gazebo)
+        self.cmds_sim = []          # (t0_sim, [(t_sim, q)]): command times on the sim clock
         self.js_lock = threading.Lock()
+        self.create_subscription(Clock, "/clock", self._clock, 10)
         self.cmds, self.events, self.replies, self.stats, self.mode = [], [], [], [], None
         self.create_subscription(JointState, "/joint_states", self._js, 50)
         self.create_subscription(JointTrajectory, "/upper_body_trajectory_controller/joint_trajectory", self._cmd, 50)
@@ -60,6 +65,7 @@ class Probe(Node):
         v = dict(zip(m.name, m.velocity)) if len(m.velocity) == len(m.name) else {}
         if all(n in d for n in J):
             with self.js_lock:
+                self.js_s.append(m.header.stamp.sec + m.header.stamp.nanosec * 1e-9)
                 self.js_t.append(self.now())
                 self.js_q.append([d[n] for n in J])
                 self.js_v.append([v.get(n, 0.0) for n in J])
@@ -77,6 +83,17 @@ class Probe(Node):
         t0 = self.now()
         pts = [(t0 + p.time_from_start.sec + p.time_from_start.nanosec * 1e-9, [p.positions[i] for i in idx]) for p in m.points]
         self.cmds.append((t0, pts))
+        if self.sim_now is not None:     # JTC starts a stamp-0 trajectory at its current (sim) time
+            ts = self.sim_now
+            self.cmds_sim.append((t0, [(ts + (t - t0), q) for t, q in pts]))
+
+    def _clock(self, m):
+        self.sim_now = m.clock.sec + m.clock.nanosec * 1e-9
+
+    def js_sim(self):
+        with self.js_lock:
+            k = min(len(self.js_s), len(self.js_t))
+            return np.array(self.js_s[:k]), np.array(self.js_t[:k]), np.array(self.js_q[:k])
 
     def wait(self, cond, timeout):
         end = time.time() + timeout
@@ -137,6 +154,23 @@ def _clip_error(n, t_from, t_to):
     return tracking_error(tc, qc, t[m], q[m], max_lag_s=0.3)
 
 
+def _clip_error_sim(n, t_from, t_to):
+    """Same metric on the controller's clock (sim time): command start from /clock, state from header stamps.
+    Diagnostic for now; also returns the real-time factor over the clip (d sim / d wall of /joint_states)."""
+    cmd = [c for c in n.cmds_sim if t_from <= c[0] <= t_to]
+    if not cmd:
+        return None
+    pts = cmd[-1][1]
+    tc = np.array([p[0] for p in pts])
+    qc = np.array([p[1] for p in pts])
+    s, w, q = n.js_sim()
+    m = (s >= tc[0] - 0.2) & (s <= tc[-1] + 0.5)
+    err = tracking_error(tc, qc, s[m], q[m], max_lag_s=0.3)
+    if m.sum() > 2:
+        err["rtf"] = float((s[m][-1] - s[m][0]) / max(w[m][-1] - w[m][0], 1e-9))
+    return err
+
+
 def p_clips(n, path):
     if not n.set_mode("command"):
         return out(False, "clips", "mode manager did not confirm command mode", path, {})
@@ -149,7 +183,7 @@ def p_clips(n, path):
             continue
         rep = n.replies[k]
         err = _clip_error(n, t0, n.now())
-        res[clip] = {"reply": rep, "tracking": err}
+        res[clip] = {"reply": rep, "tracking": err, "tracking_sim_clock": _clip_error_sim(n, t0, n.now())}
         if rep.get("outcome") != "done":
             bad.append(f"{clip}: outcome {rep.get('outcome')} ({rep.get('reply')})")
         elif err is None:
