@@ -7,7 +7,7 @@ Spec: RosRobot(..., clock=wall, motion_clock=sim, wall_backstop_factor=4.0)
   * motion deadline: (duration + confirm_timeout_s) on motion_clock (defaults to clock: behaviour unchanged);
   * backstop: never wait longer than wall_backstop_factor x that limit on the wall clock (a frozen sim still
     fails closed, with "no confirmation from the safety node").
-Fake clocks: wall = 100 x real elapsed time, so a 10 s clip takes ~0.1-0.5 s of real time.
+Fake clocks: wall = 20 x real elapsed time, so a 10 s clip takes ~0.5-2.6 s of real time.
 """
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ import numpy as np
 from humanoid_brain.agent.ros_backend import RosRobot
 from humanoid_brain.motion import Clip
 
-SPEED = 100.0
+SPEED = 20.0          # run_until_idle polls every 0.1 real s = 2 fake s: the timing resolution here
 
 
 class Clocks:
@@ -63,7 +63,7 @@ def test_no_event_fails_on_the_motion_clock():
     r = RosRobot(lambda *a: None, lambda: None, lambda m: None, confirm_timeout_s=3.0, clock=c.wall, motion_clock=c.sim)
     task, waited = run(r, 10.0)
     assert task["status"] == "failed" and task["reason"] == "no confirmation from the safety node"
-    assert 13.0 / 0.6 - 2 <= waited <= 13.0 / 0.6 + 8, waited          # ~21.7 wall s: sim reached 13 s
+    assert 13.0 / 0.6 - 1 <= waited <= 13.0 / 0.6 + 4, waited          # ~21.7 wall s: sim reached 13 s
 
 
 def test_frozen_sim_fails_closed_on_the_wall_backstop():
@@ -73,14 +73,14 @@ def test_frozen_sim_fails_closed_on_the_wall_backstop():
                  wall_backstop_factor=4.0)
     task, waited = run(r, 10.0)
     assert task["status"] == "failed" and task["reason"] == "no confirmation from the safety node"
-    assert 52.0 - 2 <= waited <= 52.0 + 10, waited                       # 4 x (10 + 3) wall seconds
+    assert 52.0 - 1 <= waited <= 52.0 + 4, waited                       # 4 x (10 + 3) wall seconds
 
 
 def test_default_is_unchanged_single_clock():
     c = Clocks(rtf=1.0)
     r = RosRobot(lambda *a: None, lambda: None, lambda m: None, confirm_timeout_s=3.0, clock=c.wall)
     task, waited = run(r, 10.0)
-    assert task["status"] == "failed" and 13.0 - 2 <= waited <= 13.0 + 8, waited
+    assert task["status"] == "failed" and 13.0 - 1 <= waited <= 13.0 + 4, waited
 
 
 def test_brain_node_passes_its_ros_clock():
