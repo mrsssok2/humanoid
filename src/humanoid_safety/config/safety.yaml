@@ -1,0 +1,20 @@
+# Speed / joint clamps for EVERY motion source (trajectory filter + streaming gate). The code holds no numbers.
+# Changing this file changes what the robot is allowed to do: tighten freely, loosen only with a reason in the
+# commit message. Overrides can only TIGHTEN the URDF limits (a looser value is ignored).
+
+# (lower, upper) rad; null keeps the URDF value
+joint_limit_overrides:
+  left_elbow_joint: [null, 1.5707963267948966]    # pi/2 = straight arm: no hyperextension (URDF allows 2.09)
+  right_elbow_joint: [null, 1.5707963267948966]
+
+# per joint group (matched by substring of the joint name), rad/s; URDF motor limits are 20-37 rad/s
+velocity_caps_rad_s:
+  shoulder: 4.0
+  elbow: 4.0
+  wrist: 5.0
+  waist: 1.5
+  neck: 2.5
+default_velocity_cap_rad_s: 2.0     # any joint no group matches (none today)
+
+# approach move from the measured pose to a clip's first frame runs at this fraction of the caps
+approach_speed_fraction: 0.5

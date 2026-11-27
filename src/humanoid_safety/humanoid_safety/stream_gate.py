@@ -14,7 +14,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from .trajectory_filter import UPPER_BODY_JOINTS, _vcap
+from .trajectory_filter import UPPER_BODY_JOINTS
 
 
 @dataclass
@@ -26,7 +26,7 @@ class GateOut:
 class StreamGate:
     def __init__(self, safety_filter, rate_hz: float = 50.0, stale_timeout: float = 0.3):
         self.sf, self.rate_hz, self.stale_timeout = safety_filter, rate_hz, stale_timeout
-        self.max_step = {n: _vcap(n) / rate_hz for n in UPPER_BODY_JOINTS}
+        self.max_step = {n: safety_filter.vcap(n) / rate_hz for n in UPPER_BODY_JOINTS}   # caps from config
 
     def step(self, target, t_target, now, current) -> GateOut:
         hold = lambda s: GateOut(dict(current), s)  # noqa: E731

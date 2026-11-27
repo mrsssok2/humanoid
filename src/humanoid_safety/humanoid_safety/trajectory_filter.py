@@ -17,6 +17,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from humanoid_brain.motion import Clip
+from .config import SafetyConfig, load_safety_config
 from .paths import G1PL_URDF
 
 _ARM = ["shoulder_pitch", "shoulder_roll", "shoulder_yaw", "elbow", "wrist_roll", "wrist_pitch", "wrist_yaw"]
@@ -24,9 +25,12 @@ UPPER_BODY_JOINTS = tuple([f"{s}_{j}_joint" for s in ("left", "right") for j in 
                           + ["waist_yaw_joint", "waist_roll_joint", "waist_pitch_joint", "neck_pitch_joint", "neck_yaw_joint"])
 WAIST = ("waist_yaw_joint", "waist_roll_joint", "waist_pitch_joint")
 
-SAFETY_LIMITS = {f"{s}_elbow_joint": (None, np.pi / 2) for s in ("left", "right")}   # (lower, upper) overrides
-VELOCITY_CAPS = {"shoulder": 4.0, "elbow": 4.0, "wrist": 5.0, "waist": 1.5, "neck": 2.5}   # rad/s
-APPROACH_SPEED_FRACTION = 0.5
+# Every clamp comes from config/safety.yaml (humanoid_safety.config). Module-level views of the DEFAULT file are
+# kept for existing imports; a SafetyFilter built with another config uses that config instead.
+_DEFAULT = load_safety_config(known_joints=UPPER_BODY_JOINTS)
+SAFETY_LIMITS = dict(_DEFAULT.joint_limits)         # (lower, upper) overrides, rad
+VELOCITY_CAPS = dict(_DEFAULT.velocity_caps)        # rad/s per joint group
+APPROACH_SPEED_FRACTION = _DEFAULT.approach_speed_fraction
 
 # capsule radii (m)
 R_UPPER, R_FORE, R_HAND = 0.035, 0.033, 0.04
@@ -48,10 +52,8 @@ class Verdict:
 
 
 def _vcap(name):
-    for k, v in VELOCITY_CAPS.items():
-        if k in name:
-            return v
-    return 2.0
+    """Velocity cap from the DEFAULT config (kept for old imports; prefer SafetyFilter.vcap)."""
+    return _DEFAULT.vcap(name)
 
 
 def seg_seg_distance(p1, q1, p2, q2):
@@ -79,17 +81,22 @@ def seg_seg_distance(p1, q1, p2, q2):
 
 
 class SafetyFilter:
-    def __init__(self, urdf=G1PL_URDF):
+    def __init__(self, urdf=G1PL_URDF, config: SafetyConfig | str | None = None):
         from humanoid_teleop.retarget.kinematics import URDFModel
+        self.config = (config if isinstance(config, SafetyConfig)
+                       else _DEFAULT if config is None else load_safety_config(config, known_joints=UPPER_BODY_JOINTS))
         self.model = URDFModel(urdf)
         lim = self.model.limits()
         self.limits = {}
         for n in UPPER_BODY_JOINTS:
             lo, hi = lim[n]
-            slo, shi = SAFETY_LIMITS.get(n, (None, None))
+            slo, shi = self.config.joint_limits.get(n, (None, None))
             self.limits[n] = (lo if slo is None else max(lo, slo), hi if shi is None else min(hi, shi))
         self.waist = self.model.chain("pelvis", "torso_link")
         self.arms = {s: self.model.chain("torso_link", f"{s}_wrist_yaw_link") for s in ("left", "right")}
+
+    def vcap(self, name: str) -> float:
+        return self.config.vcap(name)
 
     # ------------------------------------------------------------ public
     def check(self, clip: Clip, start: dict | None = None) -> Verdict:
@@ -126,7 +133,7 @@ class SafetyFilter:
         delta = clip.positions[0] - s
         if np.max(np.abs(delta)) < 1e-3:
             return clip
-        caps = np.array([_vcap(n) for n in clip.joint_names]) * APPROACH_SPEED_FRACTION
+        caps = np.array([self.vcap(n) for n in clip.joint_names]) * self.config.approach_speed_fraction
         T = max(float(np.max(1.875 * np.abs(delta) / caps)), 0.2)   # min-jerk peak speed = 1.875 * delta / T
         n = max(int(np.ceil(T / clip.dt)), 2)
         u = np.arange(n) / n
@@ -149,7 +156,7 @@ class SafetyFilter:
     def _velocity(self, c):
         v = np.abs(np.diff(c.positions, axis=0)) / np.diff(c.times)[:, None]
         for j, n in enumerate(c.joint_names):
-            cap = _vcap(n)
+            cap = self.vcap(n)
             k = int(np.argmax(v[:, j]))
             if v[k, j] > cap * (1 + 1e-6):
                 return Verdict(False, "velocity", f"{n} would move at {v[k, j]:.1f} rad/s, cap {cap:.1f} rad/s",

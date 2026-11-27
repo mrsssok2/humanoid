@@ -4,11 +4,15 @@
        /humanoid/cmd/brain     (trajectory_msgs/JointTrajectory, frame_id "task:<id>") -> TrajectoryFilter.prepare
        /humanoid/mode (std_msgs/String, latched)  which source may drive (camera/teach: teleop, command: brain)
        /humanoid/stop (std_msgs/Empty)            always obeyed: cancel + hold measured pose, block until a new mode
+                                                  that arrives in a LATER tick (humanoid_safety.arbiter: stop wins
+                                                  over every mode/brain/target input of its own tick)
        /joint_states
   out: /upper_body_trajectory_controller/joint_trajectory
        /humanoid/safety/events (std_msgs/String, JSON): {"id","status": accepted|rejected|done|aborted|cancelled,"reason"}
        /humanoid/safety/stream_stats (std_msgs/String, JSON every 2 s): gate status counts, target->command latency
-Cores (host-tested): humanoid_safety.{trajectory_filter, stream_gate, tracker, convert}. Not run yet.
+Callbacks for mode/brain/target only push into a TickInbox; `_tick` drains it once per tick (brain motions are
+therefore sent at most one tick, 20 ms at 50 Hz, after arrival). Clamps come from `safety_config` (config/safety.yaml).
+Cores (host-tested): humanoid_safety.{arbiter, config, trajectory_filter, stream_gate, tracker, convert}. Not run yet.
 """
 import json
 import time
@@ -23,6 +27,8 @@ from sensor_msgs.msg import JointState
 from std_msgs.msg import Empty, String
 from trajectory_msgs.msg import JointTrajectory, JointTrajectoryPoint
 
+from humanoid_safety.arbiter import TickInbox
+from humanoid_safety.config import DEFAULT_SAFETY_CONFIG
 from humanoid_safety.convert import clip_to_points, points_to_clip, sec_to_duration
 from humanoid_safety.paths import G1PL_URDF
 from humanoid_safety.stream_gate import StreamGate
@@ -36,13 +42,15 @@ class SafetyNode(Node):
     def __init__(self):
         super().__init__("safety_node")
         self.declare_parameter("urdf_path", str(G1PL_URDF))
+        self.declare_parameter("safety_config", str(DEFAULT_SAFETY_CONFIG))
         self.declare_parameter("rate_hz", 50.0)
         self.declare_parameter("stale_timeout", 0.3)
         self.declare_parameter("done_tolerance", 0.05)
         self.declare_parameter("settle_s", 1.5)
         self.declare_parameter("controller_topic", "/upper_body_trajectory_controller/joint_trajectory")
         g = lambda n: self.get_parameter(n).value  # noqa: E731
-        self.sf = SafetyFilter(g("urdf_path"))
+        self.sf = SafetyFilter(g("urdf_path"), config=g("safety_config"))
+        self.inbox = TickInbox()
         self.gate = StreamGate(self.sf, g("rate_hz"), g("stale_timeout"))
         self.mode, self.stopped = "idle", True
         self.measured = dict.fromkeys(UPPER_BODY_JOINTS, 0.0)
@@ -98,11 +106,30 @@ class SafetyNode(Node):
         self.have_state = True
 
     def _on_target(self, m):
-        self.target = {n: float(p) for n, p in zip(m.name, m.position)}
-        self.target_t = m.header.stamp.sec + m.header.stamp.nanosec * 1e-9
+        self.inbox.push_target(({n: float(p) for n, p in zip(m.name, m.position)},
+                                m.header.stamp.sec + m.header.stamp.nanosec * 1e-9))
 
     def _on_mode(self, m):
-        new = m.data
+        self.inbox.push_mode(m.data)
+
+    def _on_brain(self, m):
+        self.inbox.push_brain(m)
+
+    def _on_stop(self, _):
+        """Acts at once (no waiting for the tick) AND marks the tick, so nothing else in it can undo the stop."""
+        self.inbox.push_stop()
+        self._apply_stop()
+
+    # ------------------------------------------------------------------ applied from the tick
+    def _apply_stop(self):
+        self.stopped = True
+        self.target, self.target_t = None, None
+        self._cancel_task("stopped")
+        if self.have_state:
+            self._hold()
+        self.get_logger().warn("STOP: holding measured pose until a new mode is set")
+
+    def _apply_mode(self, new):
         if new != self.mode:
             self._cancel_task(f"mode changed to {new}")
             if self.have_state:
@@ -111,20 +138,18 @@ class SafetyNode(Node):
         self.cmd = dict(self.measured)
         self.get_logger().info(f"mode -> {new}")
 
-    def _on_stop(self, _):
-        self.stopped = True
-        self._cancel_task("stopped")
-        if self.have_state:
-            self._hold()
-        self.get_logger().warn("STOP: holding measured pose until a new mode is set")
-
-    def _on_brain(self, m):
+    @staticmethod
+    def _task_id(m):
         tid = None
         if m.header.frame_id.startswith("task:"):
             try:
                 tid = int(m.header.frame_id[5:])
             except ValueError:
                 tid = None
+        return tid
+
+    def _apply_brain(self, m):
+        tid = self._task_id(m)
         if self.stopped or self.mode != "command":
             return self._event(tid, "rejected", f"not accepting brain motion in mode {self.mode}"
                                + (" (stopped)" if self.stopped else ""))
@@ -150,6 +175,17 @@ class SafetyNode(Node):
     # ------------------------------------------------------------------ periodic
     def _tick(self):
         now = self._now()
+        d = self.inbox.drain()
+        if d.stop:                    # already applied (hold sent) in _on_stop; here it only vetoes the rest
+            self.stopped, self.target, self.target_t = True, None, None
+        if d.mode is not None:
+            self._apply_mode(d.mode)
+        for m, reason in d.rejected:
+            self._event(self._task_id(m), "rejected", reason)
+        for m in d.brain:
+            self._apply_brain(m)
+        if d.target is not None:
+            self.target, self.target_t = d.target
         if self.tracker is not None:
             st = self.tracker.update(now, self.measured)
             if st in ("done", "aborted"):
