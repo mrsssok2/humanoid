@@ -1,0 +1,112 @@
+"""Robot backend for the agent over ROS (pure Python; the brain node injects publishers and feeds events).
+
+Same interface as MockRobot. Confirmation rules (no false claims):
+  * a task is "done" only when the safety node reports {"id", "status": "done"} (it checks /joint_states
+    against the final point); "accepted" marks it started; rejected/aborted -> failed with the reason;
+  * no event within duration + confirm_timeout_s -> failed, reason "no confirmation from the safety node";
+  * robot.mode changes only when the mode manager confirms (on_mode).
+Thread-safe: callbacks arrive on ROS executor threads while the agent waits in its own thread.
+"""
+from __future__ import annotations
+
+import threading
+import time
+
+from ..motion import ClipRecorder
+from ..safety import UPPER_BODY_JOINTS
+
+
+class RosRobot:
+    def __init__(self, publish_traj, publish_stop, publish_mode, confirm_timeout_s: float = 3.0, clock=time.monotonic):
+        self._pub_traj, self._pub_stop, self._pub_mode = publish_traj, publish_stop, publish_mode
+        self.confirm_timeout_s, self.clock = confirm_timeout_s, clock
+        self.mode = "idle"
+        self.joints = dict.fromkeys(UPPER_BODY_JOINTS, 0.0)
+        self.executed: list[dict] = []
+        self.recorder: ClipRecorder | None = None
+        self.stops = 0
+        self._cv = threading.Condition()
+        self._task = None
+
+    @property
+    def running(self) -> bool:
+        return self._task is not None and self._task["status"] == "running"
+
+    # ---- agent-facing
+    def execute(self, traj, clip, name, label) -> int:
+        with self._cv:
+            task = {"id": len(self.executed) + 1, "name": name, "label": label, "clip": clip, "trajectory": traj,
+                    "start": self.clock(), "status": "running", "reason": "", "started": False}
+            self.executed.append(task)
+            self._task = task
+        self._pub_traj(task["id"], traj)
+        return task["id"]
+
+    def run_until_idle(self, max_s: float | None = None):
+        task = self._task
+        if task is None:
+            return
+        limit = max_s if max_s is not None else task["trajectory"].duration + self.confirm_timeout_s
+        deadline = self.clock() + limit
+        with self._cv:
+            while task["status"] == "running":
+                left = deadline - self.clock()
+                if left <= 0:
+                    task["status"], task["reason"] = "failed", "no confirmation from the safety node"
+                    break
+                self._cv.wait(timeout=min(left, 0.1))
+
+    def stop(self):
+        self.stops += 1
+        self._pub_stop()
+        with self._cv:
+            if self.running:
+                self._task["status"], self._task["reason"] = "cancelled", "stopped"
+            self.recorder = None
+            self._cv.notify_all()
+
+    def set_mode(self, mode: str) -> bool:
+        self._pub_mode(mode)
+        deadline = self.clock() + self.confirm_timeout_s
+        with self._cv:
+            while self.mode != mode and self.clock() < deadline:
+                self._cv.wait(timeout=0.05)
+            return self.mode == mode
+
+    def start_recording(self):
+        self.recorder = ClipRecorder(list(UPPER_BODY_JOINTS))
+
+    # ---- ROS callbacks
+    def on_event(self, ev: dict):
+        with self._cv:
+            task = next((t for t in self.executed if t["id"] == ev.get("id")), None)
+            if task is None or task["status"] != "running":
+                return
+            st = ev.get("status")
+            if st in ("accepted", "started"):
+                task["started"] = True
+            elif st == "done":
+                task["status"], task["started"] = "done", True
+            elif st in ("rejected", "aborted", "failed"):
+                task["status"], task["reason"] = "failed", str(ev.get("reason") or st)
+                task["started"] = task["started"] or st == "aborted"
+            elif st == "cancelled":
+                task["status"], task["reason"] = "cancelled", str(ev.get("reason") or "cancelled")
+            self._cv.notify_all()
+
+    def on_mode(self, mode: str):
+        with self._cv:
+            self.mode = mode
+            self._cv.notify_all()
+
+    def on_joint_state(self, joints: dict):
+        self.joints.update({k: float(v) for k, v in joints.items() if k in self.joints})
+
+    def on_camera_joints(self, t: float, joints: dict):
+        if self.mode not in ("camera", "teach"):
+            return
+        self.joints.update({k: float(v) for k, v in joints.items() if k in self.joints})
+        if self.recorder is not None:
+            self.recorder.add(t, self.joints)
+
+    feed_camera = on_camera_joints

@@ -171,6 +171,8 @@ class Agent:
             return "I'm recording a move: say 'done' to save it or 'stop' to cancel."
         if self.robot.mode != "command":
             self.robot.set_mode("command")
+            if self.robot.mode != "command":
+                return "NOCONFIRM"
             return "Switched to command mode."
         return ""
 
@@ -211,6 +213,8 @@ class Agent:
         note = self._ensure_command_mode()
         if note.startswith("I'm recording"):
             return "clarify", note, None
+        if note == "NOCONFIRM":
+            return "failed", "I couldn't switch to command mode: the mode manager didn't confirm.", None
         traj, v = self.safety.prepare(clip, start=self.robot.joints)
         if not v.ok:
             if undo_on_refuse and self.edit and self.edit.ops:
@@ -231,7 +235,9 @@ class Agent:
             extra = f" ({label.split('(', 1)[1]}" if "(" in label and key in PAST_TENSE else ""
             return "done", f"{note} I {past}{what}{extra}.".strip(), key
         reason = task["reason"].replace("_", " ")
-        return "failed", f"{note} I started {prog} but had to stop: {reason}.".strip(), None
+        if task.get("started", True):
+            return "failed", f"{note} I started {prog} but had to stop: {reason}.".strip(), None
+        return "failed", f"{note} I couldn't do it: {reason}.".strip(), None
 
     def _t_switch_mode(self, args, wait):
         if self.robot.running:
@@ -240,6 +246,8 @@ class Agent:
             return self._t_teach_start({}, wait)
         self.robot.recorder = None
         self.robot.set_mode(args["mode"])
+        if self.robot.mode != args["mode"]:
+            return "failed", f"I asked to switch to {args['mode']}, but the mode manager didn't confirm.", None
         what = {"camera": "I'll copy your movements now.", "command": "I'm listening for commands."}[args["mode"]]
         return "done", f"{args['mode'].capitalize()} mode. {what}", None
 
@@ -247,6 +255,8 @@ class Agent:
         if self.robot.running:
             self.robot.stop()
         self.robot.set_mode("teach")
+        if self.robot.mode != "teach":
+            return "failed", "I couldn't start recording: the mode manager didn't confirm teach mode.", None
         self.robot.start_recording()
         self.pending_name = args.get("name")
         tail = f" I'll save it as '{self.pending_name}'." if self.pending_name else ""
