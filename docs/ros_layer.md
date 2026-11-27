@@ -19,7 +19,7 @@ rate-limit, hold on collision/stale/invalid), `command` (brain trajectories, ful
 | teleop_node | humanoid_teleop / teleop_node | urdf_path, min_cutoff 1.0, beta 0.3, min_visibility 0.5 | camera_mode (+ camera_* options) |
 | brain_node | humanoid_brain / brain_node | library_path ~/.humanoid/moves.db, confirm_timeout_s 3.0, llm none | command_mode, teach_mode, voice_editing |
 | mode_manager | humanoid_control / mode_manager_node | initial_mode idle | per mode |
-| safety_node | humanoid_safety / safety_node | rate_hz 50, stale_timeout 0.3, done_tolerance 0.05, settle_s 1.5 | — (always on) |
+| safety_node | humanoid_safety / safety_node | rate_hz 50, stale_timeout 0.3, done_tolerance 0.05, settle_s 1.5, safety_config (config/safety.yaml) | — (always on) |
 
 Launch: `ros2 launch humanoid_bringup sim.launch.py [gui:=true] [mock:=true] [fixed_base:=true] [rviz:=true]
 [teleop:=false] [brain:=false] [bridge:=false] [flags_file:=...]`. In Gazebo it runs `gz_sim` (server only unless
@@ -76,3 +76,10 @@ day-1 script steps and thresholds. **204 host tests pass.**
    launch), but other entry points may forget it.
 6. Sim time vs wall time: stale checks and latency use the node clock (sim time in Gazebo). With RTF < 1
    these numbers stretch.
+
+Same-tick rule (2026-11-27, before any run): the safety node's mode/brain/target callbacks only push into
+`humanoid_safety.arbiter.TickInbox`; `_tick` drains it once. A stop in a tick vetoes every other input of that tick
+(mode changes ignored, brain trajectories rejected "stopped", target dropped), in any arrival order; only a mode
+message in a later tick unblocks. `/humanoid/stop` still acts immediately in its own callback. Cost: a brain motion
+starts up to one tick (20 ms) after it arrives. Before this, a mode message right after a stop could clear it.
+Clamps: `safety_config` parameter -> `config/safety.yaml`.

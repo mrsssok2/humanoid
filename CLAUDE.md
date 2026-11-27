@@ -30,6 +30,8 @@
 - `src/humanoid_teleop` — camera mode. `humanoid_teleop/retarget/` is **pure Python + numpy** (no rclpy):
   MediaPipe world landmarks -> joint angles via direction-matching IK on the real URDF chain.
   `humanoid_teleop/bridge/` — HMN1 UDP protocol + latest-wins receiver; `landmark_bridge_node.py` (ROS).
+  `pose_input.py` — frames flagged `mirrored` (flipped before inference) are dropped unless
+  `camera_unflip_mirrored_frames` is on; never retarget swapped sides.
 - `windows/` — Windows-side capture app (`body_cam.py`, Python 3.11, mediapipe 0.10.14). See docs/bridge.md.
 - `src/humanoid_brain` — `motion/`: Clip, exact voice-edit ops + EditStack, recorder, SQLite library.
   `agent/`: command-mode graph (route → plan → validate → act → respond), tools + strict validation,
@@ -37,9 +39,13 @@
   speed, capsule self-collision). `t2m.py`: text-to-motion seam + built-in stub. See docs/brain.md.
   `suites/dev_commands.yaml` is the DEV set (not held-out); the user's blind suite stays out of view.
 - `src/humanoid_safety` — the LAST gate: `trajectory_filter.py` (limits, speed, capsule self-collision),
-  `stream_gate.py`, `tracker.py`, `safety_node.py` (only publisher to the controller). See docs/ros_layer.md.
+  `stream_gate.py`, `tracker.py`, `arbiter.py` (per-tick inbox: stop beats every other input of its tick),
+  `safety_node.py` (only publisher to the controller). See docs/ros_layer.md.
+  **All speed/joint clamps live in `src/humanoid_safety/config/safety.yaml`** (tighten-only overrides); no clamp
+  numbers in code (enforced by `test_safety_config.py`).
 - `docker/ros/Dockerfile` + `compose.yaml` — image `humanoid/ros:jazzy` (never reuse/modify gurdy images).
-  `scripts/day1_gazebo_checks.sh` — day-1 checks, thresholds pre-registered in `docs/day1_thresholds.yaml`.
+  `scripts/day1_gazebo_checks.sh all` — day-1 checks (one command; see `docs/day1_runbook.md`), thresholds
+  pre-registered in `docs/day1_thresholds.yaml`.
 - `third_party/` — git-ignored clones of upstream repos (sparse).
 - `docs/plan.md` — stages, risks, prior work. `docs/model_choice.md` — why G1+.
 
