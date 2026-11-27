@@ -3,7 +3,10 @@
 Same interface as MockRobot. Confirmation rules (no false claims):
   * a task is "done" only when the safety node reports {"id", "status": "done"} (it checks /joint_states
     against the final point); "accepted" marks it started; rejected/aborted -> failed with the reason;
-  * no event within duration + confirm_timeout_s -> failed, reason "no confirmation from the safety node";
+  * no event within duration + confirm_timeout_s -> failed, reason "no confirmation from the safety node".
+    That limit runs on `motion_clock`, the clock the robot moves on (the node's ROS clock: sim time in Gazebo,
+    where RTF < 1 stretches a clip in wall time), with a wall-clock backstop of wall_backstop_factor x the limit
+    so a frozen sim still fails closed;
   * robot.mode changes only when the mode manager confirms (on_mode).
 Thread-safe: callbacks arrive on ROS executor threads while the agent waits in its own thread.
 """
@@ -17,9 +20,12 @@ from ..safety import UPPER_BODY_JOINTS
 
 
 class RosRobot:
-    def __init__(self, publish_traj, publish_stop, publish_mode, confirm_timeout_s: float = 3.0, clock=time.monotonic):
+    def __init__(self, publish_traj, publish_stop, publish_mode, confirm_timeout_s: float = 3.0, clock=time.monotonic,
+                 motion_clock=None, wall_backstop_factor: float = 4.0):
         self._pub_traj, self._pub_stop, self._pub_mode = publish_traj, publish_stop, publish_mode
         self.confirm_timeout_s, self.clock = confirm_timeout_s, clock
+        self.motion_clock = motion_clock or clock
+        self.wall_backstop_factor = wall_backstop_factor
         self.mode = "idle"
         self.joints = dict.fromkeys(UPPER_BODY_JOINTS, 0.0)
         self.executed: list[dict] = []
@@ -46,11 +52,15 @@ class RosRobot:
         task = self._task
         if task is None:
             return
-        limit = max_s if max_s is not None else task["trajectory"].duration + self.confirm_timeout_s
-        deadline = self.clock() + limit
+        if max_s is not None:                                  # explicit wall-clock limit
+            limit, mclock, backstop = max_s, self.clock, max_s
+        else:
+            limit = task["trajectory"].duration + self.confirm_timeout_s
+            mclock, backstop = self.motion_clock, limit * self.wall_backstop_factor
+        deadline, wall_deadline = mclock() + limit, self.clock() + backstop
         with self._cv:
             while task["status"] == "running":
-                left = deadline - self.clock()
+                left = min(deadline - mclock(), wall_deadline - self.clock())
                 if left <= 0:
                     task["status"], task["reason"] = "failed", "no confirmation from the safety node"
                     break

@@ -46,7 +46,9 @@ class BrainNode(Node):
         self.p_reply = self.create_publisher(String, "/humanoid/reply", 10)
         self.robot = RosRobot(self._pub_traj, lambda: self.p_stop.publish(Empty()),
                               lambda m: self.p_mode.publish(String(data=m)),
-                              confirm_timeout_s=self.get_parameter("confirm_timeout_s").value)
+                              confirm_timeout_s=self.get_parameter("confirm_timeout_s").value,
+                              # deadlines on the clock the robot moves on (sim time in Gazebo; RTF < 1 there)
+                              motion_clock=lambda: self.get_clock().now().nanoseconds * 1e-9)
         self.agent = Agent(self.robot, MotionLibrary(lib), llm=None, flags=load_flags())
         self.create_subscription(String, "/humanoid/text", self._on_text, 10, callback_group=cg)
         self.create_subscription(String, "/humanoid/safety/events",
