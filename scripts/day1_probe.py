@@ -182,8 +182,14 @@ def p_clips(n, path):
             bad.append(f"{clip}: no reply")
             continue
         rep = n.replies[k]
-        err = _clip_error(n, t0, n.now())
-        res[clip] = {"reply": rep, "tracking": err, "tracking_sim_clock": _clip_error_sim(n, t0, n.now())}
+        wall, sim = _clip_error(n, t0, n.now()), _clip_error_sim(n, t0, n.now())
+        # judged on the clock the controller runs on: sim time in Gazebo (/clock seen), wall time on mock hardware.
+        # A wall-clock reference against a sim-time execution read RTF < 1 as tracking error (day 1, 05: wave
+        # rms 7.2 deg on the wall clock vs 0.018 deg on the sim clock in the same run). RTF is reported, and
+        # judged separately by 09_rtf.
+        err = sim if n.sim_now is not None else wall
+        res[clip] = {"reply": rep, "tracking": err, "tracking_wall_clock": wall, "tracking_sim_clock": sim,
+                     "clock": "sim" if n.sim_now is not None else "wall"}
         if rep.get("outcome") != "done":
             bad.append(f"{clip}: outcome {rep.get('outcome')} ({rep.get('reply')})")
         elif err is None:
@@ -192,7 +198,11 @@ def p_clips(n, path):
                 or err["lag_s"] > TH["clip_lag_max_s"]:
             bad.append(f"{clip}: rms {err['rms_deg']:.2f} max {err['max_deg']:.2f} deg lag {err['lag_s']:.3f} s")
     worst = max((r["tracking"]["rms_deg"] for r in res.values() if r["tracking"]), default=float("nan"))
-    return out(not bad, "clips", f"worst rms {worst:.2f} deg; " + ("; ".join(bad) if bad else "all 6 done"), path, res)
+    rtfs = [r["tracking"]["rtf"] for r in res.values() if r["tracking"] and "rtf" in r["tracking"]]
+    clock = f"{next(iter(res.values()))['clock']} clock" if res else "no clips"
+    rtf = f", RTF during clips {min(rtfs):.2f}-{max(rtfs):.2f}" if rtfs else ""
+    return out(not bad, "clips", f"worst rms {worst:.2f} deg ({clock}{rtf}); " + ("; ".join(bad) if bad else "all 6 done"),
+               path, res)
 
 
 def p_stream(n, path):
