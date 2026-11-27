@@ -361,3 +361,18 @@ def test_runtime_budget():
     ms = (time.perf_counter() - t0) / n * 1e3
     print(f"retarget: {ms:.2f} ms/frame")
     assert ms < 33, ms  # must keep up with a 30 fps webcam on the host CPU
+
+
+def test_worst_case_frame_time_on_bad_input():
+    """Occlusion / garbage streams must not stall a 30 fps loop (multi-seed restarts are expensive)."""
+    rng = np.random.default_rng(3)
+    rt = make_rt(smoothing=True)
+    times = []
+    for k in range(90):
+        lm = rng.normal(scale=0.6, size=(33, 3))
+        t0 = time.perf_counter()
+        rt.retarget(lm, t=k / 30)
+        times.append((time.perf_counter() - t0) * 1e3)
+    p95, mx = np.percentile(times, 95), max(times)
+    print(f"bad-input frame time: mean {np.mean(times):.1f} ms, p95 {p95:.1f} ms, max {mx:.1f} ms")
+    assert p95 < 33 and mx < 80, (p95, mx)
