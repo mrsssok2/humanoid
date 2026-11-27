@@ -2,7 +2,9 @@
 
 Robot facts used here were read directly from g1_pl.urdf, not from the retargeter:
   * zero pose: upper arm hangs down, forearm points forward (elbow bent 90 deg);
-  * elbow +pi/2 = straight arm, elbow -1.047 = max flexion;
+  * elbow +pi/2 = straight arm *about the joint axis*, elbow -1.047 = max flexion; but the link offsets
+    (elbow 1.6 cm forward, wrist 1 cm low) make the joint-centre segments 79.4 deg apart at q = 0, so a
+    human flexion f maps to elbow = pi/2 - f - ELBOW_OFFSET (ELBOW_OFFSET ~ 0.185 rad, computed by FK);
   * shoulder pitch < 0 raises the arm forward; left roll > 0 / right roll < 0 abducts;
   * waist = Rz(yaw) Rx(roll) Ry(pitch); neck = Ry(pitch) Rz(yaw).
 Arm vectors are measured on the robot via URDF FK *in this file*:
@@ -42,6 +44,13 @@ def model():
     return URDFModel(G1PL)
 
 
+def _elbow_offset():
+    """pi/2 minus the joint-centre flexion angle of the robot arm at q = 0 (pure URDF geometry)."""
+    fr = URDFModel(G1PL).chain("torso_link", "left_wrist_yaw_link").fk(np.zeros(7))
+    s, e, w = (fr.joint_origin(f"left_{k}_joint") for k in ("shoulder_roll", "elbow", "wrist_roll"))
+    return np.pi / 2 - np.radians(angle_deg(e - s, w - e))
+
+
 def angle_deg(a, b):
     a, b = np.asarray(a, float), np.asarray(b, float)
     c = np.dot(a, b) / (np.linalg.norm(a) * np.linalg.norm(b))
@@ -75,6 +84,16 @@ def urdf_limits(path):
     return out
 
 
+ELBOW_OFFSET = None  # filled lazily (needs angle_deg)
+
+
+def elbow_offset():
+    global ELBOW_OFFSET
+    if ELBOW_OFFSET is None:
+        ELBOW_OFFSET = _elbow_offset()
+    return ELBOW_OFFSET
+
+
 def assert_within_limits(joints, limits):
     for n, v in joints.items():
         assert np.isfinite(v), n
@@ -102,9 +121,11 @@ def test_limits_come_from_urdf():
 # ---------------------------------------------------------------- semantic poses
 def test_neutral_pose_maps_to_zero():
     res = make_rt().retarget(sp.make_pose(), t=0.0)
+    assert 0.12 < elbow_offset() < 0.25  # sanity: the geometric offset described in the docstring
     for s in SIDES:
         for j in ARM_JOINTS:
-            assert abs(res.joints[f"{s}_{j}_joint"]) < 0.15, (s, j, res.joints[f"{s}_{j}_joint"])
+            expect = -elbow_offset() if j == "elbow" else 0.0
+            assert abs(res.joints[f"{s}_{j}_joint"] - expect) < 0.15, (s, j, res.joints[f"{s}_{j}_joint"])
 
 
 def test_t_pose():
@@ -114,7 +135,7 @@ def test_t_pose():
     assert j["left_shoulder_roll_joint"] == pytest.approx(np.pi / 2, abs=0.25)
     assert j["right_shoulder_roll_joint"] == pytest.approx(-np.pi / 2, abs=0.25)
     for s in SIDES:
-        assert j[f"{s}_elbow_joint"] == pytest.approx(np.pi / 2, abs=0.2)
+        assert j[f"{s}_elbow_joint"] == pytest.approx(np.pi / 2 - elbow_offset(), abs=0.1)
 
 
 def test_arms_forward_point():
@@ -122,7 +143,7 @@ def test_arms_forward_point():
     j = make_rt().retarget(sp.make_pose(left=arm, right=arm), t=0.0).joints
     for s in SIDES:
         assert j[f"{s}_shoulder_pitch_joint"] == pytest.approx(-np.pi / 2, abs=0.25)
-        assert j[f"{s}_elbow_joint"] == pytest.approx(np.pi / 2, abs=0.2)
+        assert j[f"{s}_elbow_joint"] == pytest.approx(np.pi / 2 - elbow_offset(), abs=0.1)
 
 
 def test_arms_up(model):
@@ -142,7 +163,7 @@ def test_elbow_bent_sagittal(flex_deg):
     pose = sp.make_pose(left=dict(fore=fore, hand=fore), right=dict(fore=fore, hand=fore))
     j = make_rt().retarget(pose, t=0.0).joints
     for s in SIDES:
-        assert j[f"{s}_elbow_joint"] == pytest.approx(np.pi / 2 - f, abs=0.12)
+        assert j[f"{s}_elbow_joint"] == pytest.approx(np.pi / 2 - f - elbow_offset(), abs=0.12)
         assert abs(j[f"{s}_shoulder_pitch_joint"]) < 0.2
 
 
