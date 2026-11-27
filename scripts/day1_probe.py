@@ -78,9 +78,17 @@ class Probe(Node):
             time.sleep(0.02)
         return cond()
 
-    def set_mode(self, mode):
-        self.p_mode.publish(String(data=mode))
-        return self.wait(lambda: self.mode == mode, 5.0)
+    def set_mode(self, mode, timeout=10.0):
+        """Request a mode and wait for the latched confirmation. /humanoid/mode_request is volatile: a message
+        published before discovery has matched the mode manager is dropped (day 1, 03_mock_hw), so wait for a
+        subscriber and re-send every second until confirmed (a repeated request for the current mode is a no-op)."""
+        self.wait(lambda: self.p_mode.get_subscription_count() > 0, timeout)
+        end = time.time() + timeout
+        while time.time() < end:
+            self.p_mode.publish(String(data=mode))
+            if self.wait(lambda: self.mode == mode, 1.0):
+                return True
+        return self.mode == mode
 
 
 def spin(node):

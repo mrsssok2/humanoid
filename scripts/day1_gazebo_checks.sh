@@ -172,7 +172,7 @@ step_01_build() {      # [gate] workspace builds; xacro expands (fixed + floatin
 }
 
 step_02_unit_in_image() {   # the whole host suite again inside the image (Python 3.12, numpy 1.26 instead of 3.14 / 2.x)
-  run_in 02_unit_in_image 900 sim 'python3 -m pytest -q 2>&1 | tail -15'
+  run_in 02_unit_in_image 900 sim 'python3 -m pytest 2>&1 | tail -15'   # pytest.ini adds -q; -qq hides the summary
   local s; s=$(grep -E "[0-9]+ (passed|failed)" "$OUT/02_unit_in_image/console.log" | tail -1)
   if grep -qE "[0-9]+ failed|[0-9]+ errors?" "$OUT/02_unit_in_image/console.log" || [ -z "$s" ]; then
     result 02_unit_in_image FAIL "${s:-no pytest summary} $(grep ^FAILED "$OUT/02_unit_in_image/console.log" | sed -n 1,5p | tr '\n' ' ')"; return 1
