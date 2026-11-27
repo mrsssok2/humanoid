@@ -90,6 +90,35 @@ hung at `>>> 01_build` and ignored Ctrl-C. Both are fixed and host-tested (`test
 `test_day1_runner.py`); colcon itself has not run since the fix. Resume with
 `scripts/day1_gazebo_checks.sh from 01_build`.
 
+## Day 1 results (2026-11-27, 17:40–17:58 IST, real Docker, GPU otherwise idle)
+
+Final pass per step (log: `docs/results/data/day1/summary.txt`; steps 00–02 from the `from 01_build` and
+`from 02_unit_in_image` runs, 03–09 from the `from 03_mock_hw` run after the fixes below):
+
+| step | result | measured |
+|---|---|---|
+| 00_preflight | PASS | 5.5–5.8 GB RAM available, GPU free |
+| 00_image | PASS | humanoid/ros:jazzy 4.98 GB (cached) |
+| 01_build | PASS | 8 packages in 10.2 s, URDFs valid, HumanPose generated |
+| 02_unit_in_image | PASS | 383 passed in 47 s (Python 3.12 / numpy 1.26) |
+| 03_mock_hw | PASS | all 6 clips `done`, worst tracking RMS 0.03° |
+| 04_spawn | PASS | max \|q\| 5e-12 rad over 2 s (suspiciously exact: joints look kinematically held; worth understanding) |
+| 05_builtin_clips | **FAIL** | worst RMS 14.9° (dance), max 11.6–101° on every clip, lag ≈ 0.3 s (= the search limit) vs ≤ 2° / 6° / 0.15 s |
+| 06_pose_stream | PASS | tracking RMS 1.10°, gate 91%; latency p95 "~52 ms" = 37 ms measured target→cmd + 15 ms **assumed** capture |
+| 07_safety_gate | PASS | both unsafe trajectories rejected, nothing sent to the controller |
+| 08_stop | PASS | settled in 0.03 s, `cancelled` event |
+| 09_rtf | PASS | real-time factor 1.02 (20 msgs) |
+
+Bugs found and fixed on the way (each with a test committed first where host-testable):
+package dependency cycle; runner hang / Ctrl-C; `| head` under pipefail (BrokenPipeError); step 02 `-qq`
+hid the pytest summary; probe mode request lost before discovery; MotionLibrary SQLite used from the brain
+worker thread (every clip failed); probe joint-state race; LAUNCH_ARGS never reached the container (03 had
+run Gazebo, not mock hardware).
+
+Open: 05 (Gazebo clip tracking) is a real FAIL against the pre-registered thresholds; mock hardware tracks
+perfectly, so the gap is Gazebo-side (controller gains / position interface / JTC interpolation of fast
+clips). Not investigated yet. Thresholds unchanged.
+
 ## Afterwards
 
 ```bash

@@ -1,0 +1,8 @@
+ Container humanoid_day1 Creating 
+ Container humanoid_day1 Created 
+upper_body_trajectory_controller joint_trajectory_controller/JointTrajectoryController  active  
+joint_state_broadcaster          joint_state_broadcaster/JointStateBroadcaster          active  
+upper_body_position_controller   position_controllers/JointGroupPositionController      inactive
+FAIL clips worst rms 14.92 deg; wave: rms 6.68 max 82.46 deg lag 0.293 s; clap: rms 5.18 max 35.52 deg lag 0.298 s; bow: rms 1.80 max 15.57 deg lag 0.298 s; point: rms 2.84 max 22.97 deg lag 0.177 s; raise both arms: rms 2.15 max 11.64 deg lag 0.193 s; dance: rms 14.92 max 101.28 deg lag 0.299 s
+terminate called without an active exception
+

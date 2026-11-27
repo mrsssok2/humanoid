@@ -1,0 +1,24 @@
+{
+ "stats": {
+  "mode": "camera",
+  "stopped": false,
+  "gate": {
+   "stale_hold": 77,
+   "rate_limited": 137,
+   "ok": 651
+  },
+  "target_to_cmd_ms": {
+   "p50": 20.000000000003126,
+   "p95": 37.000000000002586,
+   "n": 500
+  }
+ },
+ "tracking": {
+  "rms_deg": 1.1026972544913218,
+  "max_deg": 26.851831105927044,
+  "lag_s": 0.06824254989624023,
+  "n": 7744
+ },
+ "gate_ok_fraction": 0.9109826589595376,
+ "synth": "SENT {\"frames\": 600, \"sent\": 600, \"impaired_drop\": 0, \"impaired_reorder\": 0, \"impaired_dup\": 0}\n"
+}

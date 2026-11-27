@@ -1,0 +1,30 @@
+=== day1 all 2026-11-27 10:58:27 ===
+PASS 00_preflight 2026-11-27 10:58:32 docker idle, GPU free, 6261 MB RAM available, meshes present
+PASS 00_image 2026-11-27 11:34:56 humanoid/ros:jazzy 4.98GB in 2184 s
+=== day1 from 01_build 2026-11-27 12:06:25 ===
+PASS 00_preflight 2026-11-27 12:06:26 docker idle, GPU free, 6020 MB RAM available, meshes present
+FAIL 01_build 2026-11-27 12:06:41 see docs/results/data/day1/01_build/console.log
+=== day1 from 01_build 2026-11-27 12:10:22 ===
+PASS 00_preflight 2026-11-27 12:10:23 docker idle, GPU free, 5825 MB RAM available, meshes present
+PASS 01_build 2026-11-27 12:10:32 built 8 packages, URDFs valid (fixed/floating/mock), HumanPose generated
+FAIL 02_unit_in_image 2026-11-27 12:11:18 no pytest summary 
+FAIL 03_mock_hw 2026-11-27 12:11:44 clips mode manager did not confirm command mode
+=== day1 from 02_unit_in_image 2026-11-27 12:12:46 ===
+PASS 00_preflight 2026-11-27 12:12:46 docker idle, GPU free, 5813 MB RAM available, meshes present
+PASS 02_unit_in_image 2026-11-27 12:13:36 383 passed in 47.36s
+FAIL 03_mock_hw 2026-11-27 12:14:56 clips worst rms nan deg; wave: no reply; clap: outcome failed (Internal error; I did nothing.); bow: outcome failed (Internal error; I did nothing.); point: outcome failed (Internal error; I did nothing.); raise both arms: outcome failed (Internal error; I did nothing.); dance: outcome failed (Internal error; I did nothing.)
+=== day1 from 03_mock_hw 2026-11-27 12:16:39 ===
+PASS 00_preflight 2026-11-27 12:16:39 docker idle, GPU free, 5598 MB RAM available, meshes present
+FAIL 03_mock_hw 2026-11-27 12:17:13 no probe result (see console.log / launch.log)
+=== day1 from 03_mock_hw 2026-11-27 12:17:49 ===
+PASS 00_preflight 2026-11-27 12:17:49 docker idle, GPU free, 5567 MB RAM available, meshes present
+FAIL 03_mock_hw 2026-11-27 12:18:53 clips worst rms 27.95 deg; wave: rms 3.62 max 33.10 deg lag 0.299 s; clap: rms 2.44 max 11.53 deg lag 0.300 s; raise both arms: rms 3.38 max 26.35 deg lag 0.199 s; dance: rms 27.95 max 143.66 deg lag 0.298 s
+=== day1 from 03_mock_hw 2026-11-27 12:22:31 ===
+PASS 00_preflight 2026-11-27 12:22:31 docker idle, GPU free, 5504 MB RAM available, meshes present
+PASS 03_mock_hw 2026-11-27 12:23:48 clips worst rms 0.03 deg; all 6 done
+PASS 04_spawn 2026-11-27 12:24:14 spawn 19 joints, max |q| over 2 s = 0.0000 rad (<= 0.02)
+FAIL 05_builtin_clips 2026-11-27 12:25:18 clips worst rms 14.92 deg; wave: rms 6.68 max 82.46 deg lag 0.293 s; clap: rms 5.18 max 35.52 deg lag 0.298 s; bow: rms 1.80 max 15.57 deg lag 0.298 s; point: rms 2.84 max 22.97 deg lag 0.177 s; raise both arms: rms 2.15 max 11.64 deg lag 0.193 s; dance: rms 14.92 max 101.28 deg lag 0.299 s
+PASS 06_pose_stream 2026-11-27 12:26:04 stream latency p95 ~52 ms (target->cmd 37 ms + 15 ms capture), tracking rms 1.10 deg lag 0.068 s, gate ok 91%
+PASS 07_safety_gate 2026-11-27 12:26:35 safety both unsafe trajectories rejected, nothing sent
+PASS 08_stop 2026-11-27 12:27:25 stop settled in 0.03 s (<= 0.5), cancelled event: True
+PASS 09_rtf 2026-11-27 12:27:43 rtf mean 1.02 over 20 msgs (>= 0.8)

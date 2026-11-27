@@ -1,0 +1,262 @@
+[INFO] [launch]: All log files can be found below /home/ubuntu/.ros/log/2026-11-27-12-26-06-492445-ed10a5d67541-33
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [robot_state_publisher-1]: process started with pid [59]
+[INFO] [gazebo-2]: process started with pid [60]
+[INFO] [parameter_bridge-3]: process started with pid [61]
+[INFO] [create-4]: process started with pid [63]
+[INFO] [mode_manager_node-5]: process started with pid [64]
+[INFO] [safety_node-6]: process started with pid [65]
+[create-4] [INFO] [1795782367.019431184] [ros_gz_sim]: Requesting list of world names.
+[robot_state_publisher-1] [INFO] [1795782367.027634787] [robot_state_publisher]: Robot initialized
+[parameter_bridge-3] [INFO] [1795782367.041218048] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/clock (gz.msgs.Clock) -> /clock (rosgraph_msgs/msg/Clock)] (Lazy 0)
+[gazebo-2] [1;32m[Msg] [0m[1;32mGazebo Sim Server v[0m[1;32m8.15.0[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mLoading SDF world file[[0m[1;32m/opt/ros/jazzy/opt/gz_sim_vendor/share/gz/gz-sim8/worlds/empty.sdf[0m[1;32m].[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mServing entity system service on [[0m[1;32m/[0m[1;32mentity/system/add[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mCreate[0m[1;32m service on [[0m[1;32m/world/empty/create_multiple[0m[1;32m] (async)[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mCreate[0m[1;32m service on [[0m[1;32m/world/empty/create_multiple/blocking[0m[1;32m] (blocking)[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mRemove[0m[1;32m service on [[0m[1;32m/world/empty/remove[0m[1;32m] (async)[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mRemove[0m[1;32m service on [[0m[1;32m/world/empty/remove/blocking[0m[1;32m] (blocking)[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mPose[0m[1;32m service on [[0m[1;32m/world/empty/set_pose[0m[1;32m] (async)[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mPose[0m[1;32m service on [[0m[1;32m/world/empty/set_pose/blocking[0m[1;32m] (blocking)[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mPose[0m[1;32m service on [[0m[1;32m/world/empty/set_pose_vector[0m[1;32m] (async)[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mPose[0m[1;32m service on [[0m[1;32m/world/empty/set_pose_vector/blocking[0m[1;32m] (blocking)[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mLight configuration[0m[1;32m service on [[0m[1;32m/world/empty/light_config[0m[1;32m] (async)[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mLight configuration[0m[1;32m service on [[0m[1;32m/world/empty/light_config/blocking[0m[1;32m] (blocking)[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mPhysics[0m[1;32m service on [[0m[1;32m/world/empty/set_physics[0m[1;32m] (async)[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mPhysics[0m[1;32m service on [[0m[1;32m/world/empty/set_physics/blocking[0m[1;32m] (blocking)[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mSphericalCoordinates[0m[1;32m service on [[0m[1;32m/world/empty/set_spherical_coordinates[0m[1;32m] (async)[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mSphericalCoordinates[0m[1;32m service on [[0m[1;32m/world/empty/set_spherical_coordinates/blocking[0m[1;32m] (blocking)[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mEnable collision[0m[1;32m service on [[0m[1;32m/world/empty/enable_collision[0m[1;32m] (async)[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mEnable collision[0m[1;32m service on [[0m[1;32m/world/empty/enable_collision/blocking[0m[1;32m] (blocking)[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mDisable collision[0m[1;32m service on [[0m[1;32m/world/empty/disable_collision[0m[1;32m] (async)[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mDisable collision[0m[1;32m service on [[0m[1;32m/world/empty/disable_collision/blocking[0m[1;32m] (blocking)[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mMaterial[0m[1;32m service on [[0m[1;32m/world/empty/visual_config[0m[1;32m] (async)[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mMaterial[0m[1;32m service on [[0m[1;32m/world/empty/visual_config/blocking[0m[1;32m] (blocking)[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mMaterial[0m[1;32m service on [[0m[1;32m/world/empty/wheel_slip[0m[1;32m] (async)[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mMaterial[0m[1;32m service on [[0m[1;32m/world/empty/wheel_slip/blocking[0m[1;32m] (blocking)[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mLoaded level [[0m[1;32mdefault[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mServing world controls on [[0m[1;32m/world/empty[0m[1;32m/control], [[0m[1;32m/world/empty[0m[1;32m/control/state] and [[0m[1;32m/world/empty[0m[1;32m/playback/control][0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mServing GUI information on [[0m[1;32m/world/empty[0m[1;32m/[0m[1;32mgui/info[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mWorld [[0m[1;32mempty[0m[1;32m] initialized with [[0m[1;32m1ms[0m[1;32m] physics profile.[0m[1;32m[0m
+[create-4] [INFO] [1795782367.512444094] [ros_gz_sim]: Waiting messages on topic [robot_description].
+[create-4] [INFO] [1795782367.525612619] [ros_gz_sim]: Entity creation successful.
+[safety_node-6] [INFO] [1795782367.604345850] [safety_node]: safety node up: blocking all motion until a mode is set
+[INFO] [create-4]: process has finished cleanly [pid 63]
+[INFO] [spawner-7]: process started with pid [161]
+[INFO] [spawner-8]: process started with pid [162]
+[INFO] [spawner-9]: process started with pid [163]
+[spawner-9] [INFO] [1795782368.233030480] [spawner_upper_body_position_controller]: waiting for service /controller_manager/list_controllers to become available...
+[gazebo-2] [INFO] [1795782369.338549056] [gz_ros_control]: [gz_ros2_control] Fixed joint ['world_to_pelvis'] (Entity='106') is skipped.
+[gazebo-2] [INFO] [1795782369.339441465] [gz_ros_control]: Loading controller_manager
+[gazebo-2] [INFO] [1795782369.356635308] [controller_manager]: Using ROS clock for triggering controller manager cycles.
+[gazebo-2] [WARN] [1795782369.356726466] [controller_manager]: The resource manager is not yet initialized, will wait for the robot description to initialize it..
+[gazebo-2] [INFO] [1795782369.369301856] [controller_manager]: Subscribing to '/robot_description' topic for robot description.
+[gazebo-2] [WARN] [1795782369.369446370] [gz_ros_control]: Waiting RM to load and initialize hardware...
+[gazebo-2] [WARN] [1795782370.368138779] [controller_manager]: Waiting for data on 'robot_description' topic to finish initialization
+[gazebo-2] [INFO] [1795782371.010750942] [controller_manager]: Received robot description from topic.
+[gazebo-2] [INFO] [1795782371.010858411] [controller_manager]: Enforcing command limits is disabled. Command limits from URDF will be ignored.
+[gazebo-2] [INFO] [1795782371.015727136] [gz_ros_control]: The position_proportional_gain has been set to: 0.1
+[gazebo-2] [INFO] [1795782371.015826977] [gz_ros_control]: Loading joint: left_shoulder_pitch_joint
+[gazebo-2] [INFO] [1795782371.015833873] [gz_ros_control]: 	State:
+[gazebo-2] [INFO] [1795782371.015838498] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795782371.015847365] [gz_ros_control]: 			 found initial value: 0.000000
+[gazebo-2] [INFO] [1795782371.015855025] [gz_ros_control]: 		 velocity
+[gazebo-2] [INFO] [1795782371.015861281] [gz_ros_control]: 	Command:
+[gazebo-2] [INFO] [1795782371.015863350] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795782371.015878471] [gz_ros_control]: Loading joint: left_shoulder_roll_joint
+[gazebo-2] [INFO] [1795782371.015882342] [gz_ros_control]: 	State:
+[gazebo-2] [INFO] [1795782371.015885956] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795782371.015889741] [gz_ros_control]: 			 found initial value: 0.000000
+[gazebo-2] [INFO] [1795782371.015893369] [gz_ros_control]: 		 velocity
+[gazebo-2] [INFO] [1795782371.015896767] [gz_ros_control]: 	Command:
+[gazebo-2] [INFO] [1795782371.015898821] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795782371.015906139] [gz_ros_control]: Loading joint: left_shoulder_yaw_joint
+[gazebo-2] [INFO] [1795782371.015908345] [gz_ros_control]: 	State:
+[gazebo-2] [INFO] [1795782371.015910689] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795782371.015913156] [gz_ros_control]: 			 found initial value: 0.000000
+[gazebo-2] [INFO] [1795782371.015915238] [gz_ros_control]: 		 velocity
+[gazebo-2] [INFO] [1795782371.015917077] [gz_ros_control]: 	Command:
+[gazebo-2] [INFO] [1795782371.015918825] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795782371.015924794] [gz_ros_control]: Loading joint: left_elbow_joint
+[gazebo-2] [INFO] [1795782371.015926961] [gz_ros_control]: 	State:
+[gazebo-2] [INFO] [1795782371.015928860] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795782371.015930729] [gz_ros_control]: 			 found initial value: 0.000000
+[gazebo-2] [INFO] [1795782371.015932718] [gz_ros_control]: 		 velocity
+[gazebo-2] [INFO] [1795782371.015934770] [gz_ros_control]: 	Command:
+[gazebo-2] [INFO] [1795782371.015938945] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795782371.015944436] [gz_ros_control]: Loading joint: left_wrist_roll_joint
+[gazebo-2] [INFO] [1795782371.015946536] [gz_ros_control]: 	State:
+[gazebo-2] [INFO] [1795782371.015948518] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795782371.015951145] [gz_ros_control]: 			 found initial value: 0.000000
+[gazebo-2] [INFO] [1795782371.015953199] [gz_ros_control]: 		 velocity
+[gazebo-2] [INFO] [1795782371.015955048] [gz_ros_control]: 	Command:
+[gazebo-2] [INFO] [1795782371.015956917] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795782371.015962599] [gz_ros_control]: Loading joint: left_wrist_pitch_joint
+[gazebo-2] [INFO] [1795782371.015964626] [gz_ros_control]: 	State:
+[gazebo-2] [INFO] [1795782371.015966507] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795782371.015968265] [gz_ros_control]: 			 found initial value: 0.000000
+[gazebo-2] [INFO] [1795782371.015970277] [gz_ros_control]: 		 velocity
+[gazebo-2] [INFO] [1795782371.015972050] [gz_ros_control]: 	Command:
+[gazebo-2] [INFO] [1795782371.015973797] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795782371.015978832] [gz_ros_control]: Loading joint: left_wrist_yaw_joint
+[gazebo-2] [INFO] [1795782371.015980825] [gz_ros_control]: 	State:
+[gazebo-2] [INFO] [1795782371.015982629] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795782371.015984380] [gz_ros_control]: 			 found initial value: 0.000000
+[gazebo-2] [INFO] [1795782371.016025723] [gz_ros_control]: 		 velocity
+[gazebo-2] [INFO] [1795782371.016028233] [gz_ros_control]: 	Command:
+[gazebo-2] [INFO] [1795782371.016030093] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795782371.016037348] [gz_ros_control]: Loading joint: right_shoulder_pitch_joint
+[gazebo-2] [INFO] [1795782371.016039547] [gz_ros_control]: 	State:
+[gazebo-2] [INFO] [1795782371.016041443] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795782371.016043220] [gz_ros_control]: 			 found initial value: 0.000000
+[gazebo-2] [INFO] [1795782371.016045243] [gz_ros_control]: 		 velocity
+[gazebo-2] [INFO] [1795782371.016047136] [gz_ros_control]: 	Command:
+[gazebo-2] [INFO] [1795782371.016049036] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795782371.016054534] [gz_ros_control]: Loading joint: right_shoulder_roll_joint
+[gazebo-2] [INFO] [1795782371.016056723] [gz_ros_control]: 	State:
+[gazebo-2] [INFO] [1795782371.016058712] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795782371.016061954] [gz_ros_control]: 			 found initial value: 0.000000
+[gazebo-2] [INFO] [1795782371.016063988] [gz_ros_control]: 		 velocity
+[gazebo-2] [INFO] [1795782371.016065986] [gz_ros_control]: 	Command:
+[gazebo-2] [INFO] [1795782371.016070148] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795782371.016076625] [gz_ros_control]: Loading joint: right_shoulder_yaw_joint
+[gazebo-2] [INFO] [1795782371.016078806] [gz_ros_control]: 	State:
+[gazebo-2] [INFO] [1795782371.016080867] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795782371.016082955] [gz_ros_control]: 			 found initial value: 0.000000
+[gazebo-2] [INFO] [1795782371.016085026] [gz_ros_control]: 		 velocity
+[gazebo-2] [INFO] [1795782371.016086944] [gz_ros_control]: 	Command:
+[gazebo-2] [INFO] [1795782371.016088729] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795782371.016094177] [gz_ros_control]: Loading joint: right_elbow_joint
+[gazebo-2] [INFO] [1795782371.016096326] [gz_ros_control]: 	State:
+[gazebo-2] [INFO] [1795782371.016098173] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795782371.016100073] [gz_ros_control]: 			 found initial value: 0.000000
+[gazebo-2] [INFO] [1795782371.016102176] [gz_ros_control]: 		 velocity
+[gazebo-2] [INFO] [1795782371.016104084] [gz_ros_control]: 	Command:
+[gazebo-2] [INFO] [1795782371.016105865] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795782371.016110962] [gz_ros_control]: Loading joint: right_wrist_roll_joint
+[gazebo-2] [INFO] [1795782371.016112950] [gz_ros_control]: 	State:
+[gazebo-2] [INFO] [1795782371.016115030] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795782371.016116804] [gz_ros_control]: 			 found initial value: 0.000000
+[gazebo-2] [INFO] [1795782371.016118979] [gz_ros_control]: 		 velocity
+[gazebo-2] [INFO] [1795782371.016120816] [gz_ros_control]: 	Command:
+[gazebo-2] [INFO] [1795782371.016122587] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795782371.016127596] [gz_ros_control]: Loading joint: right_wrist_pitch_joint
+[gazebo-2] [INFO] [1795782371.016129527] [gz_ros_control]: 	State:
+[gazebo-2] [INFO] [1795782371.016131661] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795782371.016133390] [gz_ros_control]: 			 found initial value: 0.000000
+[gazebo-2] [INFO] [1795782371.016135367] [gz_ros_control]: 		 velocity
+[gazebo-2] [INFO] [1795782371.016137190] [gz_ros_control]: 	Command:
+[gazebo-2] [INFO] [1795782371.016140349] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795782371.016145963] [gz_ros_control]: Loading joint: right_wrist_yaw_joint
+[gazebo-2] [INFO] [1795782371.016148066] [gz_ros_control]: 	State:
+[gazebo-2] [INFO] [1795782371.016149884] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795782371.016151782] [gz_ros_control]: 			 found initial value: 0.000000
+[gazebo-2] [INFO] [1795782371.016154054] [gz_ros_control]: 		 velocity
+[gazebo-2] [INFO] [1795782371.016155893] [gz_ros_control]: 	Command:
+[gazebo-2] [INFO] [1795782371.016158450] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795782371.016166178] [gz_ros_control]: Loading joint: waist_yaw_joint
+[gazebo-2] [INFO] [1795782371.016168390] [gz_ros_control]: 	State:
+[gazebo-2] [INFO] [1795782371.016170294] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795782371.016172041] [gz_ros_control]: 			 found initial value: 0.000000
+[gazebo-2] [INFO] [1795782371.016176229] [gz_ros_control]: 		 velocity
+[gazebo-2] [INFO] [1795782371.016178114] [gz_ros_control]: 	Command:
+[gazebo-2] [INFO] [1795782371.016179851] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795782371.016184457] [gz_ros_control]: Loading joint: waist_roll_joint
+[gazebo-2] [INFO] [1795782371.016186498] [gz_ros_control]: 	State:
+[gazebo-2] [INFO] [1795782371.016188489] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795782371.016194363] [gz_ros_control]: 			 found initial value: 0.000000
+[gazebo-2] [INFO] [1795782371.016196994] [gz_ros_control]: 		 velocity
+[gazebo-2] [INFO] [1795782371.016198845] [gz_ros_control]: 	Command:
+[gazebo-2] [INFO] [1795782371.016200617] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795782371.016205275] [gz_ros_control]: Loading joint: waist_pitch_joint
+[gazebo-2] [INFO] [1795782371.016207424] [gz_ros_control]: 	State:
+[gazebo-2] [INFO] [1795782371.016209242] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795782371.016213402] [gz_ros_control]: 			 found initial value: 0.000000
+[gazebo-2] [INFO] [1795782371.016215759] [gz_ros_control]: 		 velocity
+[gazebo-2] [INFO] [1795782371.016217795] [gz_ros_control]: 	Command:
+[gazebo-2] [INFO] [1795782371.016219585] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795782371.016227310] [gz_ros_control]: Loading joint: neck_pitch_joint
+[gazebo-2] [INFO] [1795782371.016229345] [gz_ros_control]: 	State:
+[gazebo-2] [INFO] [1795782371.016231199] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795782371.016232957] [gz_ros_control]: 			 found initial value: 0.000000
+[gazebo-2] [INFO] [1795782371.016235003] [gz_ros_control]: 		 velocity
+[gazebo-2] [INFO] [1795782371.016236878] [gz_ros_control]: 	Command:
+[gazebo-2] [INFO] [1795782371.016238755] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795782371.016243404] [gz_ros_control]: Loading joint: neck_yaw_joint
+[gazebo-2] [INFO] [1795782371.016245886] [gz_ros_control]: 	State:
+[gazebo-2] [INFO] [1795782371.016248040] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795782371.016249934] [gz_ros_control]: 			 found initial value: 0.000000
+[gazebo-2] [INFO] [1795782371.016252011] [gz_ros_control]: 		 velocity
+[gazebo-2] [INFO] [1795782371.016253948] [gz_ros_control]: 	Command:
+[gazebo-2] [INFO] [1795782371.016255785] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1795782371.016420957] [controller_manager]: Initialize hardware 'g1_plus_upper_body' 
+[gazebo-2] [WARN] [1795782371.016450846] [controller_manager.hardware_component.system.g1_plus_upper_body]: Executor is not available during hardware component initialization for 'g1_plus_upper_body'. Skipping node creation!
+[gazebo-2] [INFO] [1795782371.016534220] [controller_manager]: Successful initialization of hardware 'g1_plus_upper_body'
+[gazebo-2] [INFO] [1795782371.016725694] [controller_manager]: Activating component 'g1_plus_upper_body'.
+[gazebo-2] [INFO] [1795782371.016742758] [resource_manager]: 'configure' hardware 'g1_plus_upper_body' 
+[gazebo-2] [INFO] [1795782371.016747822] [gz_ros_control]: System Successfully configured!
+[gazebo-2] [INFO] [1795782371.016752920] [resource_manager]: Successful 'configure' of hardware 'g1_plus_upper_body'
+[gazebo-2] [INFO] [1795782371.016761668] [resource_manager]: 'activate' hardware 'g1_plus_upper_body' 
+[gazebo-2] [INFO] [1795782371.016778492] [resource_manager]: Successful 'activate' of hardware 'g1_plus_upper_body'
+[gazebo-2] [WARN] [1795782371.016843978] [controller_manager]: Component 'g1_plus_upper_body' does not have read or write statistics initialized, skipping registration.
+[gazebo-2] [INFO] [1795782371.016850260] [controller_manager]: Resource Manager has been successfully initialized. Starting Controller Manager services...
+[gazebo-2] [WARN] [1795782371.384024557] [gz_ros_control]:  Desired controller update period (0.002 s) is slower than the gazebo simulation period (0.001 s).
+[safety_node-6] [INFO] [1795782371.402397149] [safety_node]: mode -> idle
+[gazebo-2] [INFO] [1795782371.491358085] [controller_manager]: Loading controller : 'upper_body_position_controller' of type 'position_controllers/JointGroupPositionController'
+[gazebo-2] [INFO] [1795782371.491495922] [controller_manager]: Loading controller 'upper_body_position_controller'
+[gazebo-2] [INFO] [1795782371.494759042] [controller_manager]: Controller 'upper_body_position_controller' node arguments: --ros-args --params-file /home/ubuntu/humanoid/install/humanoid_control/share/humanoid_control/config/controllers.yaml -p use_sim_time:=true --param use_sim_time:=true 
+[spawner-9] [INFO] [1795782371.517760671] [spawner_upper_body_position_controller]: Loaded upper_body_position_controller
+[gazebo-2] [INFO] [1795782371.520464446] [controller_manager]: Configuring controller: 'upper_body_position_controller'
+[gazebo-2] [INFO] [1795782371.522848878] [upper_body_position_controller]: configure successful
+[spawner-8] [INFO] [1795782371.638633683] [spawner_upper_body_trajectory_controller]: waiting for service /controller_manager/list_controllers to become available...
+[INFO] [spawner-9]: process has finished cleanly [pid 163]
+[safety_node-6] /usr/lib/python3/dist-packages/numpy/lib/nanfunctions.py:1384: RuntimeWarning: All-NaN slice encountered
+[safety_node-6]   return _nanquantile_unchecked(
+[gazebo-2] [INFO] [1795782373.647759433] [controller_manager]: Loading controller : 'upper_body_trajectory_controller' of type 'joint_trajectory_controller/JointTrajectoryController'
+[gazebo-2] [INFO] [1795782373.647854639] [controller_manager]: Loading controller 'upper_body_trajectory_controller'
+[gazebo-2] [INFO] [1795782373.658029456] [controller_manager]: Controller 'upper_body_trajectory_controller' node arguments: --ros-args --params-file /home/ubuntu/humanoid/install/humanoid_control/share/humanoid_control/config/controllers.yaml -p use_sim_time:=true --param use_sim_time:=true 
+[spawner-8] [INFO] [1795782373.751329067] [spawner_upper_body_trajectory_controller]: Loaded upper_body_trajectory_controller
+[gazebo-2] [INFO] [1795782373.753279047] [controller_manager]: Configuring controller: 'upper_body_trajectory_controller'
+[gazebo-2] [INFO] [1795782373.753881881] [upper_body_trajectory_controller]: No specific joint names are used for command interfaces. Using 'joints' parameter.
+[gazebo-2] [INFO] [1795782373.753995524] [upper_body_trajectory_controller]: Command interfaces are [position] and state interfaces are [position velocity].
+[gazebo-2] [INFO] [1795782373.754053617] [upper_body_trajectory_controller]: Using 'splines' interpolation method.
+[gazebo-2] [INFO] [1795782373.772921275] [upper_body_trajectory_controller]: Goals with partial set of joints are allowed
+[gazebo-2] [INFO] [1795782373.773031093] [upper_body_trajectory_controller]: Action status changes will be monitored at 20.00 Hz.
+[gazebo-2] [INFO] [1795782373.801247268] [upper_body_trajectory_controller]: Setting initial scaling factor to 1.000000
+[gazebo-2] [INFO] [1795782373.801331609] [upper_body_trajectory_controller]: No scaling interface set. This controller will not read speed scaling from the hardware.
+[gazebo-2] [INFO] [1795782373.809334491] [controller_manager]: Activating controllers: [ upper_body_trajectory_controller ]
+[gazebo-2] [INFO] [1795782373.812950404] [upper_body_trajectory_controller]: action_execution_timeout is disabled (set to 0.0)
+[gazebo-2] [INFO] [1795782373.813137610] [controller_manager]: Successfully switched controllers!
+[spawner-8] [INFO] [1795782373.816658179] [spawner_upper_body_trajectory_controller]: Configured and activated upper_body_trajectory_controller
+[spawner-7] [INFO] [1795782374.024274880] [spawner_joint_state_broadcaster]: waiting for service /controller_manager/list_controllers to become available...
+[INFO] [spawner-8]: process has finished cleanly [pid 162]
+[gazebo-2] [1;32m[Msg] [0m[1;32mServing world SDF generation service on [[0m[1;32m/world/empty[0m[1;32m/[0m[1;32mgenerate_world_sdf[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mServing world names on [[0m[1;32m/gazebo/worlds[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mResource path add service on [[0m[1;32m/gazebo/resource_paths/add[0m[1;32m].[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mResource path get service on [[0m[1;32m/gazebo/resource_paths/get[0m[1;32m].[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mResource path resolve service on [[0m[1;32m/gazebo/resource_paths/resolve[0m[1;32m].[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mResource paths published on [[0m[1;32m/gazebo/resource_paths[0m[1;32m].[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mServer control service on [[0m[1;32m/server_control[0m[1;32m].[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mFound no publishers on /stats, adding root stats topic[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mFound no publishers on /clock, adding root clock topic[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mServing scene information on [[0m[1;32m/world/empty[0m[1;32m/[0m[1;32mscene/info[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mServing graph information on [[0m[1;32m/world/empty[0m[1;32m/[0m[1;32mscene/graph[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mServing full state on [[0m[1;32m/world/empty[0m[1;32m/[0m[1;32mstate[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mServing full state (async) on [[0m[1;32m/world/empty[0m[1;32m/[0m[1;32mstate_async[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mPublishing scene information on [[0m[1;32m/world/empty/scene/info[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mPublishing entity deletions on [[0m[1;32m/world/empty/scene/deletion[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mPublishing state changes on [[0m[1;32m/world/empty/state[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mPublishing pose messages on [[0m[1;32m/world/empty[0m[1;32m/[0m[1;32mpose/info[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mPublishing dynamic pose messages on [[0m[1;32m/world/empty[0m[1;32m/[0m[1;32mdynamic_pose/info[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [INFO] [1795782376.779458710] [controller_manager]: Loading controller : 'joint_state_broadcaster' of type 'joint_state_broadcaster/JointStateBroadcaster'
+[gazebo-2] [INFO] [1795782376.779521043] [controller_manager]: Loading controller 'joint_state_broadcaster'
+[gazebo-2] [INFO] [1795782376.782672113] [controller_manager]: Controller 'joint_state_broadcaster' node arguments: --ros-args --params-file /home/ubuntu/humanoid/install/humanoid_control/share/humanoid_control/config/controllers.yaml -p use_sim_time:=true --param use_sim_time:=true 
+[spawner-7] [INFO] [1795782376.806503283] [spawner_joint_state_broadcaster]: Loaded joint_state_broadcaster
+[gazebo-2] [INFO] [1795782376.809543297] [controller_manager]: Configuring controller: 'joint_state_broadcaster'
+[gazebo-2] [INFO] [1795782376.809741928] [joint_state_broadcaster]: 'joints' or 'interfaces' parameter is empty. All available state interfaces will be published
+[gazebo-2] [INFO] [1795782376.822092496] [controller_manager]: Activating controllers: [ joint_state_broadcaster ]
+[gazebo-2] [INFO] [1795782376.823963445] [controller_manager]: Successfully switched controllers!
+[spawner-7] [INFO] [1795782376.827508004] [spawner_joint_state_broadcaster]: Configured and activated joint_state_broadcaster
+[INFO] [spawner-7]: process has finished cleanly [pid 161]
+[safety_node-6] [INFO] [1795782395.004348818] [safety_node]: mode -> command
+[mode_manager_node-5] [INFO] [1795782395.022763567] [mode_manager]: mode = command

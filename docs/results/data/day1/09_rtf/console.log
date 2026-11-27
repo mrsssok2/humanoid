@@ -1,0 +1,7 @@
+ Container humanoid_day1 Creating 
+ Container humanoid_day1 Created 
+[INFO] [1795782463.033875150] [_ros2cli_275]: waiting for service /controller_manager/list_controllers to become available...
+upper_body_position_controller   position_controllers/JointGroupPositionController      inactive
+joint_state_broadcaster          joint_state_broadcaster/JointStateBroadcaster          active  
+upper_body_trajectory_controller joint_trajectory_controller/JointTrajectoryController  active  
+PASS rtf mean 1.02 over 20 msgs (>= 0.8)

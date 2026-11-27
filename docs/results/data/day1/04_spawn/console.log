@@ -1,0 +1,6 @@
+ Container humanoid_day1 Creating 
+ Container humanoid_day1 Created 
+upper_body_position_controller   position_controllers/JointGroupPositionController      inactive
+upper_body_trajectory_controller joint_trajectory_controller/JointTrajectoryController  active  
+joint_state_broadcaster          joint_state_broadcaster/JointStateBroadcaster          active  
+PASS spawn 19 joints, max |q| over 2 s = 0.0000 rad (<= 0.02)

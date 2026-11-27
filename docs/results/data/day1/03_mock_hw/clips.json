@@ -1,0 +1,104 @@
+{
+ "wave": {
+  "reply": {
+   "text": "wave",
+   "reply": "I waved.",
+   "outcome": "done",
+   "path": "router",
+   "claims": [
+    "wave"
+   ]
+  },
+  "tracking": {
+   "rms_deg": 0.022579979131956307,
+   "max_deg": 0.2666135846569343,
+   "lag_s": 0.0,
+   "n": 2727
+  }
+ },
+ "clap": {
+  "reply": {
+   "text": "clap",
+   "reply": "I clapped.",
+   "outcome": "done",
+   "path": "router",
+   "claims": [
+    "clap"
+   ]
+  },
+  "tracking": {
+   "rms_deg": 0.007996575804908776,
+   "max_deg": 0.19989468962961326,
+   "lag_s": 0.0019958019256591797,
+   "n": 2050
+  }
+ },
+ "bow": {
+  "reply": {
+   "text": "bow",
+   "reply": "I bowed.",
+   "outcome": "done",
+   "path": "router",
+   "claims": [
+    "bow"
+   ]
+  },
+  "tracking": {
+   "rms_deg": 0.0021826544942896843,
+   "max_deg": 0.04053643495481712,
+   "lag_s": 0.001994609832763672,
+   "n": 1600
+  }
+ },
+ "point": {
+  "reply": {
+   "text": "point",
+   "reply": "I pointed.",
+   "outcome": "done",
+   "path": "router",
+   "claims": [
+    "point"
+   ]
+  },
+  "tracking": {
+   "rms_deg": 0.006938914831349286,
+   "max_deg": 0.3880649947550453,
+   "lag_s": 0.0020008087158203125,
+   "n": 1883
+  }
+ },
+ "raise both arms": {
+  "reply": {
+   "text": "raise both arms",
+   "reply": "I raised my arms.",
+   "outcome": "done",
+   "path": "router",
+   "claims": [
+    "raise_arms"
+   ]
+  },
+  "tracking": {
+   "rms_deg": 0.0329794472017094,
+   "max_deg": 0.7000358846419276,
+   "lag_s": 0.0,
+   "n": 2500
+  }
+ },
+ "dance": {
+  "reply": {
+   "text": "dance",
+   "reply": "I danced.",
+   "outcome": "done",
+   "path": "router",
+   "claims": [
+    "dance"
+   ]
+  },
+  "tracking": {
+   "rms_deg": 0.0187146828595867,
+   "max_deg": 0.7126703509459003,
+   "lag_s": 0.0,
+   "n": 3798
+  }
+ }
+}
