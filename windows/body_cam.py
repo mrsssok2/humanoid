@@ -131,7 +131,7 @@ def main():
                 t_cap = time.time()
                 pose, vis, hands, hw = next(src)
                 seq = (seq + 1) & 0xFFFFFFFF
-                f = P.LandmarkFrame(session, seq, t_cap, time.time(), 0.0, pose, vis, hands, False, hw)
+                f = P.LandmarkFrame(session, seq, t_cap, time.time(), 0.0, pose, vis, hands, mirrored=False, hands_world=hw)
                 sock.sendto(P.encode(f), dest)
                 acks.poll()
                 if time.time() - last_print > 2:
@@ -188,7 +188,9 @@ def main():
             if args.swap_hands:
                 hands = {"left": hands["right"], "right": hands["left"]}
         seq = (seq + 1) & 0xFFFFFFFF
-        f = P.LandmarkFrame(session, seq, t_cap, time.time(), track_ms, pose, vis, hands, False, False)
+        # mirrored=False is TRUE here: inference ran on the un-flipped image (the receiver drops mirrored frames)
+        f = P.LandmarkFrame(session, seq, t_cap, time.time(), track_ms, pose, vis, hands, mirrored=False,
+                            hands_world=False)
         try:
             sock.sendto(P.encode(f), dest)
         except OSError as e:
