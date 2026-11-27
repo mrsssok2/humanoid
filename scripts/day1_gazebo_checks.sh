@@ -17,6 +17,9 @@
 # Ctrl+C / SIGTERM: the running step is killed (its whole process group, KILL after 1 s), the container is removed,
 # the GPU lock line is released and the script exits 130 / 143 within ~4 s. A step's docker command never gets the
 # terminal's stdin (compose.yaml has stdin_open: true; on day 1 that left `compose run` hanging after a failed build).
+# Step output goes straight to its console.log (no reader in between). Inside steps (pipefail): never pipe into a
+# reader that exits early (head, grep -q); the writer dies of EPIPE and fails the step. Write to a file
+# and read that, or use `sed -n 1,Np` which reads to the end.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 OUT=docs/results/data/day1
@@ -85,7 +88,7 @@ result() {   # result STEP STATUS MESSAGE
 run_in() {
   local step=$1 tmo=$2 svc=$3 cmd=$4 dir=$OUT/$1
   rm -rf "$dir"; mkdir -p "$dir"
-  if timeout 5 docker ps --format '{{.Names}}' | grep -q .; then
+  if [ -n "$(timeout 5 docker ps -q)" ]; then
     echo "other containers are running:"; timeout 5 docker ps --format '  {{.Names}}'
     result "$step" FAIL "not started: docker ps not empty (one heavy job at a time)"; return 1
   fi
@@ -163,7 +166,7 @@ step_01_build() {      # [gate] workspace builds; xacro expands (fixed + floatin
     check_urdf $STEP_DIR/floating.urdf | tail -3 &&
     for p in $PKGS; do
       ros2 pkg prefix $p >/dev/null || { echo "MISSING $p"; exit 1; }; done &&
-    ros2 interface show humanoid_interfaces/msg/HumanPose | head -3'
+    ros2 interface show humanoid_interfaces/msg/HumanPose > $STEP_DIR/HumanPose.txt && sed -n 1,3p $STEP_DIR/HumanPose.txt'
   if [ $? -eq 0 ]; then result 01_build PASS "built $(wc -w <<<"$PKGS") packages, URDFs valid (fixed/floating/mock), HumanPose generated"
   else result 01_build FAIL "see $OUT/01_build/console.log"; return 1; fi
 }
@@ -172,7 +175,7 @@ step_02_unit_in_image() {   # the whole host suite again inside the image (Pytho
   run_in 02_unit_in_image 900 sim 'python3 -m pytest -q 2>&1 | tail -15'
   local s; s=$(grep -E "[0-9]+ (passed|failed)" "$OUT/02_unit_in_image/console.log" | tail -1)
   if grep -qE "[0-9]+ failed|[0-9]+ errors?" "$OUT/02_unit_in_image/console.log" || [ -z "$s" ]; then
-    result 02_unit_in_image FAIL "${s:-no pytest summary} $(grep ^FAILED "$OUT/02_unit_in_image/console.log" | head -5 | tr '\n' ' ')"; return 1
+    result 02_unit_in_image FAIL "${s:-no pytest summary} $(grep ^FAILED "$OUT/02_unit_in_image/console.log" | sed -n 1,5p | tr '\n' ' ')"; return 1
   else result 02_unit_in_image PASS "$s"; fi
 }
 
