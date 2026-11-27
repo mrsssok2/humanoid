@@ -95,7 +95,7 @@ run_in() {
   : > "$dir/console.log"
   bg_run "$dir/console.log" "$tmo" docker compose run --rm -T --name "$NAME" "$svc" bash -c "
     set -o pipefail; cd ~/humanoid; set +u; source install/setup.bash 2>/dev/null || true
-    export HUMANOID_FLAGS=\$HOME/humanoid/$FLAGS STEP_DIR=\$HOME/humanoid/$dir
+    export HUMANOID_FLAGS=\$HOME/humanoid/$FLAGS STEP_DIR=\$HOME/humanoid/$dir LAUNCH_ARGS='${LAUNCH_ARGS:-}'
     $cmd"
   local rc=$?
   cleanup
