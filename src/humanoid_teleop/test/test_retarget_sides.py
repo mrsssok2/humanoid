@@ -189,13 +189,13 @@ def test_unflip_restores_real_sides(model):
     real = raw_frame(left_up=1.0)
     vis = np.linspace(0.6, 1.0, 33)
     flipped = mediapipe_on_flipped_image(real)
-    vis_flipped = mediapipe_on_flipped_image(np.column_stack([vis, vis, vis]))[:, 0]
+    vis_flipped = mediapipe_on_flipped_image(np.column_stack([vis, vis, vis]))[:, 1]   # column 1: not negated
     lh = np.random.default_rng(0).normal(size=(21, 3))
     hands_flipped = {"left": None, "right": lh * np.array([-1, 1, 1])}   # real left hand, labelled right + reflected
     pose, v, hands = prepare_pose(flipped, vis_flipped, hands_flipped, mirrored=True, unflip_mirrored=True)
     np.testing.assert_allclose(pose, real, atol=1e-12)
     np.testing.assert_allclose(v, vis, atol=1e-12)
-    np.testing.assert_allclose(hands["left"], lh, atol=1e-12) and hands["right"] is None
+    np.testing.assert_allclose(hands["left"], lh, atol=1e-12)
     assert hands["right"] is None
     res = make_rt().retarget(pose, v, t=0.0)
     assert raised(model, res.joints, "left") and hanging(model, res.joints, "right")
