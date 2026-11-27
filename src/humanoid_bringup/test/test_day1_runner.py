@@ -44,7 +44,8 @@ case "$1" in
           stdin) cat > /dev/null; echo "stdin reached EOF"; exit 1 ;;
           hang)  trap '' INT TERM; sleep 300 & echo $! >> "$FAKE_PIDS"; wait; wait ;;
           big)   seq 1 200000; echo END-OF-BIG-OUTPUT; exit 0 ;;
-          exec)  while [ "$1" != -c ]; do shift; done; exec bash -c "$2" ;;   # run the step's real command
+          exec)  while [ "$1" != -c ]; do shift; done                          # run the step's real command,
+                 exec env -i HOME="$HOME" PATH="$PATH" bash -c "$2" ;;       # host env not inherited (container)
                                                                              # against the fake ROS tools
         esac ;;
     esac ;;
@@ -241,3 +242,21 @@ def test_no_early_exit_readers_under_pipefail():
     import re
     bad = [ln for ln in SCRIPT.read_text().splitlines() if re.search(r"\|\s*(head|grep -q|grep -m|sed [^|]*q)\b", ln)]
     assert not bad, bad
+
+
+# ---------------------------------------------------------------- per-step launch arguments reach the container
+def test_launch_args_reach_the_container(tree, tmp_path):
+    """Day 1: LAUNCH_ARGS was set on the host but expanded inside the container (empty there), so 03_mock_hw ran
+    Gazebo instead of mock hardware and 07 / 09 kept brain + teleop on."""
+    root, env = tree
+    rec = tmp_path / "ros2_args"
+    _exe(tmp_path / "bin" / "ros2", f'#!/usr/bin/env bash\n[ "$1" = launch ] && echo "$*" >> {rec}\nexit 0\n')
+    home = tmp_path / "home"
+    home.mkdir()
+    (home / "humanoid").symlink_to(root)
+    p = start(root, dict(env, HOME=str(home)), "exec", "03_mock_hw", "07_safety_gate")
+    finish(p, 60)                                  # the probes themselves fail here (no rclpy / probe script)
+    launches = rec.read_text().splitlines()
+    assert len(launches) == 2, launches
+    assert "mock:=true" in launches[0]
+    assert "brain:=false" in launches[1] and "teleop:=false" in launches[1]
