@@ -12,6 +12,6 @@ Creating /home/ubuntu/humanoid/install/humanoid_bringup/lib/python3.12/site-pack
 Installed /home/ubuntu/humanoid/build/humanoid_bringup
 running symlink_data
 ---
-Finished <<< humanoid_bringup [1.71s]
+Finished <<< humanoid_bringup [1.26s]
 
-Summary: 8 packages finished [8.16s]
+Summary: 8 packages finished [6.17s]

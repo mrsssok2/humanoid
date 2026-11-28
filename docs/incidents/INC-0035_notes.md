@@ -58,3 +58,21 @@ From the first recording window ('kick', 7.04 s), the time each stage keeps movi
 3. If (2) is not enough, add a base-only end tolerance: base still when < 0.02 m/s for 0.2 s. That needs its own held-out test first.
 
 **INC-0036 relation:** the relative-stillness method (INC-0036) would not have fixed this either. The tails come from the robot-side base and, before run 7, the filtered legs, not from settles near the channel peak.
+
+## Fix applied and verified (2026-11-28, 22:45–22:58 IST, mock)
+1. **Probe demo fixed** (f2e7a2b, own commit):
+   - the knee lift ends at knee 0;
+   - the pelvis lowers 8 cm over 0.3 s;
+   - step phases take 0.4 s each.
+   Motion is 2.27 s; worst joint 0.84 × its cap (host check).
+2. **User-side base recorded.** Teleop publishes a second foot lock run on the RAW legs as `/humanoid/base/raw`. The brain records it instead of the robot's `pose_cmd` (`RosRobot.raw_base`). Playback is unchanged: the safety node's BasePoseGate.
+3. **Mock teach check run 8: 8/8, full speed, thresholds unchanged** (`docs/results/data/teach1/mock_run8/`).
+
+| check | run 8 |
+|---|---|
+| saved | 2.3 s, no slow-down (trimmed 3.8 s / 1.0 s) |
+| play | left knee 1.29 rad, base +0.20 m |
+| stop during play | moving when stopped; legs at 2.5e-7 rad/s after |
+| unsafe refusal | "left knee reaches 2.59 rad, above its limit 2.30" |
+
+INC-0035 and INC-0037 are closed by records INC-0038 / INC-0039.

@@ -24,7 +24,7 @@ class RosRobot:
                  motion_clock=None, wall_backstop_factor: float = 4.0, publish_walk=None):
         self._pub_traj, self._pub_stop, self._pub_mode = publish_traj, publish_stop, publish_mode
         self._pub_walk, self.walk_enabled = publish_walk, None
-        self.raw_legs = False
+        self.raw_legs, self.raw_base = False, False
         self.confirm_timeout_s, self.clock = confirm_timeout_s, clock
         self.motion_clock = motion_clock or clock
         self.wall_backstop_factor = wall_backstop_factor
@@ -117,8 +117,13 @@ class RosRobot:
             return
         self.body.update({k: float(v) for k, v in joints.items() if k in self.body})
 
-    def on_base_pose(self, x, y, z, roll, yaw):
-        """Gated base pose (/humanoid/base/pose_cmd), recorded in teach mode."""
+    def on_base_pose(self, x, y, z, roll, yaw, raw: bool = False):
+        """Base pose recorded in teach mode: the USER-side one (/humanoid/base/raw, teleop foot lock on the raw legs)
+        when teleop sends it, else the robot's gated pose (/humanoid/base/pose_cmd), which trails the operator."""
+        if raw:
+            self.raw_base = True
+        elif self.raw_base:
+            return
         self.body.update(base_x=float(x), base_y=float(y), base_z=float(z), base_roll=float(roll), base_yaw=float(yaw))
 
     # ---- ROS callbacks

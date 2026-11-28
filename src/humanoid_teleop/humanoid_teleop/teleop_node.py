@@ -64,6 +64,8 @@ class TeleopNode(Node):
             self.legs = LegFollower(load_legs_config())
             self.flcfg = load_foot_lock_config()
             self.footlock, self.pheight = FootLock(self.flcfg), PelvisHeight(load_pelvis_config())
+            self.footlock_raw = FootLock(self.flcfg)          # user-side base from the RAW legs (teach recording)
+            self.base_raw_pub = self.create_publisher(PoseStamped, "/humanoid/base/raw", 5)
             self.R0, self.anchor0 = None, None
             self._ori, self._ori_t = (0.0, 0.0), None
             self.legs_pub = self.create_publisher(JointState, "/humanoid/legs/target", 5)
@@ -146,6 +148,7 @@ class TeleopNode(Node):
             if m.has_anchor and len(m.anchor) == 4:
                 self.anchor0 = WalkObservation(*[float(v) for v in m.anchor])
         yaw, roll = pelvis_yaw_roll(self.R0.T @ Rp)
+        yaw_raw, roll_raw = yaw, roll
         # same low-pass as the legs, so the base orientation and the leg angles stay geometrically consistent
         # (unfiltered yaw vs filtered legs swung the planted feet by ~2 cm in the mock hip-shake check)
         k = 1.0 - math.exp(-max(0.0, m.t_capture - self._ori_t) / self.legs.cfg.tau_s) if self._ori_t is not None else 1.0
@@ -163,6 +166,14 @@ class TeleopNode(Node):
         lm.name, lm.position = list(ls.q), [float(v) for v in ls.q.values()]
         self.legs_pub.publish(lm)
         if len(self.legs.raw) == len(ls.q):
+            sr = self.footlock_raw.update(self.legs.raw, rot_yaw_roll(yaw_raw, roll_raw), flight)
+            br = PoseStamped()
+            br.header.stamp, br.header.frame_id = m.header.stamp, "walk_odom"
+            br.pose.position.x, br.pose.position.y, br.pose.position.z = sr.pos
+            c2, s2, cy2, sy2 = math.cos(roll_raw / 2), math.sin(roll_raw / 2), math.cos(yaw_raw / 2), math.sin(yaw_raw / 2)
+            br.pose.orientation.w, br.pose.orientation.x = cy2 * c2, cy2 * s2
+            br.pose.orientation.y, br.pose.orientation.z = sy2 * s2, sy2 * c2
+            self.base_raw_pub.publish(br)
             lr = JointState()
             lr.header.stamp = m.header.stamp
             lr.name, lr.position = list(self.legs.raw), [float(v) for v in self.legs.raw.values()]

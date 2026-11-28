@@ -64,6 +64,8 @@ class BrainNode(Node):
                                  lambda m: self.robot.on_legs(dict(zip(m.name, m.position)), raw=True), 10, callback_group=cg)
         from geometry_msgs.msg import PoseStamped
         self.create_subscription(PoseStamped, "/humanoid/base/pose_cmd", self._on_base_pose, 10, callback_group=cg)
+        self.create_subscription(PoseStamped, "/humanoid/base/raw", lambda m: self._on_base_pose(m, raw=True), 10,
+                                 callback_group=cg)
         # walking on / off: request to the safety node, its latched confirmation back
         from std_msgs.msg import Bool
         self.p_walk = self.create_publisher(Bool, "/humanoid/walk/enable_request", 10)
@@ -85,12 +87,12 @@ class BrainNode(Node):
         self.p_traj.publish(msg)
         self.get_logger().info(f"task {task_id} published ({len(names)} channels, {len(pts)} points)")
 
-    def _on_base_pose(self, m):
+    def _on_base_pose(self, m, raw=False):
         import math
         p, o = m.pose.position, m.pose.orientation
         roll = math.atan2(2 * (o.w * o.x + o.y * o.z), 1 - 2 * (o.x * o.x + o.y * o.y))
         yaw = math.atan2(2 * (o.w * o.z + o.x * o.y), 1 - 2 * (o.y * o.y + o.z * o.z))
-        self.robot.on_base_pose(p.x, p.y, p.z, roll, yaw)
+        self.robot.on_base_pose(p.x, p.y, p.z, roll, yaw, raw=raw)
 
     def _on_teleop(self, m):
         t = m.header.stamp.sec + m.header.stamp.nanosec * 1e-9
