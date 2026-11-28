@@ -17,6 +17,9 @@
    goes through the trajectory safety filter (today `humanoid_brain/safety.py`; later the `humanoid_safety`
    node), never straight to controllers. `stop` always wins and never depends on the LLM.
 8. **No false claims.** The robot says it did something only after the backend confirmed it.
+9. **Incident log.** Whenever a root cause is found, append a record to `docs/incidents/incidents.jsonl`:
+   {id, date, robot, symptom, logs (paths), root_cause, evidence (exact log lines / timestamps), fix_commit, test_added};
+   evidence "partial: ..." when logs are missing. See docs/incidents/README.md.
 7. **Licences:** Unitree descriptions are BSD-3 (keep `LICENSE` + attribution). HumanML3D / AMASS and models
    trained on them (T2M-GPT, MoMask) are **research / non-commercial only** — never ship them in a
    commercial build, never commit their data or weights. Meshes are fetched by
