@@ -214,3 +214,19 @@ def test_ros_backend_records_raw_legs_when_available():
     root = Path(__file__).resolve().parents[2]
     assert '"/humanoid/legs/raw"' in (root / "humanoid_teleop/humanoid_teleop/teleop_node.py").read_text()
     assert '"/humanoid/legs/raw"' in (root / "humanoid_brain/humanoid_brain/brain_node.py").read_text()
+
+
+def test_ros_backend_records_user_side_base_when_available():
+    """Held-out (before the fix), INC-0035 notes (b): the recorded base came robot-side (/humanoid/base/pose_cmd, from
+    the MEASURED legs) and trailed the operator by ~0.29 s. Spec: teleop publishes its own foot-lock pose from the RAW
+    legs on /humanoid/base/raw; RosRobot.on_base_pose(..., raw=True) marks raw_base and then ignores pose_cmd;
+    brain_node subscribes it. Playback is unchanged (through the safety node's BasePoseGate)."""
+    from pathlib import Path
+    from humanoid_brain.agent.ros_backend import RosRobot
+    r = RosRobot(lambda *a: None, lambda: None, lambda m: None)
+    r.on_base_pose(0.1, 0.2, 0.8, 0.0, 0.0, raw=True)
+    r.on_base_pose(9.0, 9.0, 0.8, 0.0, 0.0)                        # robot-side pose arrives later: ignored
+    assert r.raw_base is True and (r.body["base_x"], r.body["base_y"]) == (0.1, 0.2)
+    root = Path(__file__).resolve().parents[2]
+    assert '"/humanoid/base/raw"' in (root / "humanoid_teleop/humanoid_teleop/teleop_node.py").read_text()
+    assert '"/humanoid/base/raw"' in (root / "humanoid_brain/humanoid_brain/brain_node.py").read_text()
