@@ -1,0 +1,17 @@
+ Container humanoid_walk_check_build Creating 
+ Container humanoid_walk_check_build Created 
+writing top-level names to humanoid_bringup.egg-info/top_level.txt
+reading manifest file 'humanoid_bringup.egg-info/SOURCES.txt'
+writing manifest file 'humanoid_bringup.egg-info/SOURCES.txt'
+running build_ext
+Creating /home/ubuntu/humanoid/install/humanoid_bringup/lib/python3.12/site-packages/humanoid-bringup.egg-link (link to .)
+
+Installed /home/ubuntu/humanoid/build/humanoid_bringup
+running symlink_data
+symbolically linking /home/ubuntu/humanoid/build/humanoid_bringup/config/view.rviz -> /home/ubuntu/humanoid/install/humanoid_bringup/share/humanoid_bringup/config
+creating /home/ubuntu/humanoid/install/humanoid_bringup/share/humanoid_bringup/worlds
+symbolically linking /home/ubuntu/humanoid/build/humanoid_bringup/worlds/kinematic_walk.sdf -> /home/ubuntu/humanoid/install/humanoid_bringup/share/humanoid_bringup/worlds
+---
+Finished <<< humanoid_bringup [1.08s]
+
+Summary: 8 packages finished [8.32s]

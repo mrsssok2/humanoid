@@ -5,6 +5,9 @@ HumanPose receive stamp, so the safety node can drop stale targets and measure l
 camera_mode (required), camera_mirror / camera_use_torso / camera_use_head / camera_use_hands (options).
 Frames flagged `mirrored` (flipped before inference) are dropped unless camera_unflip_mirrored_frames is on
 (humanoid_teleop.pose_input), so a flipping sender can never swap the robot's arms.
+Flag camera_hand_grip: hand open/close 0..1 per side (retarget.hand_grip, smoothed, held while a hand is not
+visible) on /humanoid/teleop/hand_grip (JointState, names left_hand_grip / right_hand_grip; a side never seen is
+omitted). G1+ has no finger joints, so this drives nothing on the robot (published only; logged at start).
 Not run yet; the retargeting core is host-tested (synthetic poses only).
 """
 import numpy as np
@@ -43,6 +46,15 @@ class TeleopNode(Node):
         self.create_subscription(HumanPose, "/humanoid/human_pose", self._on_pose, 5)
         self.unflip = flags.get("camera_unflip_mirrored_frames", False)
         self.n, self.invalid, self.dropped_mirrored = 0, 0, 0
+        self.grip = None
+        if flags.get("camera_hand_grip", False):
+            from humanoid_teleop.retarget.hand_grip import HandGripFilter, find_hand_joints
+            self.grip = HandGripFilter()
+            self.grip_pub = self.create_publisher(JointState, "/humanoid/teleop/hand_grip", 5)
+            fj = find_hand_joints(g("urdf_path"))
+            if not (fj["left"] or fj["right"]):
+                self.get_logger().warn("camera_hand_grip: this robot model has NO finger joints (G1+ rubber hands); "
+                                       "grip is published on /humanoid/teleop/hand_grip only, it moves nothing")
 
     def _on_pose(self, m: HumanPose):
         if not m.valid or not m.has_pose or len(m.pose_world) != 33:
@@ -59,6 +71,8 @@ class TeleopNode(Node):
                                        "inference; set camera_unflip_mirrored_frames to accept them)")
             return
         pose, vis, hands = prep
+        if self.grip is not None:
+            self._publish_grip(m, hands)
         res = self.rt.retarget(pose, visibility=vis, t=m.t_capture, hands=hands)
         if not (res.valid["left_arm"] or res.valid["right_arm"]):
             self.invalid += 1
@@ -69,6 +83,19 @@ class TeleopNode(Node):
         out.position = [float(v) for v in res.joints.values()]
         self.pub.publish(out)
         self.n += 1
+
+
+    def _publish_grip(self, m, hands):
+        st = self.grip.update(m.t_capture, hands)
+        out = JointState()
+        out.header.stamp = m.header.stamp
+        for side in ("left", "right"):
+            if st[side].value is not None:
+                out.name.append(f"{side}_hand_grip")
+                out.position.append(float(st[side].value))
+                out.velocity.append(1.0 if st[side].held else 0.0)      # 1 = held (hand not visible)
+        if out.name:
+            self.grip_pub.publish(out)
 
 
 def main():

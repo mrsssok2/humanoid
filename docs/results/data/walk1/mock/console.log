@@ -1,0 +1,17 @@
+ Container humanoid_walk_check Creating 
+ Container humanoid_walk_check Created 
+PASS mode_camera: camera
+PASS calibrated: active
+PASS neutral_drift: [0.0, 0.0]
+PASS step_left: {'d_xy': [0.0, 0.5484211967221234], 'need': 0.30000000000000004}
+PASS step_forward: {'d_xy': [0.8161151642776432, 0.0], 'need': 0.44999999999999996}
+PASS stop_zero: {'zero_after_s': 0.0020482540130615234, 'nonzero_after_stop': 0}
+PASS stop_hold: {'source': 'base', 'd': [0.0, 0.0]}
+PASS resume_mode: camera
+PASS grip_sides: {'left_min': 1.0, 'right_max': 0.0, 'n': 30}
+PASS grip_hold: {'max_dev': 0.0, 'n': 54}
+PASS lost_zero: {'moving_before': (0.0, 0.1995124272004117, 0.0), 'zero_after_s': 0.2958824634552002}
+PASS walk_hand (11/11), rtf None
+terminate called without an active exception
+bash: line 8:   309 Aborted                 python3 scripts/walk_hand_probe.py docs/results/data/walk1/mock/result.json
+

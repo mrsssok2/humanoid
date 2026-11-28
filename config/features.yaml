@@ -5,6 +5,8 @@ camera_use_hands: false     # use MediaPipe Hands landmarks for wrist + finger c
 camera_use_torso: false     # drive waist yaw/roll/pitch from shoulders vs hips
 camera_use_head: false      # drive neck pitch/yaw (G1+ only)
 camera_unflip_mirrored_frames: false  # accept frames flipped before inference (undo the flip); off = drop them
+camera_hand_grip: false     # hand open/close (0..1) from MediaPipe hand landmarks -> /humanoid/teleop/hand_grip (G1+ has no finger joints)
+camera_walk_kinematic: false  # KINEMATIC MVP: hip displacement -> base velocity -> base pose set directly (no balance, legs locked)
 command_mode: false         # voice -> Whisper -> LLM plan -> text-to-motion -> retarget
 teach_mode: false           # record / name / replay moves by voice
 voice_editing: false        # "faster", "only left hand", ...

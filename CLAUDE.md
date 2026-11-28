@@ -9,7 +9,8 @@
    `src/humanoid_bringup/test/test_flags.py` enforces this. Turning a flag on is a deliberate, local act.
 4. **One heavy GPU job at a time** (6 GB GPU). Heavy = Gazebo with rendering, Whisper > small, local LLM,
    text-to-motion model, RL training. Check `nvidia-smi` and `docs/gpu_lock.md` before starting one;
-   never run two. CPU-only host tests are always fine.
+   never run two. CPU-only host tests are always fine. Gazebo runs take the shared lock `~/projects/.gpu_lock`
+   (`scripts/gpu_lock.sh`, identical copy in every project; never edit it here alone).
 5. **Honest limits.** Report measured numbers, not hopes. State what was *not* tested (e.g. "tested on
    synthetic poses only, not a real webcam"). No "works" without a test or a run log to point at.
 6. **Safety filter is mandatory.** Every motion source (camera, LLM/text-to-motion, teach replay, dance)
@@ -31,10 +32,13 @@
   are aliases. Dependencies point one way: common ← teleop / safety / control; brain → safety, teleop; bringup → all.
   No cycles (`src/humanoid_common/test/test_package_graph.py`); declare every cross-package import in `package.xml`.
 - `src/humanoid_bringup` — launch files only (the top: nothing depends on it).
-- `src/humanoid_control` — `config/controllers.yaml` (generated), command arbitration (later).
+- `src/humanoid_control` — `config/controllers.yaml` (generated), command arbitration (later), `kinematic_base(_node).py`
+  (walking MVP: integrates /humanoid/base/cmd_vel, Gazebo set_pose in a zero-gravity world; nothing balances).
 - `src/humanoid_teleop` — camera mode. `humanoid_teleop/retarget/` is **pure Python + numpy** (no rclpy):
   MediaPipe world landmarks -> joint angles via direction-matching IK on the real URDF chain.
   `humanoid_teleop/bridge/` — HMN1 UDP protocol + latest-wins receiver; `landmark_bridge_node.py` (ROS).
+  `walk.py` + `walk_node.py` — KINEMATIC walking MVP (flag `camera_walk_kinematic`): hip image anchor -> walking intent;
+  `retarget/hand_grip.py` — hand open/close 0..1 (flag `camera_hand_grip`; G1+ has no finger joints). See docs/walk_hand.md.
   `pose_input.py` — frames flagged `mirrored` (flipped before inference) are dropped unless
   `camera_unflip_mirrored_frames` is on; never retarget swapped sides.
 - `windows/` — Windows-side capture app (`body_cam.py`, Python 3.11, mediapipe 0.10.14). See docs/bridge.md.
@@ -45,7 +49,7 @@
   `suites/dev_commands.yaml` is the DEV set (not held-out); the user's blind suite stays out of view.
 - `src/humanoid_safety` — the LAST gate: `trajectory_filter.py` (limits, speed, capsule self-collision),
   `stream_gate.py`, `tracker.py`, `arbiter.py` (per-tick inbox: stop beats every other input of its tick),
-  `safety_node.py` (only publisher to the controller). See docs/ros_layer.md.
+  `safety_node.py` (only publisher to the controller and of `/humanoid/base/cmd_vel`, via `base_gate.py`). See docs/ros_layer.md.
   **All speed/joint clamps live in `src/humanoid_safety/config/safety.yaml`** (tighten-only overrides); no clamp
   numbers in code (enforced by `test_safety_config.py`).
 - `docker/ros/Dockerfile` + `compose.yaml` — image `humanoid/ros:jazzy` (never reuse/modify gurdy images).

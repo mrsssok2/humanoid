@@ -18,3 +18,10 @@ default_velocity_cap_rad_s: 2.0     # any joint no group matches (none today)
 
 # approach move from the measured pose to a clip's first frame runs at this fraction of the caps
 approach_speed_fraction: 0.5
+
+# base velocity for the KINEMATIC walking MVP (flag camera_walk_kinematic): the walk intent is a fraction of these.
+# The base pose is set directly (no balance), so keep it slow. Stop zeroes it at once; a request older than
+# request_timeout_s counts as zero.
+walk:
+  max_speed: {vx_m_s: 0.3, vy_m_s: 0.2, wz_rad_s: 0.5}
+  request_timeout_s: 0.3

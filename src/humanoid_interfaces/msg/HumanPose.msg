@@ -17,3 +17,5 @@ bool has_right_hand
 bool hands_world                        # true: metric world landmarks; false: image landmarks in pixels (x*W, y*H, z*W)
 geometry_msgs/Point[] left_hand         # 21 MediaPipe Hands landmarks
 geometry_msgs/Point[] right_hand        # 21
+bool has_anchor                         # image-space body anchor (walking; world landmarks are hip-centred)
+float32[] anchor                        # 4: hip_x, hip_y, torso_len [image heights], min visibility (protocol.image_anchor)

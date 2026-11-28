@@ -56,6 +56,13 @@ after stage 3, because it only needs the finger curls the retargeter already out
 the robot is **fixed-base** (pelvis welded in Gazebo) or uses a standing PD controller. Every motion is
 therefore upper-body only, and the plan does not pretend otherwise.
 
+**Status 2026-11-28 (MVP slices of 13 and 14, see docs/walk_hand.md):** 13: a single open/close grip 0..1 per hand (flag
+`camera_hand_grip`, not `camera_use_hands`; no per-finger curls / hysteresis yet), published only, since G1+ has no
+finger joints. 14(a): base velocity from hip displacement vs a calibrated neutral (no stepping detection, no leg
+playback: the legs stay locked and the base glides), Gazebo set_pose in a zero-gravity world. Synthetic end-to-end
+check 12/12 PASS in Gazebo; not yet tried with a real webcam. Stale input -> zero took 0.50 s in Gazebo (the plan's
+0.2 s target is not met: bridge stale timeout + walk lost timeout; the pre-registered check allowed 0.6 s).
+
 ## What needs Gazebo / GPU later (not touched today)
 - Gazebo Harmonic: stages 1–4 and 7–10, all sim validation, all latency numbers.
 - Heavy GPU (one at a time): T2M inference (MoMask / T2M-GPT), LLM if not on CPU, Whisper ≥ `small` on

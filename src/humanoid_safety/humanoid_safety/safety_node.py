@@ -7,7 +7,11 @@
                                                   that arrives in a LATER tick (humanoid_safety.arbiter: stop wins
                                                   over every mode/brain/target input of its own tick)
        /joint_states
+       /humanoid/walk/intent (geometry_msgs/TwistStamped, fraction of walk.max_speed; flag camera_walk_kinematic)
   out: /upper_body_trajectory_controller/joint_trajectory
+       /humanoid/base/cmd_vel (TwistStamped, m/s + rad/s) every tick when the walk flag is on: BaseVelocityGate
+                              (scale + clamp from safety.yaml walk, zero when stale / stopped / mode != camera);
+                              zero at once on stop. KINEMATIC MVP: humanoid_control's kinematic_base_node sets the pose.
        /humanoid/safety/events (std_msgs/String, JSON): {"id","status": accepted|rejected|done|aborted|cancelled,"reason"}
        /humanoid/safety/stream_stats (std_msgs/String, JSON every 2 s): gate status counts, target->command latency
 Callbacks for mode/brain/target only push into a TickInbox; `_tick` drains it once per tick (brain motions are
@@ -23,12 +27,14 @@ import rclpy
 from builtin_interfaces.msg import Duration
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile
+from geometry_msgs.msg import TwistStamped
 from sensor_msgs.msg import JointState
 from std_msgs.msg import Empty, String
 from trajectory_msgs.msg import JointTrajectory, JointTrajectoryPoint
 
 from humanoid_safety.arbiter import TickInbox
-from humanoid_safety.config import DEFAULT_SAFETY_CONFIG
+from humanoid_safety.base_gate import BaseVelocityGate
+from humanoid_safety.config import DEFAULT_SAFETY_CONFIG, load_safety_config
 from humanoid_safety.convert import clip_to_points, points_to_clip, sec_to_duration
 from humanoid_common.paths import G1PL_URDF
 from humanoid_safety.stream_gate import StreamGate
@@ -67,6 +73,14 @@ class SafetyNode(Node):
         self.create_subscription(JointTrajectory, "/humanoid/cmd/brain", self._on_brain, 5)
         self.create_subscription(String, "/humanoid/mode", self._on_mode, LATCHED)
         self.create_subscription(Empty, "/humanoid/stop", self._on_stop, 10)
+        from humanoid_common.flags import load_flags
+        self.walk = bool(load_flags().get("camera_walk_kinematic", False))
+        self.walk_req, self.walk_req_t, self.walk_counts = None, None, Counter()
+        if self.walk:
+            self.base_gate = BaseVelocityGate(load_safety_config(g("safety_config")))
+            self.base_pub = self.create_publisher(TwistStamped, "/humanoid/base/cmd_vel", 10)
+            self.create_subscription(TwistStamped, "/humanoid/walk/intent", self._on_walk, 10)
+            self.get_logger().info(f"walk gate on (KINEMATIC MVP), max speed {self.base_gate.vmax}")
         self.create_timer(1.0 / g("rate_hz"), self._tick)
         self.create_timer(2.0, self._publish_stats)
         self.get_logger().info("safety node up: blocking all motion until a mode is set")
@@ -115,6 +129,23 @@ class SafetyNode(Node):
     def _on_brain(self, m):
         self.inbox.push_brain(m)
 
+    def _on_walk(self, m):
+        self.walk_req = (m.twist.linear.x, m.twist.linear.y, m.twist.angular.z)
+        self.walk_req_t = self._now()           # receive time on our clock (the walk node may use another clock)
+
+    def _publish_base(self, v):
+        if not self.walk:
+            return
+        msg = TwistStamped()
+        msg.header.stamp = self.get_clock().now().to_msg()
+        msg.header.frame_id = "pelvis"
+        msg.twist.linear.x, msg.twist.linear.y, msg.twist.angular.z = v
+        self.base_pub.publish(msg)
+
+    def _publish_base_zero(self):
+        self.walk_req, self.walk_req_t = None, None
+        self._publish_base((0.0, 0.0, 0.0))
+
     def _on_stop(self, _):
         """Acts at once (no waiting for the tick) AND marks the tick, so nothing else in it can undo the stop."""
         self.inbox.push_stop()
@@ -122,6 +153,7 @@ class SafetyNode(Node):
 
     # ------------------------------------------------------------------ applied from the tick
     def _apply_stop(self):
+        self._publish_base_zero()
         self.stopped = True
         self.target, self.target_t = None, None
         self._cancel_task("stopped")
@@ -192,6 +224,12 @@ class SafetyNode(Node):
                 reason = "" if st == "done" else f"tracking error {self.tracker.max_err:.3f} rad at the end"
                 self._event(self.task_id, st, reason)
                 self.tracker = None
+        if self.walk:
+            if d.stop:
+                self.walk_req, self.walk_req_t = None, None
+            out = self.base_gate.step(self.walk_req, self.walk_req_t, now, not self.stopped and self.mode == "camera")
+            self.walk_counts[out.status] += 1
+            self._publish_base(out.v)
         if self.stopped or self.mode not in ("camera", "teach") or not self.have_state:
             return
         if self.cmd is None:
@@ -207,6 +245,7 @@ class SafetyNode(Node):
     def _publish_stats(self):
         lat = np.asarray(self.lat) if self.lat else np.array([np.nan])
         self.stats.publish(String(data=json.dumps({"mode": self.mode, "stopped": self.stopped, "gate": dict(self.counts),
+                                                   "walk_gate": dict(self.walk_counts),
                                                    "target_to_cmd_ms": {"p50": float(np.nanpercentile(lat, 50)),
                                                                         "p95": float(np.nanpercentile(lat, 95)),
                                                                         "n": int(len(self.lat))}})))

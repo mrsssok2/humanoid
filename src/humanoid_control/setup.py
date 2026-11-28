@@ -19,5 +19,6 @@ setup(
     description="ros2_control configs and joint command arbitration",
     license="Apache-2.0",
     tests_require=["pytest"],
-    entry_points={"console_scripts": ["mode_manager_node = humanoid_control.mode_manager_node:main"]},
+    entry_points={"console_scripts": ["mode_manager_node = humanoid_control.mode_manager_node:main",
+                                      "kinematic_base_node = humanoid_control.kinematic_base_node:main"]},
 )

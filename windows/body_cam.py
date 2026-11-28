@@ -180,6 +180,10 @@ def main():
             lm = res.pose_world_landmarks.landmark
             pose = filt("pose", np.array([[p.x, p.y, p.z] for p in lm]), t_cap)
             vis = np.array([p.visibility for p in lm])
+        anchor = None             # image-space hips + torso length for walking (world landmarks are hip-centred)
+        if res.pose_landmarks is not None:
+            il = res.pose_landmarks.landmark
+            anchor = P.image_anchor(np.array([[p.x, p.y] for p in il]), np.array([p.visibility for p in il]), w, h)
         hands = {"left": None, "right": None}
         if not args.no_hands:
             for side, hl in (("left", res.left_hand_landmarks), ("right", res.right_hand_landmarks)):
@@ -191,7 +195,7 @@ def main():
         seq = (seq + 1) & 0xFFFFFFFF
         # mirrored=False is TRUE here: inference ran on the un-flipped image (the receiver drops mirrored frames)
         f = P.LandmarkFrame(session, seq, t_cap, time.time(), track_ms, pose, vis, hands, mirrored=False,
-                            hands_world=False)
+                            hands_world=False, anchor=anchor)
         try:
             sock.sendto(P.encode(f), dest)
         except OSError as e:

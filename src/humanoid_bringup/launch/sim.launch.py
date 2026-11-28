@@ -4,6 +4,8 @@
     ros2 launch humanoid_bringup sim.launch.py gui:=true rviz:=true
     ros2 launch humanoid_bringup sim.launch.py mock:=true            # no Gazebo: mock_components/GenericSystem
     ros2 launch humanoid_bringup sim.launch.py flags_file:=/path/flags.yaml teleop:=false
+    ros2 launch humanoid_bringup sim.launch.py kinematic_walk:=true  # KINEMATIC walking MVP (flag camera_walk_kinematic):
+        no world weld, legs locked, zero-gravity world, walk_node + kinematic_base_node set the base pose (no balance)
 
 Data flow: landmark_bridge -> teleop_node -> safety_node -> upper_body_trajectory_controller
            /humanoid/text -> brain_node -> safety_node -> (same controller);  mode_manager decides the source.
@@ -27,13 +29,18 @@ from launch_ros.parameter_descriptions import ParameterValue
 def _setup(context):
     lc = lambda n: LaunchConfiguration(n).perform(context)  # noqa: E731
     mock = lc("mock") == "true"
+    kwalk = lc("kinematic_walk") == "true"
+    fixed_base = "false" if kwalk else lc("fixed_base")
+    world = (os.path.join(get_package_share_directory("humanoid_bringup"), "worlds", "kinematic_walk.sdf")
+             if kwalk else lc("world"))
     sim_time = not mock
     desc = get_package_share_directory("humanoid_description")
     ctl_yaml = os.path.join(get_package_share_directory("humanoid_control"), "config", "controllers.yaml")
     xacro_file = os.path.join(desc, "urdf", "g1_plus.urdf.xacro")
     robot_description = ParameterValue(Command([
         "xacro ", xacro_file,
-        " fixed_base:=", lc("fixed_base"),
+        " fixed_base:=", fixed_base,
+        " lock_legs:=", "true" if kwalk else lc("fixed_base"),
         " sim:=", "mock" if mock else "gz",
         " controllers_yaml:=", ctl_yaml]), value_type=str)
     acts = []
@@ -54,14 +61,14 @@ def _setup(context):
     else:
         # package://humanoid_description/meshes/... resolves through the share dir's parent
         acts.append(AppendEnvironmentVariable("GZ_SIM_RESOURCE_PATH", os.path.dirname(desc)))
-        gz_args = f"-r -v 3 {lc('world')}" if lc("gui") == "true" else f"-r -s -v 3 {lc('world')}"
+        gz_args = f"-r -v 3 {world}" if lc("gui") == "true" else f"-r -s -v 3 {world}"
         acts.append(IncludeLaunchDescription(
             PythonLaunchDescriptionSource(os.path.join(get_package_share_directory("ros_gz_sim"), "launch", "gz_sim.launch.py")),
             launch_arguments={"gz_args": gz_args, "on_exit_shutdown": "true"}.items()))
         acts.append(Node(package="ros_gz_bridge", executable="parameter_bridge", output="screen",
                          arguments=["/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock"]))
         create = Node(package="ros_gz_sim", executable="create", output="screen",
-                      arguments=["-topic", "robot_description", "-name", "g1_plus", "-z", "0.0"])
+                      arguments=["-topic", "robot_description", "-name", "g1_plus", "-z", "0.81" if kwalk else "0.0"])     # kinematic: feet ~1 cm above the floor
         acts.append(create)
         acts.append(RegisterEventHandler(OnProcessExit(target_action=create, on_exit=spawners)))
     p = {"use_sim_time": sim_time}
@@ -74,6 +81,10 @@ def _setup(context):
         acts.append(Node(package="humanoid_teleop", executable="teleop_node", output="screen", parameters=[p]))
     if lc("brain") == "true":
         acts.append(Node(package="humanoid_brain", executable="brain_node", output="screen", parameters=[p]))
+    if kwalk:
+        acts.append(Node(package="humanoid_teleop", executable="walk_node", output="screen", parameters=[p]))
+        acts.append(Node(package="humanoid_control", executable="kinematic_base_node", output="screen",
+                         parameters=[{**p, "gazebo": not mock, "world": "kinematic_walk"}]))
     if lc("rviz") == "true":
         acts.append(Node(package="rviz2", executable="rviz2", output="screen", parameters=[p]))
     return acts
@@ -91,5 +102,7 @@ def generate_launch_description():
         DeclareLaunchArgument("flags_file", default_value=os.environ.get("HUMANOID_FLAGS", ""),
                               description="feature flags YAML (default: HUMANOID_FLAGS env)"),
         DeclareLaunchArgument("world", default_value="empty.sdf", description="Gazebo world"),
+        DeclareLaunchArgument("kinematic_walk", default_value="false",
+                              description="KINEMATIC walking MVP: unwelded base set by kinematic_base_node (needs camera_walk_kinematic)"),
         OpaqueFunction(function=_setup),
     ])

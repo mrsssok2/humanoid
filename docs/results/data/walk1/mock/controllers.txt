@@ -1,0 +1,4 @@
+[INFO] [1795866211.392017734] [_ros2cli_295]: waiting for service /controller_manager/list_controllers to become available...
+upper_body_position_controller   position_controllers/JointGroupPositionController      inactive
+upper_body_trajectory_controller joint_trajectory_controller/JointTrajectoryController  active  
+joint_state_broadcaster          joint_state_broadcaster/JointStateBroadcaster          active  

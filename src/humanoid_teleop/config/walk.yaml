@@ -1,0 +1,15 @@
+# Walking intent tuning (KINEMATIC MVP, flag camera_walk_kinematic). Not a safety clamp: the m/s and rad/s limits
+# live ONLY in src/humanoid_safety/config/safety.yaml (walk.max_speed); the intent here is a fraction of them.
+# Lateral displacement in torso lengths (shoulder-hip distance in the image), forward as relative torso size
+# change (closer = bigger), yaw in rad from the world-landmark hip line.
+deadband_lat: 0.15        # ~7 cm for a 0.5 m torso: sway while standing does not walk
+full_scale_lat: 0.6       # ~30 cm step to the side = full lateral speed
+deadband_fwd: 0.06        # torso 6 % bigger / smaller than neutral
+full_scale_fwd: 0.20      # ~0.4 m closer at ~2 m from the camera = full forward speed
+deadband_yaw: 0.25        # rad (~14 deg): MediaPipe hip depth is noisy
+full_scale_yaw: 0.70      # rad (~40 deg)
+tau_s: 0.25               # low-pass on the intent
+calib_s: 1.5              # standing still this long sets the neutral
+calib_max_spread: 0.08    # lateral (torso lengths) / forward (relative) spread allowed while calibrating
+lost_timeout_s: 0.3       # no valid frame this long -> zero
+min_visibility: 0.5       # hips + shoulders

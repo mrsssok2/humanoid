@@ -65,6 +65,9 @@ class LandmarkBridge(Node):
                 if h is not None:
                     setattr(m, f"has_{side}_hand", True)
                     setattr(m, f"{side}_hand", _points(h))
+            if f.anchor is not None:
+                m.has_anchor = True
+                m.anchor = [float(v) for v in f.anchor]
             self.pub.publish(m)
             self._stale_sent = False
 

@@ -8,7 +8,8 @@ from pathlib import Path
 import yaml
 
 GROUPS = ("shoulder", "elbow", "wrist", "waist", "neck")
-_KEYS = ("joint_limit_overrides", "velocity_caps_rad_s", "default_velocity_cap_rad_s", "approach_speed_fraction")
+_KEYS = ("joint_limit_overrides", "velocity_caps_rad_s", "default_velocity_cap_rad_s", "approach_speed_fraction", "walk")
+_WALK_AXES = ("vx_m_s", "vy_m_s", "wz_rad_s")
 
 
 def _default_path() -> Path:
@@ -31,6 +32,8 @@ class SafetyConfig:
     velocity_caps: dict = field(default_factory=dict)     # group -> rad/s
     default_velocity_cap: float = 0.0
     approach_speed_fraction: float = 0.0
+    walk_max_speed: tuple = (0.0, 0.0, 0.0)               # (vx m/s, vy m/s, wz rad/s), kinematic walking MVP
+    walk_request_timeout_s: float = 0.0
     source: str = ""
 
     def vcap(self, joint: str) -> float:
@@ -78,4 +81,10 @@ def load_safety_config(path=None, known_joints=None) -> SafetyConfig:
     frac = _pos("approach_speed_fraction", d["approach_speed_fraction"])
     if frac > 1:
         raise ValueError(f"approach_speed_fraction must be in (0, 1], got {frac}")
-    return SafetyConfig(lims, caps, _pos("default_velocity_cap_rad_s", d["default_velocity_cap_rad_s"]), frac, str(path))
+    w = d["walk"]
+    if not isinstance(w, dict) or set(w) != {"max_speed", "request_timeout_s"} or not isinstance(w["max_speed"], dict) \
+            or set(w["max_speed"]) != set(_WALK_AXES):
+        raise ValueError(f"walk must be {{max_speed: {{{', '.join(_WALK_AXES)}}}, request_timeout_s}}, got {w!r}")
+    wmax = tuple(_pos(f"walk.max_speed.{a}", w["max_speed"][a]) for a in _WALK_AXES)
+    return SafetyConfig(lims, caps, _pos("default_velocity_cap_rad_s", d["default_velocity_cap_rad_s"]), frac,
+                        wmax, _pos("walk.request_timeout_s", w["request_timeout_s"]), str(path))
