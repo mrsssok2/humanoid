@@ -198,3 +198,19 @@ def test_low_pass_tail_is_trimmed():
     q[tail, k] = -2.0 * 0.12 * (1 - np.exp(-(t[tail] - 3.0) / 0.12)) * 0 + 0.24 * np.exp(-(t[tail] - 3.0) / 0.12)
     clip = process_recording(c.replace(positions=q), still_rad_s=0.05, still_m_s=0.02, smooth_s=0.1)
     assert clip.duration == pytest.approx(2.0, abs=0.15), (clip.duration, clip.meta)
+
+
+def test_ros_backend_records_raw_legs_when_available():
+    """Held-out (before the fix): mock teach run 6 - inverting the leg low-pass on the recorded TARGETS amplifies
+    timestamp jitter (clip 2.9 s). Spec: teleop also publishes the pre-filter leg angles (/humanoid/legs/raw); RosRobot
+    .on_legs(joints, raw=True) marks raw_legs and from then on ignores the filtered targets; teach save then trims
+    without inverting (leg_tau_s=0)."""
+    from pathlib import Path
+    from humanoid_brain.agent.ros_backend import RosRobot
+    r = RosRobot(lambda *a: None, lambda: None, lambda m: None)
+    r.on_legs({"left_knee_joint": 1.0}, raw=True)
+    r.on_legs({"left_knee_joint": 0.7})                            # filtered target arrives later: ignored
+    assert r.raw_legs is True and r.body["left_knee_joint"] == 1.0
+    root = Path(__file__).resolve().parents[2]
+    assert '"/humanoid/legs/raw"' in (root / "humanoid_teleop/humanoid_teleop/teleop_node.py").read_text()
+    assert '"/humanoid/legs/raw"' in (root / "humanoid_brain/humanoid_brain/brain_node.py").read_text()
