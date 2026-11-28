@@ -105,3 +105,20 @@ def test_node_owns_pose_cmd():
     pubs = [p.name for p in root.glob("src/humanoid_*/humanoid_*/**/*.py")
             if 'create_publisher(PoseStamped, "/humanoid/base/pose_cmd"' in p.read_text()]
     assert pubs == ["safety_node.py"], pubs
+
+
+def test_foot_lock_on_measured_legs_in_safety_node():
+    """Held-out (before the fix): v2 mock check, hip shake: robot feet drifted 3.4 cm (limit 3) because the base
+    came from the TARGET legs while the robot's measured legs lag (40 ms mock, ~0.2 s Gazebo). Spec: the safety
+    node runs the foot lock (humanoid_common.foot_lock.FootLock) on the MEASURED leg joints with the gated
+    orientation; /humanoid/base/pose_request carries the orientation (yaw, roll) and position.z = flight above the
+    feet-on-floor height (x, y ignored); the result goes through BasePoseGate. FootLock lives in humanoid_common
+    (humanoid_teleop.retarget.foot_lock is an alias)."""
+    src = (PKG / "humanoid_safety/safety_node.py").read_text()
+    assert "FootLock" in src and "leg_measured" in src
+    fn = next(n for n in ast.walk(ast.parse(src)) if isinstance(n, ast.FunctionDef) and n.name == "_full_body_pose")
+    body = ast.unparse(fn)
+    assert "self.footlock.update(" in body and "self.leg_measured" in body
+    import humanoid_common.foot_lock as a
+    import humanoid_teleop.retarget.foot_lock as b
+    assert a.FootLock is b.FootLock
