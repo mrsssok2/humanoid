@@ -46,30 +46,45 @@ def legs_q(**kw):
     return q
 
 
+_WARM = {}
+
+
 def ankle_ik(side, target, knee0=0.3):
     """Robot leg joints putting the ankle point at `target` (pelvis frame, from leg_points) with the sole level:
-    Newton on hip pitch, hip roll, knee (ankle pitch = -(hip pitch + knee), ankle roll = -hip roll). Test helper."""
-    x = np.array([0.0, 0.0, knee0])
+    solve hip pitch, hip roll, knee (ankle pitch = -(hip pitch + knee), ankle roll = -hip roll). Test helper.
+    Several starts (previous solution, then knee 0.3 / 1.0 / 1.8 rad); per start Newton then damped least squares;
+    only human-like solutions (knee 0..2.88 rad forward, |hip pitch| < 2.5, |hip roll| < 1) are accepted."""
+    target = np.asarray(target, float)
 
     def f(x):
         q = {f"{side}_hip_pitch_joint": x[0], f"{side}_hip_roll_joint": x[1], f"{side}_knee_joint": x[2],
              f"{side}_ankle_pitch_joint": -(x[0] + x[2]), f"{side}_ankle_roll_joint": -x[1]}
         return q, leg_points(q, side)["ankle"]
 
-    for _ in range(50):
+    def solve(x):
+        for it in range(120):
+            q, a = f(x)
+            r = a - target
+            if np.linalg.norm(r) < 1e-10:
+                return x
+            J = np.empty((3, 3))
+            for k in range(3):
+                d = np.zeros(3)
+                d[k] = 1e-7
+                J[:, k] = (f(x + d)[1] - a) / 1e-7
+            lam = 0.0 if it < 40 else 1e-4
+            x = x + np.linalg.solve(J.T @ J + (lam + 1e-12) * np.eye(3), -J.T @ r)
+            x[2] = abs(x[2])
+        return x
+
+    starts = ([_WARM[side]] if side in _WARM else []) + [np.array([-k / 2, 0.0, k]) for k in (knee0, 1.0, 1.8)]
+    for x0 in starts:
+        x = solve(np.array(x0, float))
         q, a = f(x)
-        r = a - np.asarray(target, float)
-        if np.linalg.norm(r) < 1e-9:
-            break
-        J = np.empty((3, 3))
-        for k in range(3):
-            d = np.zeros(3)
-            d[k] = 1e-6
-            J[:, k] = (f(x + d)[1] - a) / 1e-6
-        x = x + np.linalg.lstsq(J, -r, rcond=None)[0]
-    q, a = f(x)
-    assert np.linalg.norm(a - np.asarray(target, float)) < 1e-6, ("unreachable", side, target)
-    return q
+        if np.linalg.norm(a - target) < 1e-6 and 0.0 <= x[2] <= 2.88 and abs(x[0]) < 2.5 and abs(x[1]) < 1.0:
+            _WARM[side] = x.copy()
+            return q
+    raise AssertionError(("unreachable", side, target))
 
 
 def legs_for(pelvis_xyz, yaw, feet_world):
