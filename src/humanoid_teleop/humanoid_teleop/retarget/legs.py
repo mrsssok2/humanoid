@@ -104,8 +104,14 @@ def _closed_form(th, sh, ft):
         np.array([[1, 0, 0], [0, c(roll), -s(roll)], [0, s(roll), c(roll)]])
     knee = math.acos(max(-1.0, min(1.0, float(np.dot(th, sh)))))
     sl, fl = F.T @ sh, F.T @ ft
-    ws, wf = math.sin(knee), max(0.05, math.hypot(fl[0], fl[1]))
-    yaw = math.atan2(ws * -sl[1] + wf * fl[1], ws * -sl[0] + wf * fl[0])   # shank (bent knee) + foot, weighted
+    # Yaw from the knee-bend direction (shank, weight sin knee) and the foot. The foot's horizontal direction in the
+    # thigh frame is cos(knee + ankle) * (cos yaw, sin yaw): with the knee folded past 90 deg it points BACKWARD, so its
+    # sign is taken from cos(knee) and its weight shrinks near knee = 90 deg (where that sign is unknown). Without
+    # this the deep-kick yaw came out flipped by pi (mock teach check, 2026-11-28).
+    ws = math.sin(knee)
+    sgn = 1.0 if math.cos(knee) >= 0 else -1.0
+    wf = abs(math.cos(knee)) * (1.0 - ws) + 1e-3
+    yaw = math.atan2(ws * -sl[1] + wf * sgn * fl[1], ws * -sl[0] + wf * sgn * fl[0])
     G = F @ np.array([[c(yaw), -s(yaw), 0], [s(yaw), c(yaw), 0], [0, 0, 1]]) @ \
         np.array([[c(knee), 0, s(knee)], [0, 1, 0], [-s(knee), 0, c(knee)]])
     fg = G.T @ ft
@@ -138,6 +144,10 @@ def leg_angles(P_robot, R_pelvis, side):
         x = x + step
         if float(np.abs(step).max()) < 1e-10:
             break
+    x0 = _closed_form(th, sh, ft)
+    if not (0.0 <= x[3] <= math.pi and abs(math.remainder(x[2] - x0[2], math.tau)) < 0.5):
+        x = x0                    # Gauss-Newton left the physical branch (knee bent backward / yaw flipped): keep the start
+    x[2] = math.remainder(x[2], math.tau)
     out = {f"{side}_{n}_joint": float(v) for n, v in zip(SOLVED, x)}
     out[f"{side}_ankle_roll_joint"] = 0.0
     return out

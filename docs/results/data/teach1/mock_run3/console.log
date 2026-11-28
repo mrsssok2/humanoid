@@ -1,0 +1,23 @@
+ Container humanoid_teach_check Creating 
+ Container humanoid_teach_check Created 
+  > 'record a move called kick' -> [done] Recording. Show me the move and say 'done' when you're finished. I'll save it as 'kick'.
+PASS record_starts: Recording. Show me the move and say 'done' when you're finished. I'll save it as 'kick'.
+  > 'done' -> [done] Saved 'kick' (2.7 s; trimmed 4.0 s still at the start, 0.8 s at the end).
+FAIL saved: Saved 'kick' (2.7 s; trimmed 4.0 s still at the start, 0.8 s at the end).
+  > 'list moves' -> [info] Built-in: wave, clap, bow, point, raise arms, dance. Your moves: 'kick'.
+PASS listed: Built-in: wave, clap, bow, point, raise arms, dance. Your moves: 'kick'.
+  > 'play kick' -> [done] I played 'kick'.
+PASS played: {'reply': "I played 'kick'.", 'left_knee_max': 1.1817927401339492, 'base_dy': 0.16647192555508705}
+  > 'rename kick to big kick' -> [done] Renamed 'kick' to 'big kick'.
+  > 'list moves' -> [info] Built-in: wave, clap, bow, point, raise arms, dance. Your moves: 'big kick'.
+PASS renamed: Renamed 'kick' to 'big kick'.
+  > 'record a move called deep kick' -> [done] Recording. Show me the move and say 'done' when you're finished. I'll save it as 'deep kick'.
+  > 'done' -> [refused] I won't save 'deep kick': left knee reaches 2.37 rad, above its limit 2.30 (joint limit). Nothing was saved.
+  > 'list moves' -> [info] Built-in: wave, clap, bow, point, raise arms, dance. Your moves: 'big kick'.
+PASS unsafe_refused: I won't save 'deep kick': left knee reaches 2.37 rad, above its limit 2.30 (joint limit). Nothing was saved.
+PASS stop_during_play: {'moving_when_stopped': True, 'text_to_motion_s': 0.9641296863555908, 'max_leg_speed_after': 2.0762743019790024e-08, 'reply': "I started playing 'big kick' but had to stop: stopped."}
+  > 'command mode' -> [done] Command mode. I'm listening for commands.
+  > 'delete big kick' -> [done] Deleted 'big kick'.
+PASS deleted: Deleted 'big kick'.
+FAIL teach (7/8)
+

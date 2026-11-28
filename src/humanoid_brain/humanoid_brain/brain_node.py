@@ -75,6 +75,7 @@ class BrainNode(Node):
             s, ns = sec_to_duration(t)
             msg.points.append(JointTrajectoryPoint(positions=q, time_from_start=Duration(sec=s, nanosec=ns)))
         self.p_traj.publish(msg)
+        self.get_logger().info(f"task {task_id} published ({len(names)} channels, {len(pts)} points)")
 
     def _on_base_pose(self, m):
         import math
@@ -88,6 +89,7 @@ class BrainNode(Node):
         self.robot.on_camera_joints(t, dict(zip(m.name, m.position)))
 
     def _on_text(self, m):
+        self.get_logger().info(f"text received: {m.data!r}")
         if is_stop(m.data):
             self.robot.stop()            # immediately, even if the worker is waiting on a motion
         self.q.put(m.data)
@@ -102,6 +104,14 @@ class BrainNode(Node):
                 out = {"text": text, "reply": "Internal error; I did nothing.", "outcome": "failed", "error": str(e)}
             self.p_reply.publish(String(data=json.dumps(out)))
             self.get_logger().info(f"{text!r} -> {out['outcome']}: {out['reply']}")
+            if out["outcome"] == "done" and out["reply"].startswith("Saved '"):
+                try:
+                    name = out["reply"].split("'")[1]
+                    meta = self.agent.library.load(name).meta
+                    self.get_logger().info(f"teach save diagnostics {name!r}: trimmed {meta.get('trimmed_s')}, first moving "
+                                           f"{meta.get('first_moving')}, last moving {meta.get('last_moving')}")
+                except Exception as e:  # noqa: BLE001
+                    self.get_logger().warn(f"teach save diagnostics failed: {e}")
 
 
 def main():

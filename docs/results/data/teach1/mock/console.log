@@ -2,20 +2,20 @@
  Container humanoid_teach_check Created 
   > 'record a move called kick' -> [done] Recording. Show me the move and say 'done' when you're finished. I'll save it as 'kick'.
 PASS record_starts: Recording. Show me the move and say 'done' when you're finished. I'll save it as 'kick'.
-  > 'done' -> [done] Saved 'kick' (2.8 s; trimmed 3.7 s still at the start, 0.5 s at the end).
-FAIL saved: Saved 'kick' (2.8 s; trimmed 3.7 s still at the start, 0.5 s at the end).
+  > 'done' -> [done] Saved 'kick' (2.7 s; trimmed 3.3 s still at the start, 0.7 s at the end).
+FAIL saved: Saved 'kick' (2.7 s; trimmed 3.3 s still at the start, 0.7 s at the end).
   > 'list moves' -> [info] Built-in: wave, clap, bow, point, raise arms, dance. Your moves: 'kick'.
 PASS listed: Built-in: wave, clap, bow, point, raise arms, dance. Your moves: 'kick'.
   > 'play kick' -> [done] I played 'kick'.
-PASS played: {'reply': "I played 'kick'.", 'left_knee_max': 1.181530599472075, 'base_dy': 0.17083787677905302}
+PASS played: {'reply': "I played 'kick'.", 'left_knee_max': 1.1811780869236517, 'base_dy': 0.1695222970182353}
   > 'rename kick to big kick' -> [done] Renamed 'kick' to 'big kick'.
   > 'list moves' -> [info] Built-in: wave, clap, bow, point, raise arms, dance. Your moves: 'big kick'.
 PASS renamed: Renamed 'kick' to 'big kick'.
   > 'record a move called deep kick' -> [done] Recording. Show me the move and say 'done' when you're finished. I'll save it as 'deep kick'.
-  > 'done' -> [refused] I won't save 'deep kick': left hip yaw reaches -1.69 rad, below its limit -0.80 (joint limit). Nothing was saved.
+  > 'done' -> [refused] I won't save 'deep kick': left knee reaches 2.37 rad, above its limit 2.30 (joint limit). Nothing was saved.
   > 'list moves' -> [info] Built-in: wave, clap, bow, point, raise arms, dance. Your moves: 'big kick'.
-PASS unsafe_refused: I won't save 'deep kick': left hip yaw reaches -1.69 rad, below its limit -0.80 (joint limit). Nothing was saved.
-PASS stop_during_play: {'max_leg_speed': 0.0, 'reply': "I couldn't do it: not accepting brain motion in mode idle (stopped)."}
+PASS unsafe_refused: I won't save 'deep kick': left knee reaches 2.37 rad, above its limit 2.30 (joint limit). Nothing was saved.
+PASS stop_during_play: {'moving_when_stopped': True, 'text_to_motion_s': 0.8553299903869629, 'max_leg_speed_after': 1.6710130364066666e-08, 'reply': "I started playing 'big kick' but had to stop: stopped."}
   > 'command mode' -> [done] Command mode. I'm listening for commands.
   > 'delete big kick' -> [done] Deleted 'big kick'.
 PASS deleted: Deleted 'big kick'.

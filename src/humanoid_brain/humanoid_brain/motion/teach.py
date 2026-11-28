@@ -39,5 +39,16 @@ def process_recording(clip: Clip, still_rad_s: float = 0.05, still_m_s: float = 
         if n in clip.joint_names:
             j = clip.index(n)
             q[:, j] -= q[0, j]
-    meta = {**clip.meta, "trimmed_s": [float(clip.times[first] - clip.times[0]), float(clip.times[-1] - clip.times[last])]}
+    meta = {**clip.meta, "trimmed_s": [float(clip.times[first] - clip.times[0]), float(clip.times[-1] - clip.times[last])],
+            "first_moving": _culprit(clip, first, still_rad_s, still_m_s),
+            "last_moving": _culprit(clip, last - 1, still_rad_s, still_m_s)}
     return Clip(clip.joint_names, t, q, meta)
+
+
+def _culprit(clip: Clip, i, still_rad_s, still_m_s):
+    """Diagnostics: the channel moving fastest (relative to its stillness threshold) between frames i and i+1."""
+    i = max(0, min(i, clip.n_frames - 2))
+    v = np.abs(clip.positions[i + 1] - clip.positions[i]) / (clip.times[i + 1] - clip.times[i])
+    thr = np.array([still_m_s if n in _BASE_LIN else still_rad_s for n in clip.joint_names])
+    j = int(np.argmax(v / thr))
+    return [clip.joint_names[j], float(v[j])]

@@ -1,0 +1,173 @@
+{
+ "thresholds": {
+  "reply_timeout_s": 10.0,
+  "saved_duration_range_s": [
+   1.6,
+   2.6
+  ],
+  "play_min_left_knee_rad": 0.6,
+  "play_min_base_dy_m": 0.04,
+  "unsafe_refused": true,
+  "stop_play_speed_rad_s": 0.05,
+  "play_start_timeout_s": 5.0,
+  "play_moving_min_leg_speed_rad_s": 0.3
+ },
+ "checks": {
+  "record_starts": {
+   "pass": true,
+   "value": "Recording. Show me the move and say 'done' when you're finished. I'll save it as 'kick'."
+  },
+  "saved": {
+   "pass": false,
+   "value": "Saved 'kick' (2.7 s; trimmed 4.0 s still at the start, 0.8 s at the end)."
+  },
+  "listed": {
+   "pass": true,
+   "value": "Built-in: wave, clap, bow, point, raise arms, dance. Your moves: 'kick'."
+  },
+  "played": {
+   "pass": true,
+   "value": {
+    "reply": "I played 'kick'.",
+    "left_knee_max": 1.1817927401339492,
+    "base_dy": 0.16647192555508705
+   }
+  },
+  "renamed": {
+   "pass": true,
+   "value": "Renamed 'kick' to 'big kick'."
+  },
+  "unsafe_refused": {
+   "pass": true,
+   "value": "I won't save 'deep kick': left knee reaches 2.37 rad, above its limit 2.30 (joint limit). Nothing was saved."
+  },
+  "stop_during_play": {
+   "pass": true,
+   "value": {
+    "moving_when_stopped": true,
+    "text_to_motion_s": 0.9641296863555908,
+    "max_leg_speed_after": 2.0762743019790024e-08,
+    "reply": "I started playing 'big kick' but had to stop: stopped."
+   }
+  },
+  "deleted": {
+   "pass": true,
+   "value": "Deleted 'big kick'."
+  }
+ },
+ "dialog": [
+  [
+   "record a move called kick",
+   {
+    "text": "record a move called kick",
+    "reply": "Recording. Show me the move and say 'done' when you're finished. I'll save it as 'kick'.",
+    "outcome": "done",
+    "path": "router",
+    "claims": []
+   }
+  ],
+  [
+   "done",
+   {
+    "text": "done",
+    "reply": "Saved 'kick' (2.7 s; trimmed 4.0 s still at the start, 0.8 s at the end).",
+    "outcome": "done",
+    "path": "router",
+    "claims": []
+   }
+  ],
+  [
+   "list moves",
+   {
+    "text": "list moves",
+    "reply": "Built-in: wave, clap, bow, point, raise arms, dance. Your moves: 'kick'.",
+    "outcome": "info",
+    "path": "router",
+    "claims": []
+   }
+  ],
+  [
+   "play kick",
+   {
+    "text": "play kick",
+    "reply": "I played 'kick'.",
+    "outcome": "done",
+    "path": "router",
+    "claims": [
+     "kick"
+    ]
+   }
+  ],
+  [
+   "rename kick to big kick",
+   {
+    "text": "rename kick to big kick",
+    "reply": "Renamed 'kick' to 'big kick'.",
+    "outcome": "done",
+    "path": "router",
+    "claims": []
+   }
+  ],
+  [
+   "list moves",
+   {
+    "text": "list moves",
+    "reply": "Built-in: wave, clap, bow, point, raise arms, dance. Your moves: 'big kick'.",
+    "outcome": "info",
+    "path": "router",
+    "claims": []
+   }
+  ],
+  [
+   "record a move called deep kick",
+   {
+    "text": "record a move called deep kick",
+    "reply": "Recording. Show me the move and say 'done' when you're finished. I'll save it as 'deep kick'.",
+    "outcome": "done",
+    "path": "router",
+    "claims": []
+   }
+  ],
+  [
+   "done",
+   {
+    "text": "done",
+    "reply": "I won't save 'deep kick': left knee reaches 2.37 rad, above its limit 2.30 (joint limit). Nothing was saved.",
+    "outcome": "refused",
+    "path": "router",
+    "claims": []
+   }
+  ],
+  [
+   "list moves",
+   {
+    "text": "list moves",
+    "reply": "Built-in: wave, clap, bow, point, raise arms, dance. Your moves: 'big kick'.",
+    "outcome": "info",
+    "path": "router",
+    "claims": []
+   }
+  ],
+  [
+   "command mode",
+   {
+    "text": "command mode",
+    "reply": "Command mode. I'm listening for commands.",
+    "outcome": "done",
+    "path": "router",
+    "claims": []
+   }
+  ],
+  [
+   "delete big kick",
+   {
+    "text": "delete big kick",
+    "reply": "Deleted 'big kick'.",
+    "outcome": "done",
+    "path": "router",
+    "claims": []
+   }
+  ]
+ ],
+ "verdict": "FAIL"
+}

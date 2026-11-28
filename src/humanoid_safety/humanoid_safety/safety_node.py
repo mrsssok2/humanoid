@@ -176,6 +176,7 @@ class SafetyNode(Node):
         self.inbox.push_mode(m.data)
 
     def _on_brain(self, m):
+        self.get_logger().info(f"brain trajectory received ({m.header.frame_id}, {len(m.joint_names)} channels)")
         self.inbox.push_brain(m)
 
     def _on_walk(self, m):

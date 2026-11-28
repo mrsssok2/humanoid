@@ -254,3 +254,15 @@ Run 2 details:
 **Gazebo:** not run; it is tomorrow's step (`scripts/teach_check.sh gazebo`).
 
 **Live (tomorrow):** `FULL=1 TEACH=1 scripts/live_walk_session.sh`, then `scripts/say.sh "record a move called kick"`, demonstrate, `scripts/say.sh "done"`, and so on.
+
+**Teach fixes (2026-11-28, 22:00–22:10, mock):**
+- **Stop check made real.** It now FAILS unless the legs are moving (> 0.3 rad/s) when stop is sent.
+  - The earlier "mode idle (stopped)" rejection was timing: the brain needs ~0.75 s from the text to publishing the trajectory, the probe stopped after a fixed 0.8 s, and the stop arrived first.
+  - Runs 3 and 4: moving when stopped; legs at ~2e-8 rad/s afterwards. Reply: "I started playing 'big kick' but had to stop: stopped."
+- **Deep hip flexion.**
+  - Cause: the foot term of the hip-yaw estimate ignored the sign of cos(knee + ankle), so yaw flipped by π with the knee folded.
+  - Fix: sign from cos(knee), weight → 0 near knee 90°, and a fallback if Gauss–Newton leaves the physical branch.
+  - Result: the deep kick is now refused for "left knee reaches 2.37 rad, above its limit 2.30".
+- **Clip 2.7 s (FAIL against 1.6–2.6 s).** Cause confirmed: the leg low-pass tail keeps the trailing knee above 0.05 rad/s for ~0.44 s (diagnostics: last moving `right_knee_joint` 0.057 rad/s). Not fixed yet.
+
+**Mock teach check after the fixes: 7/8**, the only FAIL being `saved` (2.7 s). Brain text→trajectory latency is ~0.75 s in the container; not profiled.
