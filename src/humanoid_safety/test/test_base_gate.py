@@ -121,6 +121,6 @@ def test_safety_node_owns_base_cmd_and_stop_zeroes_it():
     stop = next(n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == "_apply_stop")
     assert "_publish_base_zero" in ast.unparse(stop)
     root = PKG.parents[1]
-    pubs = [p for p in root.glob("src/*/*/*.py") if '"/humanoid/base/cmd_vel"' in p.read_text()
-            and "create_publisher(" in p.read_text() and "TwistStamped, \"/humanoid/base/cmd_vel\"" in p.read_text()]
+    pubs = [p for p in root.glob("src/humanoid_*/humanoid_*/**/*.py")          # package code, not tests
+            if 'create_publisher(TwistStamped, "/humanoid/base/cmd_vel"' in p.read_text()]
     assert [p.name for p in pubs] == ["safety_node.py"], pubs
