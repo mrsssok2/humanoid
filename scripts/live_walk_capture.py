@@ -6,6 +6,8 @@ LABEL (rule fixed here, before the session):
   forward / back    operator steps toward / away from the camera:  base dx > +0.10 m / < -0.10 m, |dy| < 0.10 m
   still             operator stands at neutral: |d| < 0.03 m
   fist_left / fist_right   that hand closes, the other stays open: max grip of that side > 0.8, other side's max < 0.3
+  knee_left / knee_right   (full body) that robot knee max > 0.6 rad, the other knee max < 0.3 rad
+  squat             (full body) both robot knees max > 0.6 rad and the base (pelvis) height drops > 0.05 m
   free / sway       no verdict (INFO)
 Also (INFO, legs + sway session): left-foot lifts in the window (URDF FK from /joint_states, > half gait lift_m),
 waist yaw / roll / pitch ranges.
@@ -42,7 +44,8 @@ class Rec(Node):
                                  lambda m: add("intent", (m.twist.linear.x, m.twist.linear.y, m.twist.angular.z)), 100)
         self.create_subscription(TwistStamped, "/humanoid/base/cmd_vel",
                                  lambda m: add("cmd", (m.twist.linear.x, m.twist.linear.y, m.twist.angular.z)), 100)
-        self.create_subscription(PoseStamped, "/humanoid/base/pose", lambda m: add("base", (m.pose.position.x, m.pose.position.y)), 100)
+        self.create_subscription(PoseStamped, "/humanoid/base/pose",
+                                 lambda m: add("base", (m.pose.position.x, m.pose.position.y, m.pose.position.z)), 100)
         self.create_subscription(JointState, "/humanoid/teleop/hand_grip", lambda m: add("grip", dict(zip(m.name, m.position))), 100)
         self.create_subscription(String, "/humanoid/walk/state", lambda m: add("state", m.data), 100)
         self.create_subscription(JointState, "/joint_states", lambda m: add("js", dict(zip(m.name, m.position))), 200)
@@ -70,7 +73,9 @@ def main():
     out["walk_states"] = dict(Counter(v for _, v in d["state"]))
     out["intent"], out["cmd"] = rng([v for _, v in d["intent"]]), rng([v for _, v in d["cmd"]])
     b = [v for _, v in d["base"]]
-    dx, dy = (np.array(b[-1]) - np.array(b[0])).tolist() if len(b) > 1 else (float("nan"), float("nan"))
+    dx, dy = (np.array(b[-1][:2]) - np.array(b[0][:2])).tolist() if len(b) > 1 else (float("nan"), float("nan"))
+    zdrop = float(b[0][2] - min(x[2] for x in b)) if b else float("nan")
+    out["base_z_drop"] = zdrop
     out["base_d_xy"] = [dx, dy]
     gl = [v["left_hand_grip"] for _, v in d["grip"] if "left_hand_grip" in v]
     gr = [v["right_hand_grip"] for _, v in d["grip"] if "right_hand_grip" in v]
@@ -90,12 +95,18 @@ def main():
         z0 = ch.fk(np.zeros(len(ch.joint_names))).joint_origin("left_ankle_roll_joint")[2]
         up = z > z0 + 0.0075
         out["left_foot_lifts"] = int(np.sum(up[1:] & ~up[:-1]))
+    kl = max((q.get("left_knee_joint", 0.0) for q in js), default=0.0)
+    kr = max((q.get("right_knee_joint", 0.0) for q in js), default=0.0)
+    out["knee_max"] = {"left": kl, "right": kr}
+    rules.update({"knee_left": kl > 0.6 and kr < 0.3, "knee_right": kr > 0.6 and kl < 0.3,
+                  "squat": kl > 0.6 and kr > 0.6 and zdrop > 0.05})
     out["verdict"] = ("PASS" if rules[label] else "FAIL") if label in rules else "INFO"
     with open(path, "w") as f:
         json.dump(out, f, indent=1, default=float)
     print(f"{out['verdict']} {label}: base d ({dx:+.2f}, {dy:+.2f}) m, grip L {out['grip']['left']} R {out['grip']['right']}")
     print(f"  input {out['input']}, states {out['walk_states']}, cmd {out['cmd']}")
-    print(f"  legs: left-foot lifts {out.get('left_foot_lifts')}; waist range {out.get('waist_range')}")
+    print(f"  legs: knee max {out['knee_max']}, base z drop {zdrop:+.3f} m, left-foot lifts {out.get('left_foot_lifts')}; "
+          f"waist range {out.get('waist_range')}")
     sys.stdout.flush()
     import os
     os._exit(0)
