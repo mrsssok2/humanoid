@@ -128,3 +128,25 @@ def test_safety_node_owns_leg_controller():
     pubs = [p.name for p in root.glob("src/humanoid_*/humanoid_*/**/*.py")
             if "/leg_trajectory_controller/joint_trajectory" in p.read_text() and "create_publisher" in p.read_text()]
     assert pubs == ["safety_node.py"], pubs
+
+
+# ---------------------------------------------------------------- added (held-out, before the code) for camera_full_body
+def test_leg_limit_overrides_tighten_urdf(cfg):
+    """safety.yaml legs.joint_limit_overrides {joint: [lo|null, hi|null]} (tighten only); leg_limits(cfg, model)
+    -> URDF limits intersected with them; overrides cover at least the hip pitch and knee joints."""
+    from humanoid_safety.leg_gate import leg_limits
+    d = yaml.safe_load(CFG.read_text())["legs"]["joint_limit_overrides"]
+    assert {"left_hip_pitch_joint", "right_hip_pitch_joint", "left_knee_joint", "right_knee_joint"} <= set(d)
+    lim = leg_limits(cfg, M)
+    for n in LEG_JOINTS:
+        lo, hi = lim[n]
+        assert lo >= LIM[n][0] - 1e-12 and hi <= LIM[n][1] + 1e-12
+        if n in d:
+            olo, ohi = d[n]
+            assert (olo is None or lo == pytest.approx(max(olo, LIM[n][0]))) and (ohi is None or hi == pytest.approx(min(ohi, LIM[n][1])))
+    assert lim["left_knee_joint"][1] < LIM["left_knee_joint"][1]
+
+
+def test_full_body_flag_enables_leg_gate_in_node():
+    src = (PKG / "humanoid_safety/safety_node.py").read_text()
+    assert "camera_full_body" in src and "leg_limits(" in src

@@ -1,0 +1,46 @@
+"""Synthetic operator legs for held-out leg-retargeting tests, built from the ROBOT's own FK (independent of the
+retargeter's formulas): pick G1+ leg joint angles, place MediaPipe hip / knee / ankle / heel / foot-index landmarks
+where the robot's leg would put them (pelvis frame = camera-aligned robot axes), convert to MediaPipe axes.
+Ankle roll is always 0 (the retargeter cannot see it from one heel->toe vector)."""
+from __future__ import annotations
+
+import numpy as np
+
+import synthetic_poses as sp
+from humanoid_common.joints import LEG_JOINTS
+from humanoid_common.kinematics import URDFModel
+from humanoid_common.paths import G1PL_URDF
+
+M = URDFModel(G1PL_URDF)
+CH = {s: M.chain("pelvis", f"{s}_ankle_roll_link") for s in ("left", "right")}
+IDX = {"left": dict(hip=23, knee=25, ankle=27, heel=29, foot=31), "right": dict(hip=24, knee=26, ankle=28, heel=30, foot=32)}
+
+
+def leg_points(q, side):
+    """Robot-axes points (pelvis frame) of one leg for joint dict q (missing joints = 0)."""
+    ch = CH[side]
+    fr = ch.fk(np.array([q.get(n, 0.0) for n in ch.joint_names]))
+    R = fr.tip[:3, :3]
+    ankle = fr.joint_origin(f"{side}_ankle_pitch_joint")
+    return dict(hip=fr.joint_origin(f"{side}_hip_roll_joint"), knee=fr.joint_origin(f"{side}_knee_joint"), ankle=ankle,
+                heel=ankle + R @ [-0.05, 0.0, -0.035], foot=ankle + R @ [0.15, 0.0, -0.035])
+
+
+def make_pose_legs(q=None, base=None):
+    """(33, 3) MediaPipe world landmarks: upper body from synthetic_poses.make_pose(), legs from robot FK at q.
+    The landmark origin is moved to the hip midpoint (as MediaPipe does)."""
+    q = q or {}
+    base = sp.make_pose() if base is None else base
+    P = np.asarray(base) @ np.linalg.inv(sp.ROBOT_TO_MP).T            # robot axes
+    pts = {s: leg_points(q, s) for s in ("left", "right")}
+    mid = (pts["left"]["hip"] + pts["right"]["hip"]) / 2
+    for s in ("left", "right"):
+        for k, i in IDX[s].items():
+            P[i] = pts[s][k] - mid
+    return P @ sp.ROBOT_TO_MP.T
+
+
+def legs_q(**kw):
+    q = dict.fromkeys(LEG_JOINTS, 0.0)
+    q.update({f"{k}_joint": v for k, v in kw.items()})
+    return q

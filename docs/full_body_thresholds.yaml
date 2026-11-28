@@ -1,0 +1,18 @@
+# Pre-registered PASS thresholds for scripts/full_body_check.sh (committed 2026-11-28, BEFORE the code and any run).
+# Changing a value after seeing results needs its own commit with the reason (CLAUDE.md rule 2).
+# Synthetic HMN1 stream (legs built from robot FK, src/humanoid_teleop/test/synthetic_legs.py) -> bridge -> teleop
+# (legs + sway + arms) / walk (base position) -> safety -> controllers + kinematic base in Gazebo. KINEMATIC emulator:
+# nothing balances. Judged on /joint_states (URDF FK, pelvis frame) and the Gazebo model pose.
+hold_s: 3.0                       # each operator pose held this long before judging (last 0.5 s)
+knee_lift_min_knee_rad: 0.8       # operator lifts LEFT knee (hip -1.4, knee 1.5): robot left knee above this
+knee_lift_min_dz_m: 0.12          # ... robot left knee point higher than the right knee point by this
+knee_lift_other_max_rad: 0.15     # ... every right-leg joint within this of 0
+side_min_dy_m: 0.10               # operator's RIGHT leg out 0.4 rad: robot right ankle y below stand by this
+squat_min_knee_rad: 0.9           # squat (hips -1.0, knees 1.8): both robot knees above this ...
+squat_min_drop_m: 0.08            # ... and the Gazebo model 0.08 m lower than standing
+step_tol_m: 0.10                  # operator 0.3 m to their left / 0.4 m closer: base within this of (0, 0.3) / (0.4, 0)
+step_s: 4.0
+vis_hold_max_rad: 0.05            # left-leg landmarks invisible while the operator lowers that knee: robot left leg
+                                  # holds within this, the right leg still follows (right knee change > 0.5 rad)
+pose_loss_hold_max_rad: 0.02      # sender stops: every leg + waist joint within this for 2 s
+stop_leg_speed_rad_s: 0.05        # /humanoid/stop mid-motion: leg joints slower than this from 0.5 s after, for 1 s
