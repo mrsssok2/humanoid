@@ -161,3 +161,22 @@ def test_stop_while_recording_saves_nothing(agent):
         agent.robot.feed_camera(k / FPS, frame(k))
     r = agent.say("stop")
     assert r.outcome == "stopped" and agent.library.list() == []
+
+
+def test_too_fast_demo_is_slowed_not_refused(agent):
+    """Held-out (before the fix): mock teach check 2026-11-28 22:00 - a normal synthetic step was refused ('right knee
+    moves at 6.7 rad/s, over its cap 6.0'). Spec: a clip that breaks ONLY speed caps is slowed down on save (times
+    stretched by the needed factor + 5 %) until check_full_body passes, and the reply says so ('slowed to N %');
+    position limits / self-collision still refuse."""
+    r = agent.say("record a move called quick kick")
+    assert r.outcome == "done"
+    for k in range(120):
+        q = frame(k)
+        if 60 <= k < 64:                                              # right knee 0.25 rad per 33 ms frame = 7.5 rad/s
+            q["right_knee_joint"] = 0.25 * (k - 59)
+        elif 64 <= k < 68:
+            q["right_knee_joint"] = 0.25 * (68 - k)
+        agent.robot.feed_camera(k / FPS, q)
+    r = agent.say("done")
+    assert r.outcome == "done" and "slowed to" in r.reply, r.reply
+    assert check_full_body(agent.library.load("quick kick"), stand_z=Z0).ok
