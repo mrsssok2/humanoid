@@ -1,0 +1,203 @@
+[INFO] [launch]: All log files can be found below /home/ubuntu/.ros/log/2026-11-28-16-58-46-891363-216bbf756318-39
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [robot_state_publisher-1]: process started with pid [66]
+[INFO] [ros2_control_node-2]: process started with pid [67]
+[INFO] [spawner-3]: process started with pid [68]
+[INFO] [spawner-4]: process started with pid [69]
+[INFO] [spawner-5]: process started with pid [70]
+[INFO] [spawner-6]: process started with pid [71]
+[INFO] [mode_manager_node-7]: process started with pid [72]
+[INFO] [safety_node-8]: process started with pid [73]
+[INFO] [landmark_bridge-9]: process started with pid [74]
+[INFO] [teleop_node-10]: process started with pid [75]
+[INFO] [brain_node-11]: process started with pid [76]
+[INFO] [kinematic_base_node-12]: process started with pid [77]
+[robot_state_publisher-1] [WARN] [1795885127.240010735] [kdl_parser]: The root link pelvis has an inertia specified in the URDF, but KDL does not support a root link with an inertia.  As a workaround, you can add an extra dummy link to your URDF.
+[robot_state_publisher-1] [INFO] [1795885127.241364090] [robot_state_publisher]: Robot initialized
+[ros2_control_node-2] [INFO] [1795885127.287798935] [controller_manager]: Using Steady (Monotonic) clock for triggering controller manager cycles.
+[ros2_control_node-2] [INFO] [1795885127.337656738] [controller_manager]: Subscribing to '/robot_description' topic for robot description.
+[ros2_control_node-2] [INFO] [1795885127.337856111] [controller_manager]: update rate is 500 Hz
+[ros2_control_node-2] [INFO] [1795885127.337880071] [controller_manager]: Overruns handling is : enabled
+[ros2_control_node-2] [INFO] [1795885127.337886535] [controller_manager]: Spawning controller_manager RT thread with scheduler priority: 50
+[ros2_control_node-2] [WARN] [1795885127.338340903] [controller_manager]: Could not enable FIFO RT scheduling policy: with error number <1>(Operation not permitted). See [https://control.ros.org/master/doc/ros2_control/controller_manager/doc/userdoc.html] for details on how to enable realtime scheduling.
+[ros2_control_node-2] [WARN] [1795885127.357476158] [controller_manager]: Overrun detected! The controller manager missed its desired rate of 500 Hz. The loop took 3.765383 ms (missed cycles : 2).
+[ros2_control_node-2] [INFO] [1795885127.545029746] [controller_manager]: Received robot description from topic.
+[ros2_control_node-2] [INFO] [1795885127.545565388] [controller_manager]: Enforcing command limits is disabled. Command limits from URDF will be ignored.
+[ros2_control_node-2] [INFO] [1795885127.572755914] [controller_manager]: Loading hardware 'g1_plus_upper_body' 
+[ros2_control_node-2] [INFO] [1795885127.574117186] [controller_manager]: Loaded hardware 'g1_plus_upper_body' from plugin 'mock_components/GenericSystem'
+[ros2_control_node-2] [INFO] [1795885127.579189573] [controller_manager]: Initialize hardware 'g1_plus_upper_body' 
+[ros2_control_node-2] [INFO] [1795885127.608758059] [controller_manager]: Successful initialization of hardware 'g1_plus_upper_body'
+[ros2_control_node-2] [INFO] [1795885127.610609372] [controller_manager]: Activating component 'g1_plus_upper_body'.
+[ros2_control_node-2] [INFO] [1795885127.611435610] [resource_manager]: 'configure' hardware 'g1_plus_upper_body' 
+[ros2_control_node-2] [INFO] [1795885127.611502847] [resource_manager]: Successful 'configure' of hardware 'g1_plus_upper_body'
+[ros2_control_node-2] [INFO] [1795885127.611559681] [resource_manager]: 'activate' hardware 'g1_plus_upper_body' 
+[ros2_control_node-2] [INFO] [1795885127.611595199] [resource_manager]: Successful 'activate' of hardware 'g1_plus_upper_body'
+[ros2_control_node-2] [INFO] [1795885127.611835251] [controller_manager]: Registering statistics for : g1_plus_upper_body
+[ros2_control_node-2] [INFO] [1795885127.611949052] [controller_manager]: Resource Manager has been successfully initialized. Starting Controller Manager services...
+[landmark_bridge-9] [INFO] [1795885128.214634373] [landmark_bridge]: listening on udp/9871
+[teleop_node-10] [INFO] [1795885128.386029046] [teleop_node]: camera_full_body v2: KINEMATIC full-body emulator (legs; base from the FEET; pelvis yaw/roll on the base; waist = chest vs pelvis; jump/squat height)
+[safety_node-8] [INFO] [1795885128.404301696] [safety_node]: walk gate on (KINEMATIC MVP), max speed (0.3, 0.2, 0.5)
+[safety_node-8] [INFO] [1795885128.417487528] [safety_node]: leg gate on (KINEMATIC leg animation)
+[kinematic_base_node-12] [INFO] [1795885128.425336536] [kinematic_base_node]: kinematic base up (KINEMATIC MVP: pose set directly, legs locked, no balance)
+[safety_node-8] [INFO] [1795885128.431208044] [safety_node]: base pose gate on (full-body emulator v2, KINEMATIC)
+[safety_node-8] [INFO] [1795885128.431779708] [safety_node]: safety node up: blocking all motion until a mode is set
+[safety_node-8] [INFO] [1795885128.452039088] [safety_node]: mode -> idle
+[brain_node-11] [INFO] [1795885128.458642002] [brain_node]: brain node up (rule router, no LLM)
+[ros2_control_node-2] [INFO] [1795885128.484912128] [controller_manager]: Loading controller : 'leg_trajectory_controller' of type 'joint_trajectory_controller/JointTrajectoryController'
+[ros2_control_node-2] [INFO] [1795885128.485065267] [controller_manager]: Loading controller 'leg_trajectory_controller'
+[ros2_control_node-2] [INFO] [1795885128.493632969] [controller_manager]: Controller 'leg_trajectory_controller' node arguments: --ros-args --params-file /home/ubuntu/humanoid/install/humanoid_control/share/humanoid_control/config/controllers.yaml 
+[spawner-6] [INFO] [1795885128.539639670] [spawner_leg_trajectory_controller]: Loaded leg_trajectory_controller
+[ros2_control_node-2] [INFO] [1795885128.541736677] [controller_manager]: Configuring controller: 'leg_trajectory_controller'
+[ros2_control_node-2] [INFO] [1795885128.542966923] [leg_trajectory_controller]: No specific joint names are used for command interfaces. Using 'joints' parameter.
+[ros2_control_node-2] [INFO] [1795885128.543170183] [leg_trajectory_controller]: Command interfaces are [position] and state interfaces are [position velocity].
+[ros2_control_node-2] [INFO] [1795885128.543221233] [leg_trajectory_controller]: Using 'splines' interpolation method.
+[ros2_control_node-2] [INFO] [1795885128.551778506] [leg_trajectory_controller]: Goals with partial set of joints are allowed
+[ros2_control_node-2] [INFO] [1795885128.551838322] [leg_trajectory_controller]: Action status changes will be monitored at 20.00 Hz.
+[ros2_control_node-2] [INFO] [1795885128.561971163] [leg_trajectory_controller]: Setting initial scaling factor to 1.000000
+[ros2_control_node-2] [INFO] [1795885128.562036822] [leg_trajectory_controller]: No scaling interface set. This controller will not read speed scaling from the hardware.
+[ros2_control_node-2] [INFO] [1795885128.566194903] [controller_manager]: Activating controllers: [ leg_trajectory_controller ]
+[ros2_control_node-2] [INFO] [1795885128.568319131] [leg_trajectory_controller]: action_execution_timeout is disabled (set to 0.0)
+[ros2_control_node-2] [INFO] [1795885128.568429898] [controller_manager]: Successfully switched controllers!
+[spawner-6] [INFO] [1795885128.571380182] [spawner_leg_trajectory_controller]: Configured and activated leg_trajectory_controller
+[INFO] [spawner-6]: process has finished cleanly [pid 71]
+[spawner-4] [INFO] [1795885128.831284879] [spawner_upper_body_trajectory_controller]: waiting for service /controller_manager/list_controllers to become available...
+[ros2_control_node-2] [WARN] [1795885129.148070149] [controller_manager]: Overrun detected! The controller manager missed its desired rate of 500 Hz. The loop took 2.360485 ms (missed cycles : 2).
+[ros2_control_node-2] [WARN] [1795885129.224392295] [controller_manager]: Overrun might occur, Total time : 4600.649 us (Expected < 2000.000 us) --> Read time : 4498.822 us, Update time : 96.417 us, Write time : 5.410 us
+[safety_node-8] /usr/lib/python3/dist-packages/numpy/lib/nanfunctions.py:1384: RuntimeWarning: All-NaN slice encountered
+[safety_node-8]   return _nanquantile_unchecked(
+[ros2_control_node-2] [INFO] [1795885131.085375751] [controller_manager]: Loading controller : 'upper_body_trajectory_controller' of type 'joint_trajectory_controller/JointTrajectoryController'
+[ros2_control_node-2] [INFO] [1795885131.085432788] [controller_manager]: Loading controller 'upper_body_trajectory_controller'
+[ros2_control_node-2] [INFO] [1795885131.085849900] [controller_manager]: Controller 'upper_body_trajectory_controller' node arguments: --ros-args --params-file /home/ubuntu/humanoid/install/humanoid_control/share/humanoid_control/config/controllers.yaml 
+[spawner-4] [INFO] [1795885131.139542946] [spawner_upper_body_trajectory_controller]: Loaded upper_body_trajectory_controller
+[ros2_control_node-2] [INFO] [1795885131.141262323] [controller_manager]: Configuring controller: 'upper_body_trajectory_controller'
+[ros2_control_node-2] [INFO] [1795885131.141912124] [upper_body_trajectory_controller]: No specific joint names are used for command interfaces. Using 'joints' parameter.
+[ros2_control_node-2] [INFO] [1795885131.141999538] [upper_body_trajectory_controller]: Command interfaces are [position] and state interfaces are [position velocity].
+[ros2_control_node-2] [INFO] [1795885131.142041622] [upper_body_trajectory_controller]: Using 'splines' interpolation method.
+[ros2_control_node-2] [INFO] [1795885131.144390752] [upper_body_trajectory_controller]: Goals with partial set of joints are allowed
+[ros2_control_node-2] [INFO] [1795885131.144480871] [upper_body_trajectory_controller]: Action status changes will be monitored at 20.00 Hz.
+[ros2_control_node-2] [INFO] [1795885131.152861837] [upper_body_trajectory_controller]: Setting initial scaling factor to 1.000000
+[ros2_control_node-2] [INFO] [1795885131.152918582] [upper_body_trajectory_controller]: No scaling interface set. This controller will not read speed scaling from the hardware.
+[ros2_control_node-2] [INFO] [1795885131.156458431] [controller_manager]: Activating controllers: [ upper_body_trajectory_controller ]
+[ros2_control_node-2] [INFO] [1795885131.158741654] [controller_manager]: Successfully switched controllers!
+[spawner-4] [INFO] [1795885131.161256245] [spawner_upper_body_trajectory_controller]: Configured and activated upper_body_trajectory_controller
+[spawner-3] [INFO] [1795885131.263234097] [spawner_joint_state_broadcaster]: waiting for service /controller_manager/list_controllers to become available...
+[INFO] [spawner-4]: process has finished cleanly [pid 69]
+[ros2_control_node-2] [WARN] [1795885132.355205994] [controller_manager]: Overrun detected! The controller manager missed its desired rate of 500 Hz. The loop took 3.496506 ms (missed cycles : 2).
+[landmark_bridge-9] [INFO] [1795885133.163708511] [landmark_bridge]: rx 0 acc 0 drop 0 late 0 dup 0 bad 0 | net p50 nan p99 nan ms | capture->rx p50 nan p99 nan ms
+[kinematic_base_node-12] [INFO] [1795885133.401932638] [kinematic_base_node]: base x +0.00 y +0.00 yaw +0.00; gz set_pose ok 0 fail 0
+[ros2_control_node-2] [INFO] [1795885134.017893305] [controller_manager]: Loading controller : 'joint_state_broadcaster' of type 'joint_state_broadcaster/JointStateBroadcaster'
+[ros2_control_node-2] [INFO] [1795885134.017949990] [controller_manager]: Loading controller 'joint_state_broadcaster'
+[ros2_control_node-2] [INFO] [1795885134.020061720] [controller_manager]: Controller 'joint_state_broadcaster' node arguments: --ros-args --params-file /home/ubuntu/humanoid/install/humanoid_control/share/humanoid_control/config/controllers.yaml 
+[spawner-3] [INFO] [1795885134.041415744] [spawner_joint_state_broadcaster]: Loaded joint_state_broadcaster
+[ros2_control_node-2] [INFO] [1795885134.043527011] [controller_manager]: Configuring controller: 'joint_state_broadcaster'
+[ros2_control_node-2] [INFO] [1795885134.043674128] [joint_state_broadcaster]: 'joints' or 'interfaces' parameter is empty. All available state interfaces will be published
+[ros2_control_node-2] [INFO] [1795885134.134773884] [controller_manager]: Activating controllers: [ joint_state_broadcaster ]
+[ros2_control_node-2] [INFO] [1795885134.136258189] [controller_manager]: Successfully switched controllers!
+[spawner-3] [INFO] [1795885134.139444500] [spawner_joint_state_broadcaster]: Configured and activated joint_state_broadcaster
+[spawner-5] [INFO] [1795885134.281323296] [spawner_upper_body_position_controller]: waiting for service /controller_manager/list_controllers to become available...
+[INFO] [spawner-3]: process has finished cleanly [pid 68]
+[ros2_control_node-2] [WARN] [1795885136.754022772] [controller_manager]: Overrun detected! The controller manager missed its desired rate of 500 Hz. The loop took 2.313172 ms (missed cycles : 2).
+[ros2_control_node-2] [INFO] [1795885137.286208266] [controller_manager]: Loading controller : 'upper_body_position_controller' of type 'position_controllers/JointGroupPositionController'
+[ros2_control_node-2] [INFO] [1795885137.286285613] [controller_manager]: Loading controller 'upper_body_position_controller'
+[ros2_control_node-2] [INFO] [1795885137.289054272] [controller_manager]: Controller 'upper_body_position_controller' node arguments: --ros-args --params-file /home/ubuntu/humanoid/install/humanoid_control/share/humanoid_control/config/controllers.yaml 
+[spawner-5] [INFO] [1795885137.311914788] [spawner_upper_body_position_controller]: Loaded upper_body_position_controller
+[ros2_control_node-2] [INFO] [1795885137.395189332] [controller_manager]: Configuring controller: 'upper_body_position_controller'
+[ros2_control_node-2] [INFO] [1795885137.396343576] [upper_body_position_controller]: configure successful
+[INFO] [spawner-5]: process has finished cleanly [pid 70]
+[landmark_bridge-9] [INFO] [1795885138.163626512] [landmark_bridge]: rx 0 acc 0 drop 0 late 0 dup 0 bad 0 | net p50 nan p99 nan ms | capture->rx p50 nan p99 nan ms
+[kinematic_base_node-12] [INFO] [1795885138.402121003] [kinematic_base_node]: base x +0.00 y +0.00 yaw +0.00; gz set_pose ok 0 fail 0
+[ros2_control_node-2] [WARN] [1795885142.347586163] [controller_manager]: Overrun detected! The controller manager missed its desired rate of 500 Hz. The loop took 3.876868 ms (missed cycles : 2).
+[landmark_bridge-9] [INFO] [1795885143.163889848] [landmark_bridge]: rx 0 acc 0 drop 0 late 0 dup 0 bad 0 | net p50 nan p99 nan ms | capture->rx p50 nan p99 nan ms
+[kinematic_base_node-12] [INFO] [1795885143.401984849] [kinematic_base_node]: base x +0.00 y +0.00 yaw +0.00; gz set_pose ok 0 fail 0
+[ros2_control_node-2] [WARN] [1795885144.002752555] [controller_manager]: Overrun detected! The controller manager missed its desired rate of 500 Hz. The loop took 3.043059 ms (missed cycles : 2).
+[ros2_control_node-2] [WARN] [1795885148.045548387] [controller_manager]: Overrun detected! The controller manager missed its desired rate of 500 Hz. The loop took 3.838374 ms (missed cycles : 2).
+[landmark_bridge-9] [INFO] [1795885148.164543666] [landmark_bridge]: rx 45 acc 45 drop 0 late 0 dup 0 bad 0 | net p50 0.2 p99 0.4 ms | capture->rx p50 0.2 p99 0.4 ms
+[kinematic_base_node-12] [INFO] [1795885148.402147150] [kinematic_base_node]: base x +0.00 y +0.00 yaw +0.00; gz set_pose ok 0 fail 0
+[ros2_control_node-2] [WARN] [1795885150.845896445] [controller_manager]: Overrun might occur, Total time : 3263.987 us (Expected < 2000.000 us) --> Read time : 600.114 us, Update time : 2591.725 us, Write time : 72.148 us
+[ros2_control_node-2] [WARN] [1795885150.846521514] [controller_manager]: Overrun detected! The controller manager missed its desired rate of 500 Hz. The loop took 4.787279 ms (missed cycles : 3).
+[ros2_control_node-2] [WARN] [1795885151.908007940] [controller_manager]: Overrun detected! The controller manager missed its desired rate of 500 Hz. The loop took 2.274112 ms (missed cycles : 2).
+[ros2_control_node-2] [WARN] [1795885152.815675319] [controller_manager]: Overrun might occur, Total time : 2284.475 us (Expected < 2000.000 us) --> Read time : 223.090 us, Update time : 2052.419 us, Write time : 8.966 us
+[landmark_bridge-9] [INFO] [1795885153.164770361] [landmark_bridge]: rx 194 acc 194 drop 0 late 0 dup 0 bad 0 | net p50 0.2 p99 0.4 ms | capture->rx p50 0.2 p99 0.4 ms
+[kinematic_base_node-12] [INFO] [1795885153.402310906] [kinematic_base_node]: base x +0.00 y +0.00 yaw +0.00; gz set_pose ok 0 fail 0
+[brain_node-11] [INFO] [1795885154.187421201] [brain_node]: text received: 'record a move called kick'
+[safety_node-8] [INFO] [1795885154.192135467] [safety_node]: mode -> teach
+[mode_manager_node-7] [INFO] [1795885154.204737295] [mode_manager]: mode = teach
+[brain_node-11] [INFO] [1795885154.207941087] [brain_node]: 'record a move called kick' -> done: Recording. Show me the move and say 'done' when you're finished. I'll save it as 'kick'.
+[ros2_control_node-2] [WARN] [1795885156.416654097] [controller_manager]: Overrun detected! The controller manager missed its desired rate of 500 Hz. The loop took 4.920138 ms (missed cycles : 3).
+[ros2_control_node-2] [WARN] [1795885156.462801885] [controller_manager]: Overrun might occur, Total time : 2947.356 us (Expected < 2000.000 us) --> Read time : 258.348 us, Update time : 2683.231 us, Write time : 5.777 us
+[landmark_bridge-9] [INFO] [1795885158.165253207] [landmark_bridge]: rx 342 acc 342 drop 0 late 0 dup 0 bad 0 | net p50 0.2 p99 1.6 ms | capture->rx p50 0.2 p99 1.6 ms
+[kinematic_base_node-12] [INFO] [1795885158.402285271] [kinematic_base_node]: base x +0.01 y -0.00 yaw -0.08; gz set_pose ok 0 fail 0
+[ros2_control_node-2] [WARN] [1795885160.591079163] [controller_manager]: Overrun might occur, Total time : 3228.353 us (Expected < 2000.000 us) --> Read time : 211.211 us, Update time : 2926.162 us, Write time : 90.980 us
+[ros2_control_node-2] [WARN] [1795885160.593285521] [controller_manager]: Overrun detected! The controller manager missed its desired rate of 500 Hz. The loop took 5.549782 ms (missed cycles : 3).
+[brain_node-11] [INFO] [1795885161.160183487] [brain_node]: text received: 'done'
+[mode_manager_node-7] [INFO] [1795885161.969106577] [mode_manager]: leaving an active mode: the safety node cancels and holds on the mode change
+[mode_manager_node-7] [INFO] [1795885161.969837040] [mode_manager]: mode = command
+[safety_node-8] [INFO] [1795885161.972352902] [safety_node]: mode -> command
+[brain_node-11] [INFO] [1795885162.003135549] [brain_node]: 'done' -> done: Saved 'kick' (2.9 s; trimmed 3.4 s still at the start, 0.7 s at the end).
+[brain_node-11] [INFO] [1795885162.069134114] [brain_node]: text received: 'list moves'
+[brain_node-11] [INFO] [1795885162.069612730] [brain_node]: teach save diagnostics 'kick': trimmed [3.4465863704681396, 0.7049956321716309], first moving ['left_shoulder_pitch_joint', 0.0], last moving ['right_knee_joint', 0.01863765538107353]
+[brain_node-11] [INFO] [1795885162.115090797] [brain_node]: 'list moves' -> info: Built-in: wave, clap, bow, point, raise arms, dance. Your moves: 'kick'.
+[brain_node-11] [INFO] [1795885162.125051090] [brain_node]: text received: 'play kick'
+[ros2_control_node-2] [WARN] [1795885162.970756954] [controller_manager]: Overrun detected! The controller manager missed its desired rate of 500 Hz. The loop took 3.023771 ms (missed cycles : 2).
+[landmark_bridge-9] [INFO] [1795885163.164447366] [landmark_bridge]: rx 491 acc 491 drop 0 late 0 dup 0 bad 0 | net p50 0.2 p99 1.3 ms | capture->rx p50 0.2 p99 1.3 ms
+[kinematic_base_node-12] [INFO] [1795885163.402053850] [kinematic_base_node]: base x +0.01 y +0.15 yaw +0.00; gz set_pose ok 0 fail 0
+[safety_node-8] [INFO] [1795885163.687967855] [safety_node]: brain trajectory received (task:1, 36 channels)
+[brain_node-11] [INFO] [1795885163.716510508] [brain_node]: task 1 published (36 channels, 86 points)
+[ros2_control_node-2] [WARN] [1795885163.918191873] [controller_manager]: Overrun might occur, Total time : 2370.037 us (Expected < 2000.000 us) --> Read time : 260.630 us, Update time : 2103.977 us, Write time : 5.430 us
+[ros2_control_node-2] [WARN] [1795885164.769783056] [controller_manager]: Overrun detected! The controller manager missed its desired rate of 500 Hz. The loop took 2.049630 ms (missed cycles : 2).
+[brain_node-11] [INFO] [1795885166.850893141] [brain_node]: 'play kick' -> done: I played 'kick'.
+[brain_node-11] [INFO] [1795885166.864611666] [brain_node]: text received: 'rename kick to big kick'
+[brain_node-11] [INFO] [1795885166.983003023] [brain_node]: 'rename kick to big kick' -> done: Renamed 'kick' to 'big kick'.
+[brain_node-11] [INFO] [1795885167.079027674] [brain_node]: text received: 'list moves'
+[brain_node-11] [INFO] [1795885167.174078473] [brain_node]: 'list moves' -> info: Built-in: wave, clap, bow, point, raise arms, dance. Your moves: 'big kick'.
+[brain_node-11] [INFO] [1795885167.183358167] [brain_node]: text received: 'record a move called deep kick'
+[mode_manager_node-7] [INFO] [1795885167.184932495] [mode_manager]: leaving an active mode: the safety node cancels and holds on the mode change
+[mode_manager_node-7] [INFO] [1795885167.185503588] [mode_manager]: mode = teach
+[safety_node-8] [INFO] [1795885167.192466200] [safety_node]: mode -> teach
+[brain_node-11] [INFO] [1795885167.279553357] [brain_node]: 'record a move called deep kick' -> done: Recording. Show me the move and say 'done' when you're finished. I'll save it as 'deep kick'.
+[landmark_bridge-9] [INFO] [1795885168.164514845] [landmark_bridge]: rx 640 acc 640 drop 0 late 0 dup 0 bad 0 | net p50 0.2 p99 1.5 ms | capture->rx p50 0.2 p99 1.5 ms
+[kinematic_base_node-12] [INFO] [1795885168.402360572] [kinematic_base_node]: base x +0.01 y +0.15 yaw +0.00; gz set_pose ok 0 fail 0
+[ros2_control_node-2] [WARN] [1795885168.670071409] [controller_manager]: Overrun detected! The controller manager missed its desired rate of 500 Hz. The loop took 4.337917 ms (missed cycles : 3).
+[ros2_control_node-2] [WARN] [1795885172.226141508] [controller_manager]: Overrun detected! The controller manager missed its desired rate of 500 Hz. The loop took 4.407991 ms (missed cycles : 3).
+[ros2_control_node-2] [WARN] [1795885172.285202270] [controller_manager]: Overrun might occur, Total time : 3168.945 us (Expected < 2000.000 us) --> Read time : 293.067 us, Update time : 2868.256 us, Write time : 7.622 us
+[landmark_bridge-9] [INFO] [1795885173.165729501] [landmark_bridge]: rx 788 acc 788 drop 0 late 0 dup 0 bad 0 | net p50 0.2 p99 1.9 ms | capture->rx p50 0.2 p99 1.9 ms
+[kinematic_base_node-12] [INFO] [1795885173.402495887] [kinematic_base_node]: base x +0.02 y +0.30 yaw +0.00; gz set_pose ok 0 fail 0
+[brain_node-11] [INFO] [1795885174.323666033] [brain_node]: text received: 'done'
+[ros2_control_node-2] [WARN] [1795885174.876752852] [controller_manager]: Overrun detected! The controller manager missed its desired rate of 500 Hz. The loop took 3.018873 ms (missed cycles : 2).
+[ros2_control_node-2] [WARN] [1795885175.911709208] [controller_manager]: Overrun might occur, Total time : 3870.954 us (Expected < 2000.000 us) --> Read time : 255.451 us, Update time : 3607.201 us, Write time : 8.302 us
+[ros2_control_node-2] [WARN] [1795885175.911811051] [controller_manager]: Overrun detected! The controller manager missed its desired rate of 500 Hz. The loop took 4.077765 ms (missed cycles : 3).
+[robot_state_publisher-1] [WARN] [1795885178.112127751] [robot_state_publisher]: Moved backwards in time, re-publishing joint transforms!
+[landmark_bridge-9] [INFO] [1795885178.164496155] [landmark_bridge]: rx 935 acc 935 drop 0 late 0 dup 0 bad 0 | net p50 0.2 p99 1.8 ms | capture->rx p50 0.2 p99 1.8 ms
+[kinematic_base_node-12] [INFO] [1795885178.402311330] [kinematic_base_node]: base x +0.02 y +0.29 yaw +0.00; gz set_pose ok 0 fail 0
+[ros2_control_node-2] [WARN] [1795885180.772380321] [controller_manager]: Overrun detected! The controller manager missed its desired rate of 500 Hz. The loop took 3.644918 ms (missed cycles : 2).
+[ros2_control_node-2] [WARN] [1795885180.791177297] [controller_manager]: Overrun might occur, Total time : 10377.825 us (Expected < 2000.000 us) --> Read time : 484.635 us, Update time : 9881.725 us, Write time : 11.465 us
+[ros2_control_node-2] [WARN] [1795885182.243040400] [controller_manager]: Overrun detected! The controller manager missed its desired rate of 500 Hz. The loop took 4.305857 ms (missed cycles : 3).
+[mode_manager_node-7] [INFO] [1795885182.850335572] [mode_manager]: leaving an active mode: the safety node cancels and holds on the mode change
+[mode_manager_node-7] [INFO] [1795885182.850987298] [mode_manager]: mode = command
+[safety_node-8] [INFO] [1795885182.852144768] [safety_node]: mode -> command
+[brain_node-11] [INFO] [1795885182.937793835] [brain_node]: 'done' -> refused: I won't save 'deep kick': left knee reaches 2.37 rad, above its limit 2.30 (joint limit). Nothing was saved.
+[brain_node-11] [INFO] [1795885182.992891823] [brain_node]: text received: 'list moves'
+[brain_node-11] [INFO] [1795885183.124121928] [brain_node]: text received: 'play big kick'
+[brain_node-11] [INFO] [1795885183.126925918] [brain_node]: 'list moves' -> info: Built-in: wave, clap, bow, point, raise arms, dance. Your moves: 'big kick'.
+[landmark_bridge-9] [INFO] [1795885183.165735903] [landmark_bridge]: rx 1084 acc 1084 drop 0 late 0 dup 0 bad 0 | net p50 0.2 p99 1.5 ms | capture->rx p50 0.2 p99 1.5 ms
+[ros2_control_node-2] [WARN] [1795885183.271885090] [controller_manager]: Overrun might occur, Total time : 2149.989 us (Expected < 2000.000 us) --> Read time : 1434.030 us, Update time : 706.329 us, Write time : 9.630 us
+[ros2_control_node-2] [WARN] [1795885183.272001805] [controller_manager]: Overrun detected! The controller manager missed its desired rate of 500 Hz. The loop took 3.266588 ms (missed cycles : 2).
+[kinematic_base_node-12] [INFO] [1795885183.402738568] [kinematic_base_node]: base x +0.02 y +0.29 yaw +0.00; gz set_pose ok 0 fail 0
+[safety_node-8] [INFO] [1795885185.316651884] [safety_node]: brain trajectory received (task:2, 36 channels)
+[ros2_control_node-2] [WARN] [1795885185.374212648] [controller_manager]: Overrun might occur, Total time : 2720.682 us (Expected < 2000.000 us) --> Read time : 223.873 us, Update time : 2489.217 us, Write time : 7.592 us
+[ros2_control_node-2] [WARN] [1795885185.374460977] [controller_manager]: Overrun detected! The controller manager missed its desired rate of 500 Hz. The loop took 9.725863 ms (missed cycles : 5).
+[brain_node-11] [INFO] [1795885185.401353716] [brain_node]: task 2 published (36 channels, 86 points)
+[mode_manager_node-7] [INFO] [1795885185.537874857] [mode_manager]: stop -> mode idle
+[safety_node-8] [WARN] [1795885185.538890126] [safety_node]: STOP: holding measured pose until a new mode is set
+[brain_node-11] [INFO] [1795885185.633660861] [brain_node]: 'play big kick' -> failed: I started playing 'big kick' but had to stop: stopped.
+[ros2_control_node-2] [WARN] [1795885186.829371148] [controller_manager]: Overrun might occur, Total time : 6435.795 us (Expected < 2000.000 us) --> Read time : 3241.031 us, Update time : 3186.564 us, Write time : 8.200 us
+[ros2_control_node-2] [WARN] [1795885186.830770543] [controller_manager]: Overrun detected! The controller manager missed its desired rate of 500 Hz. The loop took 8.034380 ms (missed cycles : 5).
+[brain_node-11] [INFO] [1795885187.622184732] [brain_node]: text received: 'command mode'
+[mode_manager_node-7] [INFO] [1795885187.624324649] [mode_manager]: mode = command
+[safety_node-8] [INFO] [1795885187.632052962] [safety_node]: mode -> command
+[brain_node-11] [INFO] [1795885187.671202052] [brain_node]: 'command mode' -> done: Command mode. I'm listening for commands.
+[brain_node-11] [INFO] [1795885187.672753319] [brain_node]: text received: 'delete big kick'
+[brain_node-11] [INFO] [1795885187.754932859] [brain_node]: 'delete big kick' -> done: Deleted 'big kick'.
+[landmark_bridge-9] [INFO] [1795885188.164444444] [landmark_bridge]: rx 1217 acc 1217 drop 0 late 0 dup 0 bad 0 | net p50 0.2 p99 1.4 ms | capture->rx p50 0.2 p99 1.4 ms
+[landmark_bridge-9] [WARN] [1795885188.214017407] [landmark_bridge]: landmark stream stale -> published valid=false
+[kinematic_base_node-12] [INFO] [1795885188.402377199] [kinematic_base_node]: base x +0.02 y +0.29 yaw +0.00; gz set_pose ok 0 fail 0

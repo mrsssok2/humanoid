@@ -266,3 +266,35 @@ Run 2 details:
 - **Clip 2.7 s (FAIL against 1.6–2.6 s).** Cause confirmed: the leg low-pass tail keeps the trailing knee above 0.05 rad/s for ~0.44 s (diagnostics: last moving `right_knee_joint` 0.057 rad/s). Not fixed yet.
 
 **Mock teach check after the fixes: 7/8**, the only FAIL being `saved` (2.7 s). Brain text→trajectory latency is ~0.75 s in the container; not profiled.
+
+**INC-0035 attempts (2026-11-28, 22:15–22:35, mock; `saved` still FAIL, threshold unchanged):**
+
+| run | change | clip | last moving at the end |
+|---|---|---|---|
+| 5 | stillness relative to the channel's peak | — (host test only) | — |
+| 6 | trim on the leg signal with the 0.12 s low-pass inverted (x + τ dx/dt) | 2.9 s | `right_knee_joint` |
+| 7 | teach records the RAW leg angles (`/humanoid/legs/raw`), no inversion | 5.3 s, slowed to 50 % (≈2.65 s unslowed) | `base_y` 0.035 m/s |
+
+- **Run 5:** the relative stillness test cannot meet 0.15 s, because the settle starts at the peak speed.
+- **Run 6:** the exact inverse works on the host test, but on ROS data it stays "moving". My unverified hypothesis is timestamp jitter amplified by the derivative.
+- **Run 7:**
+  - The raw legs exceed a speed cap, so save slows the clip.
+  - The end tail is now the base, which follows the robot's measured legs. That the measured-leg lag causes it is a hypothesis.
+  - Kept: raw recording is the faithful copy, and the slowed playback is honest.
+
+**Open questions:** whether the base should also be recorded from the operator side, and whether the synthetic demo step (0.5 s per foot) is faster than the leg caps allow.
+
+## Voice intents (mock LLM): one grammar for all modes
+
+- **`tools.intent_schema()`:** a `oneOf` over every tool with its own argument schema, plus a clarifying reply. It is the JSON grammar for constrained decoding (Ollama `format`); `validate_call` still checks every call.
+- **New `walk_mode` {on}:**
+  - flags: needs `camera_walk_kinematic` or `camera_full_body`;
+  - router phrases: "walk mode on/off", "enable/disable walking", "walking on/off";
+  - ROS: the brain publishes `/humanoid/walk/enable_request`, and the safety node answers on the latched `/humanoid/walk/enabled`. With walking off, the base velocity is blocked, and in full body the base xy holds while height and orientation still follow.
+  - The reply comes only after confirmation.
+- **Tests** (`test_voice_intents.py`, 21 tests):
+  - copy me, record / play / list / rename / delete, wave / dance, walk on / off through the FakeLLM;
+  - stop never reaches the LLM (5 phrasings);
+  - bad plans execute nothing: no JSON, unknown tool, bad enum or type, > 4 calls;
+  - LLM down falls back to the router.
+- **Not tested:** walk on/off in a running ROS stack, and a real Ollama model (tomorrow under the lock).

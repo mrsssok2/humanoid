@@ -60,8 +60,16 @@ class BrainNode(Node):
         # full-body emulator: legs + gated base pose are recorded with the upper body in teach mode
         self.create_subscription(JointState, "/humanoid/legs/target",
                                  lambda m: self.robot.on_legs(dict(zip(m.name, m.position))), 10, callback_group=cg)
+        self.create_subscription(JointState, "/humanoid/legs/raw",
+                                 lambda m: self.robot.on_legs(dict(zip(m.name, m.position)), raw=True), 10, callback_group=cg)
         from geometry_msgs.msg import PoseStamped
         self.create_subscription(PoseStamped, "/humanoid/base/pose_cmd", self._on_base_pose, 10, callback_group=cg)
+        # walking on / off: request to the safety node, its latched confirmation back
+        from std_msgs.msg import Bool
+        self.p_walk = self.create_publisher(Bool, "/humanoid/walk/enable_request", 10)
+        self.robot._pub_walk = lambda on: self.p_walk.publish(Bool(data=bool(on)))
+        self.create_subscription(Bool, "/humanoid/walk/enabled", lambda m: self.robot.on_walk_enabled(m.data), LATCHED,
+                                 callback_group=cg)
         self.q: queue.Queue = queue.Queue()
         threading.Thread(target=self._worker, daemon=True).start()
         self.get_logger().info("brain node up (rule router, no LLM)")

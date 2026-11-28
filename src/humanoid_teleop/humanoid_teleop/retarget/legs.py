@@ -164,6 +164,7 @@ class LegFollower:
     def __init__(self, cfg: LegsConfig):
         self.cfg = cfg
         self.offset, self._calib, self.out, self._t = None, [], None, None
+        self.raw: dict = {}                      # last pre-filter targets (neutral removed), held per leg
 
     def _raw(self, pose_mp, vis, R):
         if pose_mp is None:
@@ -206,6 +207,7 @@ class LegFollower:
         for side, a in raw.items():
             for n, v in a.items():
                 tgt = v - self.offset[n]
+                self.raw[n] = tgt
                 y = self.out[n] + k * (tgt - self.out[n])
                 self.out[n] = tgt if abs(y - tgt) < 1e-6 else y
         return LegState(dict(self.out), valid, "active")

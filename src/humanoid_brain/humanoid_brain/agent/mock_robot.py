@@ -23,6 +23,7 @@ class MockRobot:
         self.events: list[dict] = []
         self.stops = 0
         self.recorder: ClipRecorder | None = None
+        self.walk_enabled, self.confirm_walk = None, True      # None = unknown / not available until confirmed
         self._fault = None
         self._task = None
 
@@ -80,6 +81,12 @@ class MockRobot:
     def _finish(self, task, status, reason):
         task["status"], task["reason"] = status, reason
         self.events.append({"type": "task_finished", "id": task["id"], "status": status, "reason": reason, "t": self.t})
+
+    def set_walk(self, on: bool) -> bool:
+        """Walking on / off; confirm_walk False simulates a robot that does not confirm."""
+        if self.confirm_walk:
+            self.walk_enabled = bool(on)
+        return self.confirm_walk and self.walk_enabled == bool(on)
 
     def inject_fault(self, reason: str, at_fraction: float = 0.5):
         self._fault = (reason, at_fraction)

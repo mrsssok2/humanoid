@@ -1,0 +1,23 @@
+ Container humanoid_teach_check Creating 
+ Container humanoid_teach_check Created 
+  > 'record a move called kick' -> [done] Recording. Show me the move and say 'done' when you're finished. I'll save it as 'kick'.
+PASS record_starts: Recording. Show me the move and say 'done' when you're finished. I'll save it as 'kick'.
+  > 'done' -> [done] Saved 'kick' (5.3 s; trimmed 3.6 s still at the start, 0.7 s at the end; slowed to 50 % to stay under the speed limits).
+FAIL saved: Saved 'kick' (5.3 s; trimmed 3.6 s still at the start, 0.7 s at the end; slowed to 50 % to stay under the speed limits).
+  > 'list moves' -> [info] Built-in: wave, clap, bow, point, raise arms, dance. Your moves: 'kick'.
+PASS listed: Built-in: wave, clap, bow, point, raise arms, dance. Your moves: 'kick'.
+  > 'play kick' -> [done] I played 'kick'.
+PASS played: {'reply': "I played 'kick'.", 'left_knee_max': 1.3062005324634742, 'base_dy': 0.16613047612423232}
+  > 'rename kick to big kick' -> [done] Renamed 'kick' to 'big kick'.
+  > 'list moves' -> [info] Built-in: wave, clap, bow, point, raise arms, dance. Your moves: 'big kick'.
+PASS renamed: Renamed 'kick' to 'big kick'.
+  > 'record a move called deep kick' -> [done] Recording. Show me the move and say 'done' when you're finished. I'll save it as 'deep kick'.
+  > 'done' -> [refused] I won't save 'deep kick': left knee reaches 2.58 rad, above its limit 2.30 (joint limit). Nothing was saved.
+  > 'list moves' -> [info] Built-in: wave, clap, bow, point, raise arms, dance. Your moves: 'big kick'.
+PASS unsafe_refused: I won't save 'deep kick': left knee reaches 2.58 rad, above its limit 2.30 (joint limit). Nothing was saved.
+PASS stop_during_play: {'moving_when_stopped': True, 'text_to_motion_s': 0.9212219715118408, 'max_leg_speed_after': 5.8173224806637006e-08, 'reply': "I started playing 'big kick' but had to stop: stopped."}
+  > 'command mode' -> [done] Command mode. I'm listening for commands.
+  > 'delete big kick' -> [done] Deleted 'big kick'.
+PASS deleted: Deleted 'big kick'.
+FAIL teach (7/8)
+

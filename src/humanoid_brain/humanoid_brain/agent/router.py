@@ -48,6 +48,14 @@ def route(text: str, ctx) -> list[dict] | None:
     if m:
         return C("teach_delete", name=_name(m.group(3)))
 
+    # ---- walking on / off (base motion of the kinematic walk / full-body emulator)
+    m = re.search(r"^(?:turn\s+)?(?:walk(?:ing)?(?:\s+mode)?\s+(on|off)|(?:turn\s+)?(?:walking|walk mode)\s+(on|off))$", t)
+    if m:
+        return C("walk_mode", on=(m.group(1) or m.group(2)) == "on")
+    m = re.search(r"^(enable|disable|start|allow)\s+walking$", t)
+    if m:
+        return C("walk_mode", on=m.group(1) != "disable")
+
     # ---- modes
     if re.search(r"\b(camera mode|copy me|follow me|mirror me|do what i do|imitate me)\b", t):
         return C("switch_mode", mode="camera")

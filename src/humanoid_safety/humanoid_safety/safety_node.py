@@ -103,6 +103,11 @@ class SafetyNode(Node):
             self.get_logger().info("leg gate on (KINEMATIC leg animation)")
         self.full = bool(fl.get("camera_full_body", False))
         self.fb_task = None                                   # running full-body teach clip (legs / base parts)
+        from std_msgs.msg import Bool
+        self.walk_on = True                                   # walk_mode: base motion from the operator on / off
+        self.walk_on_pub = self.create_publisher(Bool, "/humanoid/walk/enabled", LATCHED)
+        self.create_subscription(Bool, "/humanoid/walk/enable_request", self._on_walk_request, 10)
+        self.walk_on_pub.publish(Bool(data=self.walk_on))
         self.pose_req, self.pose_req_t, self.pose_counts = None, None, Counter()
         if self.full:
             self.declare_parameter("stand_z", 0.81)
@@ -136,6 +141,14 @@ class SafetyNode(Node):
     def _hold(self):
         self._send(UPPER_BODY_JOINTS, [([self.measured[n] for n in UPPER_BODY_JOINTS], 0.2)])
         self.cmd = dict(self.measured)
+
+    def _on_walk_request(self, m):
+        from std_msgs.msg import Bool
+        self.walk_on = bool(m.data)
+        if not self.walk_on:
+            self.walk_req, self.walk_req_t = None, None
+        self.walk_on_pub.publish(Bool(data=self.walk_on))
+        self.get_logger().info(f"walking {'on' if self.walk_on else 'off'}")
 
     def _fb_sample(self, now):
         """Leg targets and base pose request of the running full-body clip at task time (held before / after)."""
@@ -356,7 +369,8 @@ class SafetyNode(Node):
         if self.walk:
             if d.stop:
                 self.walk_req, self.walk_req_t = None, None
-            out = self.base_gate.step(self.walk_req, self.walk_req_t, now, not self.stopped and self.mode == "camera")
+            out = self.base_gate.step(self.walk_req, self.walk_req_t, now,
+                                      not self.stopped and self.mode == "camera" and self.walk_on)
             self.walk_counts[out.status] += 1
             self._publish_base(out.v)
         follow = not self.stopped and self.mode in ("camera", "teach")          # operator drives legs / base
@@ -368,7 +382,10 @@ class SafetyNode(Node):
             if playing and fb_pose is not None:
                 po = self.pose_gate.step(fb_pose, now, now, True)
             else:
-                po = self.pose_gate.step(self._full_body_pose(now), self.pose_req_t, now, follow)
+                req = self._full_body_pose(now)
+                if req is not None and not self.walk_on:          # walking off: base xy stays, the rest follows
+                    req = (*self.pose_gate.last[:2], *req[2:])
+                po = self.pose_gate.step(req, self.pose_req_t, now, follow)
             self.pose_counts[po.status] += 1
             self._send_pose(po.pose)
         if self.legs and len(self.leg_measured) == len(self.leg_names):

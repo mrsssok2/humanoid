@@ -38,6 +38,8 @@ TOOLS: dict[str, dict] = {
                                     "required": ["name", "new_name"]}},
     "teach_delete": {"description": "Delete a saved move.",
                      "parameters": {"type": "object", "properties": {"name": _NAME}, "required": ["name"]}},
+    "walk_mode": {"description": "Turn walking (base motion from the operator's steps / hips) on or off.",
+                  "parameters": {"type": "object", "properties": {"on": {"type": "boolean"}}, "required": ["on"]}},
     "stop": {"description": "Stop all motion immediately.", "parameters": {"type": "object", "properties": {}}},
 }
 
@@ -133,3 +135,15 @@ def validate_call(call: Any, ctx) -> tuple[dict | None, list[str]]:
                     return None, [f"mask: {keep} has no joints in this motion"]
         args["args"] = a
     return {"tool": tool, "args": args}, []
+
+
+def intent_schema() -> dict:
+    """One JSON grammar for every mode (constrained decoding, e.g. Ollama `format`): a plan of <= 4 calls, each exactly
+    one tool with ITS argument schema, or a clarifying reply. The validator (validate_call) still checks every call."""
+    variants = [{"type": "object", "properties": {"tool": {"const": name}, "args": spec["parameters"]},
+                 "required": ["tool", "args"]} for name, spec in TOOLS.items()]
+    return {"oneOf": [
+        {"type": "object", "properties": {"calls": {"type": "array", "minItems": 1, "maxItems": 4,
+                                                    "items": {"oneOf": variants}}}, "required": ["calls"]},
+        {"type": "object", "properties": {"reply": {"type": "string"}}, "required": ["reply"]},
+    ]}

@@ -67,6 +67,7 @@ class TeleopNode(Node):
             self.R0, self.anchor0 = None, None
             self._ori, self._ori_t = (0.0, 0.0), None
             self.legs_pub = self.create_publisher(JointState, "/humanoid/legs/target", 5)
+            self.legs_raw_pub = self.create_publisher(JointState, "/humanoid/legs/raw", 5)   # teach recording
             self.pose_req_pub = self.create_publisher(PoseStamped, "/humanoid/base/pose_request", 5)
             self.get_logger().info("camera_full_body v2: KINEMATIC full-body emulator (legs; base from the FEET; pelvis "
                                    "yaw/roll on the base; waist = chest vs pelvis; jump/squat height)")
@@ -161,6 +162,11 @@ class TeleopNode(Node):
         lm.header.stamp = m.header.stamp
         lm.name, lm.position = list(ls.q), [float(v) for v in ls.q.values()]
         self.legs_pub.publish(lm)
+        if len(self.legs.raw) == len(ls.q):
+            lr = JointState()
+            lr.header.stamp = m.header.stamp
+            lr.name, lr.position = list(self.legs.raw), [float(v) for v in self.legs.raw.values()]
+            self.legs_raw_pub.publish(lr)
         pr = PoseStamped()
         pr.header.stamp, pr.header.frame_id = m.header.stamp, "walk_odom"
         # x, y unused: the safety node takes the base xy / floor height from the foot lock on the MEASURED legs

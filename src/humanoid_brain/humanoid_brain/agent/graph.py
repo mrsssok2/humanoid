@@ -20,7 +20,7 @@ from .llm import LLM
 from .mock_robot import MockRobot
 from .tools import TOOLS
 
-SYSTEM = ("You control a humanoid robot's upper body. Reply with ONE JSON object: {\"calls\": [...]} using only "
+SYSTEM = ("You control a humanoid robot (whole body; camera, command, teach and walking modes). Reply with ONE JSON object: {\"calls\": [...]} using only "
           "the given tools, or {\"reply\": \"...\"} to ask a question. Never invent motion names.")
 FLAG_FOR = {"play_motion": "command_mode", "edit_motion": "voice_editing", "teach_play": "command_mode",
             "teach_start": "teach_mode", "teach_save": "teach_mode", "teach_list": "teach_mode", "teach_delete": "teach_mode",
@@ -152,6 +152,9 @@ class Agent:
 
     # ------------------------------------------------------------------ tools
     def _flag_off(self, tool, args):
+        if tool == "walk_mode":
+            ok = self.flags.get("camera_walk_kinematic", False) or self.flags.get("camera_full_body", False)
+            return None if ok else "camera_walk_kinematic / camera_full_body"
         flag = MODE_FLAG.get(args.get("mode")) if tool == "switch_mode" else FLAG_FOR.get(tool)
         return flag if flag and not self.flags.get(flag, False) else None
 
@@ -295,7 +298,8 @@ class Agent:
         from humanoid_safety.full_body_clip import check_full_body
         from ..motion.teach import process_recording
         try:
-            clip = process_recording(rec.to_clip(meta={"source": "teach"}))
+            raw = bool(getattr(self.robot, "raw_legs", False))     # raw legs recorded: nothing to undo
+            clip = process_recording(rec.to_clip(meta={"source": "teach"}), leg_tau_s=0.0 if raw else None)
         except ValueError:
             return "clarify", "I didn't see enough of the move to save it (no motion). Try again.", None
         if self.library.exists(name):
@@ -327,6 +331,12 @@ class Agent:
         builtin = ", ".join(n.replace("_", " ") for n in BUILTIN_MOTIONS)
         mine = ", ".join(f"'{n}'" for n in names) if names else "none yet"
         return "info", f"Built-in: {builtin}. Your moves: {mine}.", None
+
+    def _t_walk_mode(self, args, wait):
+        on = bool(args["on"])
+        if not self.robot.set_walk(on):
+            return "failed", f"I asked to turn walking {'on' if on else 'off'}, but the robot didn't confirm.", None
+        return "done", "Walking on." if on else "Walking off.", None
 
     def _t_teach_rename(self, args, wait):
         from ..motion import ClipNotFound, InvalidName

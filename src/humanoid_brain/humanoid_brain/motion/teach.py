@@ -9,11 +9,35 @@ from humanoid_common.clip import Clip
 _BASE_LIN = ("base_x", "base_y", "base_z")
 
 
-def _moving(clip: Clip, still_rad_s, still_m_s):
+def _leg_tau():
+    try:
+        from humanoid_teleop.retarget.legs import load_legs_config
+        return load_legs_config().tau_s
+    except Exception:  # noqa: BLE001
+        return 0.0
+
+
+def _unfiltered(clip: Clip, tau):
+    """Leg channels with the teleop first-order low-pass undone (x + tau dx/dt): an exponential settle becomes still
+    (INC-0035: trailing knee 0.057 rad/s 0.4 s after the demo kept the clip 'moving')."""
+    q = clip.positions.copy()
+    if tau > 0 and clip.n_frames > 2:
+        for j, n in enumerate(clip.joint_names):
+            if "hip" in n or "knee" in n or "ankle" in n:
+                q[:, j] = q[:, j] + tau * np.gradient(q[:, j], clip.times)
+    return q
+
+
+def _moving(clip: Clip, still_rad_s, still_m_s, still_fraction=0.0, leg_tau_s=None):
+    """Frame i moving if some channel (legs: unfiltered, see _unfiltered) is faster than its threshold
+    (max(absolute, still_fraction x its peak speed); still_fraction 0 = absolute only)."""
     dt = np.diff(clip.times)
-    v = np.abs(np.diff(clip.positions, axis=0)) / dt[:, None]
+    tau = _leg_tau() if leg_tau_s is None else leg_tau_s
+    v = np.abs(np.diff(_unfiltered(clip, tau), axis=0)) / dt[:, None]
     lin = np.array([n in _BASE_LIN for n in clip.joint_names])
-    return ((v[:, ~lin] > still_rad_s).any(axis=1)) | ((v[:, lin] > still_m_s).any(axis=1) if lin.any() else False)
+    thr = np.where(lin, still_m_s, still_rad_s)
+    thr = np.maximum(thr, still_fraction * v.max(axis=0))
+    return (v > thr).any(axis=1)
 
 
 def _smooth(x, w):
@@ -26,8 +50,9 @@ def _smooth(x, w):
     return np.column_stack([np.convolve(xp[:, j], k, mode="valid") for j in range(x.shape[1])])
 
 
-def process_recording(clip: Clip, still_rad_s: float = 0.05, still_m_s: float = 0.02, smooth_s: float = 0.1) -> Clip:
-    mv = _moving(clip, still_rad_s, still_m_s)
+def process_recording(clip: Clip, still_rad_s: float = 0.05, still_m_s: float = 0.02, smooth_s: float = 0.1,
+                      still_fraction: float = 0.0, leg_tau_s: float | None = None) -> Clip:
+    mv = _moving(clip, still_rad_s, still_m_s, still_fraction, leg_tau_s)
     if mv.sum() < 2:
         raise ValueError("no motion in the recording")
     first, last = int(np.argmax(mv)), int(len(mv) - 1 - np.argmax(mv[::-1])) + 1      # frame indices

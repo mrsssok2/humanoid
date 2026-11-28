@@ -21,8 +21,10 @@ from ..safety import UPPER_BODY_JOINTS
 
 class RosRobot:
     def __init__(self, publish_traj, publish_stop, publish_mode, confirm_timeout_s: float = 3.0, clock=time.monotonic,
-                 motion_clock=None, wall_backstop_factor: float = 4.0):
+                 motion_clock=None, wall_backstop_factor: float = 4.0, publish_walk=None):
         self._pub_traj, self._pub_stop, self._pub_mode = publish_traj, publish_stop, publish_mode
+        self._pub_walk, self.walk_enabled = publish_walk, None
+        self.raw_legs = False
         self.confirm_timeout_s, self.clock = confirm_timeout_s, clock
         self.motion_clock = motion_clock or clock
         self.wall_backstop_factor = wall_backstop_factor
@@ -86,12 +88,33 @@ class RosRobot:
                 self._cv.wait(timeout=0.05)
             return self.mode == mode
 
+    def set_walk(self, on: bool) -> bool:
+        """Ask the safety node to turn walking on / off; True only once its latched /humanoid/walk/enabled agrees."""
+        if self._pub_walk is None:
+            return False
+        self._pub_walk(bool(on))
+        deadline = self.clock() + self.confirm_timeout_s
+        with self._cv:
+            while self.walk_enabled != bool(on) and self.clock() < deadline:
+                self._cv.wait(timeout=0.05)
+            return self.walk_enabled == bool(on)
+
+    def on_walk_enabled(self, on: bool):
+        with self._cv:
+            self.walk_enabled = bool(on)
+            self._cv.notify_all()
+
     def start_recording(self):
         from humanoid_safety.full_body_clip import FULL_BODY_JOINTS
         self.recorder = ClipRecorder(list(FULL_BODY_JOINTS))
 
-    def on_legs(self, joints: dict):
-        """Full-body emulator leg targets (/humanoid/legs/target), recorded with the upper body in teach mode."""
+    def on_legs(self, joints: dict, raw: bool = False):
+        """Leg angles recorded with the upper body in teach mode: the RAW pre-filter ones (/humanoid/legs/raw) when
+        teleop sends them, else the filtered targets (/humanoid/legs/target)."""
+        if raw:
+            self.raw_legs = True
+        elif self.raw_legs:
+            return
         self.body.update({k: float(v) for k, v in joints.items() if k in self.body})
 
     def on_base_pose(self, x, y, z, roll, yaw):
