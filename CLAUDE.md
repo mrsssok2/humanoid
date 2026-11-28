@@ -20,6 +20,10 @@
 9. **Incident log.** Whenever a root cause is found, append a record to `docs/incidents/incidents.jsonl`:
    {id, date, robot, symptom, logs (paths), root_cause, evidence (exact log lines / timestamps), fix_commit, test_added};
    evidence "partial: ..." when logs are missing. See docs/incidents/README.md.
+10. **Process control.** Never use pkill / killall / kill with broad patterns. Only kill exact PIDs you started
+   yourself and have just verified with `ps -o pid,ppid,etime,cmd -p PID`. Never touch processes of another project,
+   an overnight run, or the GPU lock holder (`scripts/gpu_lock.sh status`); stop our sessions by their own PID / container
+   name (`docker rm -f humanoid_*` only for containers we started).
 7. **Licences:** Unitree descriptions are BSD-3 (keep `LICENSE` + attribution). HumanML3D / AMASS and models
    trained on them (T2M-GPT, MoMask) are **research / non-commercial only** — never ship them in a
    commercial build, never commit their data or weights. Meshes are fetched by
