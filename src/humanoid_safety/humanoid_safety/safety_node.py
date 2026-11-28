@@ -39,6 +39,7 @@ from trajectory_msgs.msg import JointTrajectory, JointTrajectoryPoint
 from humanoid_safety.arbiter import TickInbox
 from humanoid_safety.base_gate import BaseVelocityGate
 from humanoid_safety.base_pose_gate import BasePoseGate
+from humanoid_safety.full_body_clip import check_full_body, split
 from humanoid_safety.leg_gate import LegGate
 from humanoid_safety.config import DEFAULT_SAFETY_CONFIG, load_safety_config
 from humanoid_safety.convert import clip_to_points, points_to_clip, sec_to_duration
@@ -101,6 +102,7 @@ class SafetyNode(Node):
             self.create_subscription(JointState, "/humanoid/legs/target", self._on_legs, 5)
             self.get_logger().info("leg gate on (KINEMATIC leg animation)")
         self.full = bool(fl.get("camera_full_body", False))
+        self.fb_task = None                                   # running full-body teach clip (legs / base parts)
         self.pose_req, self.pose_req_t, self.pose_counts = None, None, Counter()
         if self.full:
             self.declare_parameter("stand_z", 0.81)
@@ -135,11 +137,25 @@ class SafetyNode(Node):
         self._send(UPPER_BODY_JOINTS, [([self.measured[n] for n in UPPER_BODY_JOINTS], 0.2)])
         self.cmd = dict(self.measured)
 
+    def _fb_sample(self, now):
+        """Leg targets and base pose request of the running full-body clip at task time (held before / after)."""
+        fb = self.fb_task
+        tau = max(0.0, now - fb["t0"])
+        legs = None if fb["legs"] is None else dict(zip(fb["legs"].joint_names, map(float, fb["legs"].sample(tau))))
+        pose = None
+        if fb["base"] is not None:
+            b = dict(zip(fb["base"].joint_names, map(float, fb["base"].sample(tau))))
+            last = self.pose_gate.last if self.full else (0.0, 0.0, 0.81, 0.0, 0.0)
+            pose = (fb["xy0"][0] + b.get("base_x", 0.0), fb["xy0"][1] + b.get("base_y", 0.0), b.get("base_z", last[2]),
+                    b.get("base_roll", 0.0), b.get("base_yaw", 0.0))
+        return legs, pose
+
     def _cancel_task(self, reason):
         if self.tracker is not None and self.tracker.status == "running":
             self.tracker.cancel()
             self._event(self.task_id, "cancelled", reason)
         self.tracker = None
+        self.fb_task = None
 
     # ------------------------------------------------------------------ callbacks
     def _on_js(self, m):
@@ -286,10 +302,27 @@ class SafetyNode(Node):
             clip = points_to_clip(m.joint_names, pts)
         except Exception as e:  # noqa: BLE001  malformed trajectory
             return self._event(tid, "rejected", f"invalid trajectory: {e}")
+        # full-body teach clip: legs + base channels re-checked here (the LAST gate), streamed by the tick
+        upper, legs, base = split(clip)
+        fb = None
+        if legs is not None or base is not None:
+            if (legs is not None and not self.legs) or (base is not None and not self.full):
+                return self._event(tid, "rejected", "full-body clip but this launch has no leg / base control "
+                                                    "(kinematic_walk:=true full_body:=true)")
+            v = check_full_body(clip, stand_z=self.get_parameter("stand_z").value if self.full else 0.81)
+            if not v.ok:
+                return self._event(tid, "rejected", f"{v.rule}: {v.reason}")
+            if upper is None:
+                return self._event(tid, "rejected", "full-body clip without upper-body joints")
+            clip, fb = upper, {"legs": legs, "base": base}
         traj, v = self.sf.prepare(clip, start=dict(self.measured))
         if not v.ok:
             return self._event(tid, "rejected", f"{v.rule}: {v.reason}")
         self._cancel_task("replaced by a new motion")
+        if fb is not None:
+            fb["t0"] = self._now() + (traj.duration - clip.duration)      # after the approach
+            fb["xy0"] = self.pose_gate.last[:2] if self.full else (0.0, 0.0)
+            self.fb_task = fb
         names, points = clip_to_points(traj)
         self._send(names, points)
         self.task_id = tid
@@ -318,24 +351,32 @@ class SafetyNode(Node):
                 reason = "" if st == "done" else f"tracking error {self.tracker.max_err:.3f} rad at the end"
                 self._event(self.task_id, st, reason)
                 self.tracker = None
+                self.fb_task = None
         if self.walk:
             if d.stop:
                 self.walk_req, self.walk_req_t = None, None
             out = self.base_gate.step(self.walk_req, self.walk_req_t, now, not self.stopped and self.mode == "camera")
             self.walk_counts[out.status] += 1
             self._publish_base(out.v)
+        follow = not self.stopped and self.mode in ("camera", "teach")          # operator drives legs / base
+        playing = not self.stopped and self.mode == "command" and self.fb_task is not None
+        fb_legs, fb_pose = self._fb_sample(now) if playing else (None, None)
         if self.full:
             if d.stop:
                 self.pose_req, self.pose_req_t = None, None
-            po = self.pose_gate.step(self._full_body_pose(now), self.pose_req_t, now,
-                                     not self.stopped and self.mode == "camera")
+            if playing and fb_pose is not None:
+                po = self.pose_gate.step(fb_pose, now, now, True)
+            else:
+                po = self.pose_gate.step(self._full_body_pose(now), self.pose_req_t, now, follow)
             self.pose_counts[po.status] += 1
             self._send_pose(po.pose)
         if self.legs and len(self.leg_measured) == len(self.leg_names):
             if d.stop:
                 self.leg_target, self.leg_target_t = None, None
-            lo = self.leg_gate.step(self.leg_target, self.leg_target_t, now, self.leg_measured,
-                                    not self.stopped and self.mode == "camera")
+            if playing and fb_legs is not None:
+                lo = self.leg_gate.step(fb_legs, now, now, self.leg_measured, True)
+            else:
+                lo = self.leg_gate.step(self.leg_target, self.leg_target_t, now, self.leg_measured, follow)
             self.leg_counts[lo.status] += 1
             self._send_legs(lo.q)
         if self.stopped or self.mode not in ("camera", "teach") or not self.have_state:

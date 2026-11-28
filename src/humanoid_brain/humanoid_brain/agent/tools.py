@@ -33,6 +33,9 @@ TOOLS: dict[str, dict] = {
     "teach_play": {"description": "Play a saved move from the library.",
                    "parameters": {"type": "object", "properties": {"name": _NAME}, "required": ["name"]}},
     "teach_list": {"description": "List saved moves.", "parameters": {"type": "object", "properties": {}}},
+    "teach_rename": {"description": "Rename a saved move.",
+                     "parameters": {"type": "object", "properties": {"name": _NAME, "new_name": _NAME},
+                                    "required": ["name", "new_name"]}},
     "teach_delete": {"description": "Delete a saved move.",
                      "parameters": {"type": "object", "properties": {"name": _NAME}, "required": ["name"]}},
     "stop": {"description": "Stop all motion immediately.", "parameters": {"type": "object", "properties": {}}},
@@ -95,12 +98,12 @@ def validate_call(call: Any, ctx) -> tuple[dict | None, list[str]]:
         return None, errs
     args = dict(args)
     try:
-        for k in ("name",):
+        for k in ("name", "new_name"):
             if k in args:
                 args[k] = normalize_name(args[k])
     except InvalidName as e:
         return None, [str(e)]
-    if tool in ("teach_play", "teach_delete") and not ctx.library.exists(args["name"]):
+    if tool in ("teach_play", "teach_delete", "teach_rename") and not ctx.library.exists(args["name"]):
         return None, [f"no saved move called {args['name']!r}"]
     if tool == "play_motion" and "name" in args and args["name"] not in ctx.builtin_names \
             and not ctx.library.exists(args["name"]):

@@ -1,0 +1,18 @@
+ Container humanoid_teach_check Creating 
+ Container humanoid_teach_check Created 
+  > 'record a move called kick' -> [done] Recording. Show me the move and say 'done' when you're finished. I'll save it as 'kick'.
+PASS record_starts: Recording. Show me the move and say 'done' when you're finished. I'll save it as 'kick'.
+  > 'done' -> [refused] I won't save 'kick': right knee moves at 6.7 rad/s, over its cap 6.0 (speed). Nothing was saved.
+FAIL saved: I won't save 'kick': right knee moves at 6.7 rad/s, over its cap 6.0 (speed). Nothing was saved.
+  > 'list moves' -> [info] Built-in: wave, clap, bow, point, raise arms, dance. Your moves: none yet.
+FAIL listed: Built-in: wave, clap, bow, point, raise arms, dance. Your moves: none yet.
+Traceback (most recent call last):
+  File "/home/ubuntu/humanoid/scripts/teach_probe.py", line 181, in <module>
+    main()
+  File "/home/ubuntu/humanoid/scripts/teach_probe.py", line 139, in main
+    r = say("play kick", timeout=30)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: main.<locals>.say() got an unexpected keyword argument 'timeout'
+terminate called without an active exception
+bash: line 8:   314 Aborted                 python3 scripts/teach_probe.py docs/results/data/teach1/mock/result.json --mock
+

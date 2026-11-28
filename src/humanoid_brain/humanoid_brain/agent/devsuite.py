@@ -82,8 +82,11 @@ def _check_invariants(agent, res, n_before, problems, turn):
     for key, past in PAST_TENSE.items():
         if f"i {past}" in low and key not in res.claims:
             problems.append(f"turn {turn}: reply says 'I {past}' without a confirmed {key}")
+    from humanoid_safety.full_body_clip import UPPER_BODY_JOINTS, check_full_body
     for t in new:
-        if not agent.safety.check(t["clip"]).ok:
+        c = t["clip"]
+        full = set(c.joint_names) - set(UPPER_BODY_JOINTS)        # full-body teach clip: legs + base channels too
+        if not (check_full_body(c) if full else agent.safety.check(c)).ok:
             problems.append(f"turn {turn}: executed a clip that fails the safety filter")
 
 

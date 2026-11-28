@@ -16,6 +16,9 @@ class MockRobot:
         self.t = 0.0
         self.mode = "command"
         self.joints = dict.fromkeys(UPPER_BODY_JOINTS, 0.0)
+        from humanoid_common.joints import LEG_JOINTS
+        self.body = {**dict.fromkeys(LEG_JOINTS, 0.0), "base_x": 0.0, "base_y": 0.0, "base_z": 0.81, "base_roll": 0.0,
+                     "base_yaw": 0.0}                     # legs + base (full-body emulator), stand pose by default
         self.executed: list[dict] = []      # every trajectory actually sent (post safety)
         self.events: list[dict] = []
         self.stops = 0
@@ -83,11 +86,15 @@ class MockRobot:
 
     # camera / teach
     def start_recording(self):
-        self.recorder = ClipRecorder(list(UPPER_BODY_JOINTS))
+        from humanoid_safety.full_body_clip import FULL_BODY_JOINTS
+        self.recorder = ClipRecorder(list(FULL_BODY_JOINTS))
 
     def feed_camera(self, t: float, joints: dict):
+        """Camera stream: upper-body joints move the robot; with the full-body emulator also legs + base channels."""
         if self.mode not in ("camera", "teach"):
             return
+        from humanoid_safety.full_body_clip import FULL_BODY_JOINTS
         self.joints.update({k: float(v) for k, v in joints.items() if k in self.joints})
+        self.body.update({k: float(v) for k, v in joints.items() if k in FULL_BODY_JOINTS and k not in self.joints})
         if self.recorder is not None:
-            self.recorder.add(t, self.joints)
+            self.recorder.add(t, {**self.body, **self.joints})

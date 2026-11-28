@@ -23,7 +23,8 @@ from .tools import TOOLS
 SYSTEM = ("You control a humanoid robot's upper body. Reply with ONE JSON object: {\"calls\": [...]} using only "
           "the given tools, or {\"reply\": \"...\"} to ask a question. Never invent motion names.")
 FLAG_FOR = {"play_motion": "command_mode", "edit_motion": "voice_editing", "teach_play": "command_mode",
-            "teach_start": "teach_mode", "teach_save": "teach_mode", "teach_list": "teach_mode", "teach_delete": "teach_mode"}
+            "teach_start": "teach_mode", "teach_save": "teach_mode", "teach_list": "teach_mode", "teach_delete": "teach_mode",
+            "teach_rename": "teach_mode"}
 MODE_FLAG = {"camera": "camera_mode", "teach": "teach_mode", "command": "command_mode"}
 _RANK = {"stopped": 6, "failed": 5, "refused": 4, "clarify": 3, "done": 2, "info": 1}
 
@@ -215,7 +216,7 @@ class Agent:
             return "clarify", note, None
         if note == "NOCONFIRM":
             return "failed", "I couldn't switch to command mode: the mode manager didn't confirm.", None
-        traj, v = self.safety.prepare(clip, start=self.robot.joints)
+        traj, v = self._prepare(clip)
         if not v.ok:
             if undo_on_refuse and self.edit and self.edit.ops:
                 self.edit.undo()          # keep the last safe version as the base for the next edit
@@ -238,6 +239,28 @@ class Agent:
         if task.get("started", True):
             return "failed", f"{note} I started {prog} but had to stop: {reason}.".strip(), None
         return "failed", f"{note} I couldn't do it: {reason}.".strip(), None
+
+    def _prepare(self, clip):
+        """Upper body through the safety filter (approach from the current pose); a full-body clip's legs / base are
+        checked with check_full_body and appended, held at their first frame during the approach."""
+        from humanoid_safety.full_body_clip import UPPER_BODY_JOINTS, check_full_body, split
+        import numpy as np
+        upper, legs, base = split(clip)
+        if legs is None and base is None:
+            return self.safety.prepare(clip, start=self.robot.joints)
+        v = check_full_body(clip)
+        if not v.ok:
+            return None, v
+        tu, v = self.safety.prepare(upper, start=self.robot.joints)
+        if not v.ok:
+            return None, v
+        shift = tu.duration - clip.duration
+        extra = [p for p in (legs, base) if p is not None]
+        names = list(tu.joint_names) + [n for p in extra for n in p.joint_names]
+        cols = [np.column_stack([np.interp(np.maximum(tu.times - shift, 0.0), p.times, p.positions[:, j])
+                                 for j in range(len(p.joint_names))]) for p in extra]
+        from ..motion import Clip as _Clip
+        return _Clip(names, tu.times, np.column_stack([tu.positions] + cols), tu.meta), v
 
     def _t_switch_mode(self, args, wait):
         if self.robot.running:
@@ -269,23 +292,51 @@ class Agent:
             return "clarify", "I'm not recording anything. Say 'learn this move' first.", None
         if not name:
             return "clarify", "What should I call it? Say 'call it ...'.", None
+        from humanoid_safety.full_body_clip import check_full_body
+        from ..motion.teach import process_recording
         try:
-            clip = rec.to_clip(meta={"source": "teach"})
+            clip = process_recording(rec.to_clip(meta={"source": "teach"}))
         except ValueError:
-            return "clarify", "I didn't see enough of the move to save it. Try again.", None
+            return "clarify", "I didn't see enough of the move to save it (no motion). Try again.", None
+        if self.library.exists(name):
+            return "clarify", f"I already know a move called '{name}'. Delete it first or pick another name.", None
+        v = check_full_body(clip)
+        slowed = 1.0
+        while not v.ok and v.rule == "speed" and slowed < 4.0:       # only speed caps broken: slow it down, never refuse
+            slowed *= 1.15
+            clip = clip.replace(times=clip.times * 1.15)
+            v = check_full_body(clip)
+        if not v.ok:
+            self.robot.recorder, self.pending_name = None, None
+            self.robot.set_mode("command")
+            why = v.reason.replace("_joint", "").replace("_", " ")
+            return "refused", f"I won't save '{name}': {why} ({v.rule.replace('_', ' ')}). Nothing was saved.", None
         try:
             self.library.save(name, clip, source="teach")
         except ClipExists:
             return "clarify", f"I already know a move called '{name}'. Delete it first or pick another name.", None
         self.robot.recorder, self.pending_name = None, None
         self.robot.set_mode("command")
-        return "done", f"Saved '{name}' ({clip.duration:.1f} s).", None
+        a, b = clip.meta["trimmed_s"]
+        slow = f"; slowed to {100 / slowed:.0f} % to stay under the speed limits" if slowed > 1.0 else ""
+        return "done", (f"Saved '{name}' ({clip.duration:.1f} s; trimmed {a:.1f} s still at the start, {b:.1f} s at the end"
+                        f"{slow})."), None
 
     def _t_teach_list(self, args, wait):
         names = [i.name for i in self.library.list()]
         builtin = ", ".join(n.replace("_", " ") for n in BUILTIN_MOTIONS)
         mine = ", ".join(f"'{n}'" for n in names) if names else "none yet"
         return "info", f"Built-in: {builtin}. Your moves: {mine}.", None
+
+    def _t_teach_rename(self, args, wait):
+        from ..motion import ClipNotFound, InvalidName
+        try:
+            new = self.library.rename(args["name"], args["new_name"])
+        except ClipExists:
+            return "clarify", f"I already know a move called '{args['new_name']}'; '{args['name']}' keeps its name.", None
+        except (ClipNotFound, InvalidName, KeyError, ValueError) as e:
+            return "clarify", f"I couldn't rename '{args['name']}': {e}.", None
+        return "done", f"Renamed '{args['name']}' to '{new}'.", None
 
     def _t_teach_delete(self, args, wait):
         ok = self.library.delete(args["name"])

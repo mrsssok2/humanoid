@@ -26,6 +26,12 @@ def route(text: str, ctx) -> list[dict] | None:
     C = lambda tool, **args: [{"tool": tool, "args": args}]  # noqa: E731
 
     # ---- teach mode
+    m = re.search(r"\b(record|learn|teach me|remember)\b.*?\b(move|motion|dance)\s+(called|named)\s+(.+)", t)
+    if m:
+        return C("teach_start", name=_name(m.group(4)))
+    m = re.search(r"^rename\s+(the\s+move\s+|move\s+|my\s+)?(.+?)\s+(to|as)\s+(.+)$", t)
+    if m:
+        return C("teach_rename", name=_name(m.group(2)), new_name=_name(m.group(4)))
     m = re.search(r"\b(learn|record|remember|memori[sz]e)\b.*\b(move|motion|dance|this|that)\b.*\b(call|name)\w*\s+(it|this|that)\s+(?:as\s+)?(.+)", t)
     if m:
         return C("teach_start", name=_name(m.group(5)))

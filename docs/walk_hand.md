@@ -203,3 +203,54 @@ Live session 4 feedback:
 - ankle roll (0);
 - pelvis pitch (0);
 - Gazebo leg lag with v2: the base now follows the measured legs, so it should not make the feet slide, but this is unverified.
+
+## Teach mode for the full-body emulator (2026-11-28 night, CPU only)
+
+**Commands:**
+- "record a move called <name>" … "done";
+- "play <name>";
+- "list moves";
+- "rename <a> to <b>";
+- "delete <name>".
+
+**What a clip holds:** the 19 upper-body joints (waist included), the 12 legs and 5 base channels: `base_x`/`base_y` relative to the clip start, `base_z`, `base_roll`, `base_yaw`.
+
+**On save** (`humanoid_brain/motion/teach.py`, `humanoid_safety/full_body_clip.py`):
+1. Still frames at the start and end are trimmed.
+2. The clip is smoothed (zero-phase, 0.1 s).
+3. `check_full_body` checks it:
+   - upper body: limits, speed and self-collision;
+   - legs: `safety.yaml` limits and speed caps;
+   - base: ranges and speed caps.
+4. If **only speed caps** are broken, the clip is slowed (times × 1.15 per step) until it fits, and the reply says "slowed to N %".
+5. Limit or collision violations refuse the save: "I won't save '<name>': … Nothing was saved."
+
+**Playback:**
+- The brain sends the full trajectory to `/humanoid/cmd/brain`.
+- The safety node splits it and **re-checks** it.
+- It plays the upper body through the trajectory filter and controller, and streams legs and base through the LegGate and BasePoseGate (relative to the base position at the start).
+- Stop cancels playback.
+- In teach mode, legs and base follow the operator, as in camera mode.
+
+**Mock check** `scripts/teach_check.sh mock` (thresholds `docs/teach_thresholds.yaml`, results `docs/results/data/teach1/`):
+
+| run | result |
+|---|---|
+| 1 | step refused (speed cap) and probe crash: see INC records |
+| 2 | **7/8** |
+
+Run 2 details:
+- **Pass:**
+  - record;
+  - list;
+  - play (left knee 1.18 rad, base +0.17 m);
+  - rename;
+  - unsafe refused;
+  - delete.
+- **FAIL `saved`:** the clip is 2.8 s against the pre-registered 1.6–2.6 s. The cause is not established; leg filter tails may stretch the trim.
+- **`stop_during_play` passed vacuously:** the replay was rejected ("mode idle (stopped)") before it started. Not investigated.
+- **Wrong refusal reason:** the unsafe "deep kick" (knee 2.6) was refused citing *left hip yaw −1.69 rad*. At hip flexion beyond 90° the leg retargeter's yaw is unreliable.
+
+**Gazebo:** not run; it is tomorrow's step (`scripts/teach_check.sh gazebo`).
+
+**Live (tomorrow):** `FULL=1 TEACH=1 scripts/live_walk_session.sh`, then `scripts/say.sh "record a move called kick"`, demonstrate, `scripts/say.sh "done"`, and so on.

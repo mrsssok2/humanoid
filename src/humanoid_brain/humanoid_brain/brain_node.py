@@ -57,6 +57,11 @@ class BrainNode(Node):
         self.create_subscription(JointState, "/joint_states",
                                  lambda m: self.robot.on_joint_state(dict(zip(m.name, m.position))), 10, callback_group=cg)
         self.create_subscription(JointState, "/humanoid/teleop/target", self._on_teleop, 10, callback_group=cg)
+        # full-body emulator: legs + gated base pose are recorded with the upper body in teach mode
+        self.create_subscription(JointState, "/humanoid/legs/target",
+                                 lambda m: self.robot.on_legs(dict(zip(m.name, m.position))), 10, callback_group=cg)
+        from geometry_msgs.msg import PoseStamped
+        self.create_subscription(PoseStamped, "/humanoid/base/pose_cmd", self._on_base_pose, 10, callback_group=cg)
         self.q: queue.Queue = queue.Queue()
         threading.Thread(target=self._worker, daemon=True).start()
         self.get_logger().info("brain node up (rule router, no LLM)")
@@ -70,6 +75,13 @@ class BrainNode(Node):
             s, ns = sec_to_duration(t)
             msg.points.append(JointTrajectoryPoint(positions=q, time_from_start=Duration(sec=s, nanosec=ns)))
         self.p_traj.publish(msg)
+
+    def _on_base_pose(self, m):
+        import math
+        p, o = m.pose.position, m.pose.orientation
+        roll = math.atan2(2 * (o.w * o.x + o.y * o.z), 1 - 2 * (o.x * o.x + o.y * o.y))
+        yaw = math.atan2(2 * (o.w * o.z + o.x * o.y), 1 - 2 * (o.y * o.y + o.z * o.z))
+        self.robot.on_base_pose(p.x, p.y, p.z, roll, yaw)
 
     def _on_teleop(self, m):
         t = m.header.stamp.sec + m.header.stamp.nanosec * 1e-9

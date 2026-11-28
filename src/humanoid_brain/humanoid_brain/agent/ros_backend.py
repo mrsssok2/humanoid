@@ -28,6 +28,9 @@ class RosRobot:
         self.wall_backstop_factor = wall_backstop_factor
         self.mode = "idle"
         self.joints = dict.fromkeys(UPPER_BODY_JOINTS, 0.0)
+        from humanoid_common.joints import LEG_JOINTS
+        self.body = {**dict.fromkeys(LEG_JOINTS, 0.0), "base_x": 0.0, "base_y": 0.0, "base_z": 0.81, "base_roll": 0.0,
+                     "base_yaw": 0.0}
         self.executed: list[dict] = []
         self.recorder: ClipRecorder | None = None
         self.stops = 0
@@ -84,7 +87,16 @@ class RosRobot:
             return self.mode == mode
 
     def start_recording(self):
-        self.recorder = ClipRecorder(list(UPPER_BODY_JOINTS))
+        from humanoid_safety.full_body_clip import FULL_BODY_JOINTS
+        self.recorder = ClipRecorder(list(FULL_BODY_JOINTS))
+
+    def on_legs(self, joints: dict):
+        """Full-body emulator leg targets (/humanoid/legs/target), recorded with the upper body in teach mode."""
+        self.body.update({k: float(v) for k, v in joints.items() if k in self.body})
+
+    def on_base_pose(self, x, y, z, roll, yaw):
+        """Gated base pose (/humanoid/base/pose_cmd), recorded in teach mode."""
+        self.body.update(base_x=float(x), base_y=float(y), base_z=float(z), base_roll=float(roll), base_yaw=float(yaw))
 
     # ---- ROS callbacks
     def on_event(self, ev: dict):
@@ -117,6 +129,6 @@ class RosRobot:
             return
         self.joints.update({k: float(v) for k, v in joints.items() if k in self.joints})
         if self.recorder is not None:
-            self.recorder.add(t, self.joints)
+            self.recorder.add(t, {**self.body, **self.joints})
 
     feed_camera = on_camera_joints
