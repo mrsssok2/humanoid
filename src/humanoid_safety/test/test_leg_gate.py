@@ -150,3 +150,22 @@ def test_leg_limit_overrides_tighten_urdf(cfg):
 def test_full_body_flag_enables_leg_gate_in_node():
     src = (PKG / "humanoid_safety/safety_node.py").read_text()
     assert "camera_full_body" in src and "leg_limits(" in src
+
+
+def test_freeze_on_stop_holds_the_measured_pose(cfg):
+    """Held-out (before the fix): Gazebo full-body check 2026-11-28, stop_legs_hold FAIL. After /humanoid/stop the
+    knee kept moving 0.32 -> 0.72 rad for ~1 s: the gate held its last COMMAND while the measured leg lagged 0.4 rad
+    behind. Spec: LegGate.freeze(measured) makes the held pose the MEASURED one (like the arms' stop); later blocked
+    / stale steps return it; the safety node calls it in _hold_legs."""
+    g = LegGate(cfg, LIM, RATE)
+    q = dict(ZERO)
+    for k in range(20):
+        q = g.step({**ZERO, "left_knee_joint": 1.5}, k / RATE, k / RATE, ZERO, True).q
+    assert q["left_knee_joint"] > 0.5
+    meas = {**ZERO, "left_knee_joint": 0.32}
+    g.freeze(meas)
+    out = g.step({**ZERO, "left_knee_joint": 1.5}, 1.0, 1.0, ZERO, False)
+    assert out.status == "blocked" and out.q["left_knee_joint"] == pytest.approx(0.32)
+    src = (PKG / "humanoid_safety/safety_node.py").read_text()
+    hold = next(n for n in ast.walk(ast.parse(src)) if isinstance(n, ast.FunctionDef) and n.name == "_hold_legs")
+    assert "freeze(" in ast.unparse(hold)
