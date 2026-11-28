@@ -8,7 +8,8 @@ from pathlib import Path
 import yaml
 
 GROUPS = ("shoulder", "elbow", "wrist", "waist", "neck")
-_KEYS = ("joint_limit_overrides", "velocity_caps_rad_s", "default_velocity_cap_rad_s", "approach_speed_fraction", "walk")
+_KEYS = ("joint_limit_overrides", "velocity_caps_rad_s", "default_velocity_cap_rad_s", "approach_speed_fraction", "walk", "legs")
+_LEG_GROUPS = ("hip", "knee", "ankle")
 _WALK_AXES = ("vx_m_s", "vy_m_s", "wz_rad_s")
 
 
@@ -34,6 +35,8 @@ class SafetyConfig:
     approach_speed_fraction: float = 0.0
     walk_max_speed: tuple = (0.0, 0.0, 0.0)               # (vx m/s, vy m/s, wz rad/s), kinematic walking MVP
     walk_request_timeout_s: float = 0.0
+    leg_velocity_caps: dict = field(default_factory=dict)   # hip | knee | ankle -> rad/s (kinematic leg animation)
+    leg_stale_timeout_s: float = 0.0
     source: str = ""
 
     def vcap(self, joint: str) -> float:
@@ -86,5 +89,11 @@ def load_safety_config(path=None, known_joints=None) -> SafetyConfig:
             or set(w["max_speed"]) != set(_WALK_AXES):
         raise ValueError(f"walk must be {{max_speed: {{{', '.join(_WALK_AXES)}}}, request_timeout_s}}, got {w!r}")
     wmax = tuple(_pos(f"walk.max_speed.{a}", w["max_speed"][a]) for a in _WALK_AXES)
+    lg = d["legs"]
+    if not isinstance(lg, dict) or set(lg) != {"velocity_caps_rad_s", "stale_timeout_s"} \
+            or not isinstance(lg["velocity_caps_rad_s"], dict) or set(lg["velocity_caps_rad_s"]) != set(_LEG_GROUPS):
+        raise ValueError(f"legs must be {{velocity_caps_rad_s: {{{', '.join(_LEG_GROUPS)}}}, stale_timeout_s}}, got {lg!r}")
+    lcaps = {g: _pos(f"legs.velocity_caps_rad_s.{g}", lg["velocity_caps_rad_s"][g]) for g in _LEG_GROUPS}
     return SafetyConfig(lims, caps, _pos("default_velocity_cap_rad_s", d["default_velocity_cap_rad_s"]), frac,
-                        wmax, _pos("walk.request_timeout_s", w["request_timeout_s"]), str(path))
+                        wmax, _pos("walk.request_timeout_s", w["request_timeout_s"]), lcaps,
+                        _pos("legs.stale_timeout_s", lg["stale_timeout_s"]), str(path))

@@ -30,6 +30,7 @@ def _setup(context):
     lc = lambda n: LaunchConfiguration(n).perform(context)  # noqa: E731
     mock = lc("mock") == "true"
     kwalk = lc("kinematic_walk") == "true"
+    legs = kwalk and lc("leg_animation") == "true"
     fixed_base = "false" if kwalk else lc("fixed_base")
     world = (os.path.join(get_package_share_directory("humanoid_bringup"), "worlds", "kinematic_walk.sdf")
              if kwalk else lc("world"))
@@ -40,7 +41,8 @@ def _setup(context):
     robot_description = ParameterValue(Command([
         "xacro ", xacro_file,
         " fixed_base:=", fixed_base,
-        " lock_legs:=", "true" if kwalk else lc("fixed_base"),
+        " lock_legs:=", "false" if legs else ("true" if kwalk else lc("fixed_base")),
+        " leg_control:=", "true" if legs else "false",
         " sim:=", "mock" if mock else "gz",
         " controllers_yaml:=", ctl_yaml]), value_type=str)
     acts = []
@@ -54,6 +56,9 @@ def _setup(context):
         Node(package="controller_manager", executable="spawner",
              arguments=["upper_body_position_controller", "--inactive"], output="screen"),
     ]
+    if legs:
+        spawners.append(Node(package="controller_manager", executable="spawner", arguments=["leg_trajectory_controller"],
+                             output="screen"))
     if mock:
         acts.append(Node(package="controller_manager", executable="ros2_control_node", output="screen",
                          parameters=[ctl_yaml], remappings=[("~/robot_description", "/robot_description")]))
@@ -85,6 +90,8 @@ def _setup(context):
         acts.append(Node(package="humanoid_teleop", executable="walk_node", output="screen", parameters=[p]))
         acts.append(Node(package="humanoid_control", executable="kinematic_base_node", output="screen",
                          parameters=[{**p, "gazebo": not mock, "world": "kinematic_walk"}]))
+    if legs:
+        acts.append(Node(package="humanoid_control", executable="gait_node", output="screen", parameters=[p]))
     if lc("rviz") == "true":
         acts.append(Node(package="rviz2", executable="rviz2", output="screen", parameters=[p]))
     return acts
@@ -102,6 +109,8 @@ def generate_launch_description():
         DeclareLaunchArgument("flags_file", default_value=os.environ.get("HUMANOID_FLAGS", ""),
                               description="feature flags YAML (default: HUMANOID_FLAGS env)"),
         DeclareLaunchArgument("world", default_value="empty.sdf", description="Gazebo world"),
+        DeclareLaunchArgument("leg_animation", default_value="false",
+                              description="with kinematic_walk: legs in ros2_control + gait_node (KINEMATIC animation; flag walk_leg_animation)"),
         DeclareLaunchArgument("kinematic_walk", default_value="false",
                               description="KINEMATIC walking MVP: unwelded base set by kinematic_base_node (needs camera_walk_kinematic)"),
         OpaqueFunction(function=_setup),

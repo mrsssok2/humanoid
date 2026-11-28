@@ -1,0 +1,20 @@
+ Container humanoid_legs_check Creating 
+ Container humanoid_legs_check Created 
+PASS legs_in_joint_states: 12 leg joints reported
+PASS mode_camera: camera
+PASS stand: {'max_leg_rad': 0.0}
+PASS step_left: {'hip_range_rad': 0.11424592063890401, 'lifts': 5, 'swing_foot_vel_m_s': 0.272935996831638, 'n': 1500}
+PASS step_left_back_to_stand: {'max_leg_rad': 1.3840863441542286e-13, 'after_s': 2.501013994216919}
+PASS step_right: {'hip_range_rad': 0.11449522114284402, 'lifts': 5, 'swing_foot_vel_m_s': -0.276593244402429, 'n': 1501}
+PASS step_right_back_to_stand: {'max_leg_rad': 8.939583002587524e-15, 'after_s': 2.500973701477051}
+PASS step_forward: {'hip_range_rad': 0.2938555817109833, 'lifts': 5, 'swing_foot_vel_m_s': 0.42047523869478404, 'n': 1500}
+PASS step_forward_back_to_stand: {'max_leg_rad': 5.2705645184258065e-14, 'after_s': 2.5029942989349365}
+PASS step_back: {'hip_range_rad': 0.2919017342080297, 'lifts': 5, 'swing_foot_vel_m_s': -0.42348397492028095, 'n': 1500}
+PASS step_back_back_to_stand: {'max_leg_rad': 7.675921940701646e-14, 'after_s': 2.501366376876831}
+PASS stop_legs_hold: {'max_leg_speed_rad_s': 1.2075957466155353e-07, 'n': 500}
+PASS resume_mode: camera
+PASS sway_turn_left: {'torso_x_y': 0.36161471866228373, 'waist': {'waist_yaw_joint': 0.3699992349226098, 'waist_roll_joint': 0.0, 'waist_pitch_joint': 0.0}}
+PASS sway_lean_forward: {'torso_z_x': 0.26673090977698166, 'waist': {'waist_yaw_joint': 7.373206694582706e-12, 'waist_roll_joint': 0.0, 'waist_pitch_joint': 0.269999453281053}}
+PASS sway_left_hip_up: {'left_minus_right_m': 0.03623877235322209, 'waist': {'waist_yaw_joint': 5.106443273314808e-23, 'waist_roll_joint': 0.16999958876416488, 'waist_pitch_joint': 6.328354009058333e-12}}
+PASS sway_hold_on_pose_loss: {'max_dev_rad': 1.8387972472444503e-07, 'n': 900}
+PASS legs_sway (17/17)

@@ -34,11 +34,14 @@
 - `src/humanoid_bringup` — launch files only (the top: nothing depends on it).
 - `src/humanoid_control` — `config/controllers.yaml` (generated), command arbitration (later), `kinematic_base(_node).py`
   (walking MVP: integrates /humanoid/base/cmd_vel, Gazebo set_pose in a zero-gravity world; nothing balances).
+  `gait(_node).py` — KINEMATIC leg stepping animation (flag `walk_leg_animation`) -> safety LegGate -> leg_trajectory_controller.
 - `src/humanoid_teleop` — camera mode. `humanoid_teleop/retarget/` is **pure Python + numpy** (no rclpy):
   MediaPipe world landmarks -> joint angles via direction-matching IK on the real URDF chain.
   `humanoid_teleop/bridge/` — HMN1 UDP protocol + latest-wins receiver; `landmark_bridge_node.py` (ROS).
   `walk.py` + `walk_node.py` — KINEMATIC walking MVP (flag `camera_walk_kinematic`): hip image anchor -> walking intent;
   `retarget/hand_grip.py` — hand open/close 0..1 (flag `camera_hand_grip`; G1+ has no finger joints). See docs/walk_hand.md.
+  `retarget/sway.py` — operator hip yaw/roll + trunk lean -> waist (flag `camera_hip_sway`; arms retargeted through the
+  swayed torso).
   `pose_input.py` — frames flagged `mirrored` (flipped before inference) are dropped unless
   `camera_unflip_mirrored_frames` is on; never retarget swapped sides.
 - `windows/` — Windows-side capture app (`body_cam.py`, Python 3.11, mediapipe 0.10.14). See docs/bridge.md.

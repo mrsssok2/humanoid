@@ -6,6 +6,9 @@
 joint_limit_overrides:
   left_elbow_joint: [null, 1.5707963267948966]    # pi/2 = straight arm: no hyperextension (URDF allows 2.09)
   right_elbow_joint: [null, 1.5707963267948966]
+  waist_yaw_joint: [-0.8, 0.8]                    # hip-sway copy (camera_hip_sway): URDF +-2.62
+  waist_roll_joint: [-0.35, 0.35]                 # URDF +-0.52
+  waist_pitch_joint: [-0.3, 0.5]                  # URDF +-0.52; the built-in bow uses 0.45
 
 # per joint group (matched by substring of the joint name), rad/s; URDF motor limits are 20-37 rad/s
 velocity_caps_rad_s:
@@ -25,3 +28,10 @@ approach_speed_fraction: 0.5
 walk:
   max_speed: {vx_m_s: 0.3, vy_m_s: 0.2, wz_rad_s: 0.5}
   request_timeout_s: 0.3
+
+# KINEMATIC leg animation (flag walk_leg_animation): legs swing in the air, nothing carries weight. Per-joint speed
+# caps by group (substring of the joint name), rad/s; positions are clamped to the URDF limits. A target older than
+# stale_timeout_s is not followed (legs hold); stop holds them.
+legs:
+  velocity_caps_rad_s: {hip: 5.0, knee: 6.0, ankle: 6.0}
+  stale_timeout_s: 0.3

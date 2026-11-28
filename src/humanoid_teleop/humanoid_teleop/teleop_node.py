@@ -8,6 +8,8 @@ Frames flagged `mirrored` (flipped before inference) are dropped unless camera_u
 Flag camera_hand_grip: hand open/close 0..1 per side (retarget.hand_grip, smoothed, held while a hand is not
 visible) on /humanoid/teleop/hand_grip (JointState, names left_hand_grip / right_hand_grip; a side never seen is
 omitted). G1+ has no finger joints, so this drives nothing on the robot (published only; logged at start).
+Flag camera_hip_sway: the waist joints of the target come from retarget.sway (operator hip yaw / roll + trunk lean,
+calibrated neutral, held on pose loss) instead of the retargeter; the safety node clamps them (safety.yaml).
 Not run yet; the retargeting core is host-tested (synthetic poses only).
 """
 import numpy as np
@@ -47,6 +49,12 @@ class TeleopNode(Node):
         self.unflip = flags.get("camera_unflip_mirrored_frames", False)
         self.n, self.invalid, self.dropped_mirrored = 0, 0, 0
         self.grip = None
+        self.sway, self.sway_R0 = None, None
+        if flags.get("camera_hip_sway", False):
+            from humanoid_teleop.retarget.sway import SwayFollower, load_sway_config
+            self.sway = SwayFollower(load_sway_config())
+            if flags.get("camera_use_torso", False):
+                self.get_logger().warn("camera_hip_sway overrides camera_use_torso for the waist joints")
         if flags.get("camera_hand_grip", False):
             from humanoid_teleop.retarget.hand_grip import HandGripFilter, find_hand_joints
             self.grip = HandGripFilter()
@@ -73,14 +81,25 @@ class TeleopNode(Node):
         pose, vis, hands = prep
         if self.grip is not None:
             self._publish_grip(m, hands)
-        res = self.rt.retarget(pose, visibility=vis, t=m.t_capture, hands=hands)
+        sw = None
+        if self.sway is not None:
+            sw = self.sway.update(m.t_capture, pose, vis)
+            if sw.waist is None:
+                self.sway_R0 = None
+            elif self.sway_R0 is None:
+                self.sway_R0 = self.rt._R_pelvis.copy()          # operator's pelvis at the sway neutral
+        if sw is not None and sw.waist is not None and self.sway_R0 is not None:
+            res = self.rt.retarget(pose, visibility=vis, t=m.t_capture, hands=hands, waist=sw.waist, pelvis=self.sway_R0)
+        else:
+            res = self.rt.retarget(pose, visibility=vis, t=m.t_capture, hands=hands)
         if not (res.valid["left_arm"] or res.valid["right_arm"]):
             self.invalid += 1
             return
+        joints = dict(res.joints)
         out = JointState()
         out.header.stamp = m.header.stamp
-        out.name = list(res.joints)
-        out.position = [float(v) for v in res.joints.values()]
+        out.name = list(joints)
+        out.position = [float(v) for v in joints.values()]
         self.pub.publish(out)
         self.n += 1
 

@@ -67,3 +67,46 @@ The robot *glides*: no leg motion, no contacts that matter.
 **Measured gaps:**
 - Stale input → zero took 0.50 s in Gazebo, above plan stage 14's 0.2 s target. The pre-registered check allowed 0.6 s.
 - The distances are wall-clock based, so RTF 0.78 shortens them.
+
+## Leg stepping animation + hip sway (2026-11-28 evening): KINEMATIC, behind default-off flags
+
+**Leg stepping animation, `walk_leg_animation`.** The legs swing in the air in time with the safety-gated `/humanoid/base/cmd_vel`. Nothing balances or carries weight: the base is still set kinematically.
+
+- **Pipeline:** `gait_node` (`humanoid_control.gait`) → `/humanoid/legs/target` → safety-node `LegGate` → `leg_trajectory_controller`.
+  - The gate clamps to the URDF limits, caps speed per joint group (from `safety.yaml` `legs`), holds on stale input, and holds when stopped or not in camera mode.
+  - The safety node is the only publisher to the leg controller.
+- **Legs in ros2_control:** `sim.launch.py kinematic_walk:=true leg_animation:=true` sets xacro `lock_legs:=false leg_control:=true`. The 12 leg joints come from `scripts/gen_description.py`.
+- **Gait parameters:**
+  - Step frequency is 0.9–1.4 Hz and rises with speed. Stride = v/(2f), capped at 12 cm.
+  - The swing foot travels with the commanded direction and the stance foot against it. The direction is checked with URDF FK, with no mirror swap.
+  - Foot lift is 1.5 cm, with knee ∝ sin²ψ so there is no kink at lift-off.
+  - Turning uses hip yaw.
+  - At zero speed the legs return to the stand pose (all 0).
+
+**Hip sway, `camera_hip_sway`.** The operator's hip-line yaw and roll, and the trunk lean, drive `waist_yaw/roll/pitch` (`retarget/sway.py`).
+- **Pipeline:**
+  - A neutral is calibrated while standing still.
+  - The waist values pass through a 0.03 rad deadband, then a low-pass with τ = 0.15 s.
+  - When the pose is lost the waist holds. The safety node clamps it with `safety.yaml` waist overrides: yaw ±0.8, roll ±0.35, pitch −0.3…0.5.
+- **Arms:** they are retargeted through the *swayed* robot torso, with the pelvis frame fixed at the operator's neutral (`retarget(..., waist=, pelvis=)`).
+  - Without that, a whole-body roll sent the right forearm into the torso, and the stream gate held the whole command. That was found by the mock check, with its held-out test committed first.
+
+**Check:** `scripts/legs_sway_check.sh gazebo|mock`, thresholds in `docs/legs_sway_thresholds.yaml`. Results in `docs/results/data/legs1/`:
+
+| check | mock | Gazebo |
+|---|---|---|
+| stand (legs within 0.03 rad) | 0.000 | 0.000 |
+| step left / right: hip roll range, lifts, swing-foot velocity | 0.11 rad, 5, +0.28 / −0.29 m/s | 0.095 rad, 3, +0.22 / −0.21 m/s |
+| step forward / back: hip pitch range, lifts, swing-foot velocity | 0.29 rad, 5, +0.43 / −0.42 m/s | 0.23 rad, 3, +0.27 / −0.31 m/s |
+| back to stand 2.5 s after each step (< 0.03 rad) | all ~0 | left 0.0003, **right 0.036 FAIL**, fwd 0.001, back 0.018 |
+| stop mid-step: leg speed < 0.05 rad/s | 1e-7 | 0.031 |
+| sway: turn left / lean forward / left hip up | 0.36 / 0.27 / 0.036 m | 0.36 / 0.27 / 0.036 m |
+| waist holds on pose loss (< 0.02 rad) | 2e-7 | 7e-5 |
+| total | 17/17 | **16/17** |
+
+The Gazebo FAIL was not re-run and the threshold is unchanged. Hypothesis, not verified: the filters decay on sim time while the check waits wall time, and the leg controller adds lag. RTF was not recorded in this run.
+
+**Not tested:**
+- a real webcam;
+- leg motion while turning, in Gazebo (unit test only);
+- sway combined with walking turns: the hip yaw also drives the walk's yaw rate.

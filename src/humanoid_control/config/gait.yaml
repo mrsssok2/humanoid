@@ -1,0 +1,12 @@
+# KINEMATIC leg stepping animation (flag walk_leg_animation). An ANIMATION synced to /humanoid/base/cmd_vel: the legs
+# swing in the air, nothing balances. Speed caps / joint limits are applied by the safety node (safety.yaml legs).
+f_min_hz: 0.9            # step frequency (each leg) at the slowest visible speed
+f_max_hz: 1.4            # ... at v_ref and above
+v_ref: [0.3, 0.2, 0.5]   # vx m/s, vy m/s, wz rad/s giving full stride (= safety.yaml walk.max_speed)
+stride_gain: 1.0         # foot travel = stride_gain x v / (2 f)  (stance foot moves with the ground)
+max_stride_m: 0.12       # per axis, fore-aft / lateral half-amplitude cap
+max_hip_yaw_rad: 0.25
+lift_m: 0.015            # swing foot lift at full lift
+lift_full_speed: 0.2     # normalised speed at which the lift is full (lower: scaled down)
+speed_tau_s: 0.3         # low-pass on the commanded velocity (smooth start / stop)
+stand_speed: 0.02        # normalised speed below which the legs settle to the stand pose and the phase stops

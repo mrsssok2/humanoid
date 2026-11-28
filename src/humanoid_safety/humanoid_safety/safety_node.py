@@ -8,10 +8,13 @@
                                                   over every mode/brain/target input of its own tick)
        /joint_states
        /humanoid/walk/intent (geometry_msgs/TwistStamped, fraction of walk.max_speed; flag camera_walk_kinematic)
+       /humanoid/legs/target (JointState, KINEMATIC leg animation from gait_node; flag walk_leg_animation)
   out: /upper_body_trajectory_controller/joint_trajectory
        /humanoid/base/cmd_vel (TwistStamped, m/s + rad/s) every tick when the walk flag is on: BaseVelocityGate
                               (scale + clamp from safety.yaml walk, zero when stale / stopped / mode != camera);
                               zero at once on stop. KINEMATIC MVP: humanoid_control's kinematic_base_node sets the pose.
+       /leg_trajectory_controller/joint_trajectory  (flag walk_leg_animation) LegGate: URDF limits, safety.yaml legs speed
+                              caps, stale -> hold; stop / mode != camera -> hold (legs never carry weight here).
        /humanoid/safety/events (std_msgs/String, JSON): {"id","status": accepted|rejected|done|aborted|cancelled,"reason"}
        /humanoid/safety/stream_stats (std_msgs/String, JSON every 2 s): gate status counts, target->command latency
 Callbacks for mode/brain/target only push into a TickInbox; `_tick` drains it once per tick (brain motions are
@@ -34,6 +37,7 @@ from trajectory_msgs.msg import JointTrajectory, JointTrajectoryPoint
 
 from humanoid_safety.arbiter import TickInbox
 from humanoid_safety.base_gate import BaseVelocityGate
+from humanoid_safety.leg_gate import LegGate
 from humanoid_safety.config import DEFAULT_SAFETY_CONFIG, load_safety_config
 from humanoid_safety.convert import clip_to_points, points_to_clip, sec_to_duration
 from humanoid_common.paths import G1PL_URDF
@@ -81,6 +85,18 @@ class SafetyNode(Node):
             self.base_pub = self.create_publisher(TwistStamped, "/humanoid/base/cmd_vel", 10)
             self.create_subscription(TwistStamped, "/humanoid/walk/intent", self._on_walk, 10)
             self.get_logger().info(f"walk gate on (KINEMATIC MVP), max speed {self.base_gate.vmax}")
+        self.legs = bool(load_flags().get("walk_leg_animation", False))
+        self.leg_target, self.leg_target_t, self.leg_measured, self.leg_counts = None, None, {}, Counter()
+        if self.legs:
+            from humanoid_common.joints import LEG_JOINTS
+            from humanoid_common.kinematics import URDFModel
+            m = URDFModel(G1PL_URDF)
+            self.leg_names = LEG_JOINTS
+            self.leg_gate = LegGate(load_safety_config(g("safety_config")),
+                                    {n: (m.joints[n].lower, m.joints[n].upper) for n in LEG_JOINTS}, g("rate_hz"))
+            self.leg_pub = self.create_publisher(JointTrajectory, "/leg_trajectory_controller/joint_trajectory", 10)
+            self.create_subscription(JointState, "/humanoid/legs/target", self._on_legs, 5)
+            self.get_logger().info("leg gate on (KINEMATIC leg animation)")
         self.create_timer(1.0 / g("rate_hz"), self._tick)
         self.create_timer(2.0, self._publish_stats)
         self.get_logger().info("safety node up: blocking all motion until a mode is set")
@@ -114,6 +130,10 @@ class SafetyNode(Node):
 
     # ------------------------------------------------------------------ callbacks
     def _on_js(self, m):
+        if self.legs:
+            for n, p in zip(m.name, m.position):
+                if n in self.leg_names:
+                    self.leg_measured[n] = float(p)
         for n, p in zip(m.name, m.position):
             if n in self.measured:
                 self.measured[n] = float(p)
@@ -142,6 +162,26 @@ class SafetyNode(Node):
         msg.twist.linear.x, msg.twist.linear.y, msg.twist.angular.z = v
         self.base_pub.publish(msg)
 
+    def _on_legs(self, m):
+        self.leg_target = {n: float(p) for n, p in zip(m.name, m.position)}
+        self.leg_target_t = self._now()
+
+    def _send_legs(self, q):
+        msg = JointTrajectory()
+        msg.joint_names = list(self.leg_names)
+        p = JointTrajectoryPoint(positions=[q[n] for n in self.leg_names])
+        s, ns = sec_to_duration(2.0 / self.get_parameter("rate_hz").value)
+        p.time_from_start = Duration(sec=s, nanosec=ns)
+        msg.points.append(p)
+        self.leg_pub.publish(msg)
+
+    def _hold_legs(self):
+        if not self.legs:
+            return
+        self.leg_target, self.leg_target_t = None, None
+        out = self.leg_gate.step(None, None, self._now(), self.leg_measured, False)
+        self._send_legs(out.q)
+
     def _publish_base_zero(self):
         self.walk_req, self.walk_req_t = None, None
         self._publish_base((0.0, 0.0, 0.0))
@@ -154,6 +194,7 @@ class SafetyNode(Node):
     # ------------------------------------------------------------------ applied from the tick
     def _apply_stop(self):
         self._publish_base_zero()
+        self._hold_legs()
         self.stopped = True
         self.target, self.target_t = None, None
         self._cancel_task("stopped")
@@ -230,6 +271,13 @@ class SafetyNode(Node):
             out = self.base_gate.step(self.walk_req, self.walk_req_t, now, not self.stopped and self.mode == "camera")
             self.walk_counts[out.status] += 1
             self._publish_base(out.v)
+        if self.legs and len(self.leg_measured) == len(self.leg_names):
+            if d.stop:
+                self.leg_target, self.leg_target_t = None, None
+            lo = self.leg_gate.step(self.leg_target, self.leg_target_t, now, self.leg_measured,
+                                    not self.stopped and self.mode == "camera")
+            self.leg_counts[lo.status] += 1
+            self._send_legs(lo.q)
         if self.stopped or self.mode not in ("camera", "teach") or not self.have_state:
             return
         if self.cmd is None:
@@ -246,6 +294,7 @@ class SafetyNode(Node):
         lat = np.asarray(self.lat) if self.lat else np.array([np.nan])
         self.stats.publish(String(data=json.dumps({"mode": self.mode, "stopped": self.stopped, "gate": dict(self.counts),
                                                    "walk_gate": dict(self.walk_counts),
+                                                   "leg_gate": dict(self.leg_counts),
                                                    "target_to_cmd_ms": {"p50": float(np.nanpercentile(lat, 50)),
                                                                         "p95": float(np.nanpercentile(lat, 95)),
                                                                         "n": int(len(self.lat))}})))

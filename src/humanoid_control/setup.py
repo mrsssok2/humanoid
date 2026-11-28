@@ -20,5 +20,6 @@ setup(
     license="Apache-2.0",
     tests_require=["pytest"],
     entry_points={"console_scripts": ["mode_manager_node = humanoid_control.mode_manager_node:main",
-                                      "kinematic_base_node = humanoid_control.kinematic_base_node:main"]},
+                                      "kinematic_base_node = humanoid_control.kinematic_base_node:main",
+                                      "gait_node = humanoid_control.gait_node:main"]},
 )

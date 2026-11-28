@@ -295,7 +295,9 @@ class Retargeter:
         return float(np.clip(v, lo, hi))
 
     # ------------------------------------------------------------------ main entry
-    def retarget(self, world_landmarks, visibility=None, t: float = 0.0, hands=None) -> RetargetResult:
+    def retarget(self, world_landmarks, visibility=None, t: float = 0.0, hands=None, waist=None, pelvis=None) -> RetargetResult:
+        """waist / pelvis (optional, hip sway): fixed waist values (clipped) and a fixed pelvis frame (the operator's
+        neutral one), so the arms are expressed through the robot's swayed torso, not the operator's current pelvis."""
         cfg = self.cfg
         P, vis = self._prepare(world_landmarks, visibility)
         valid = {"left_arm": False, "right_arm": False, "torso": False, "head": False}
@@ -305,9 +307,13 @@ class Retargeter:
         Rp = self._pelvis_frame(P, vis)
         if Rp is not None:
             self._R_pelvis = Rp
-        Rp = self._R_pelvis
+        Rp = self._R_pelvis if pelvis is None else np.asarray(pelvis, float)
         if self.has_waist:
-            if cfg.use_torso:
+            if waist is not None:
+                for n in WAIST:
+                    self._raw[n] = self._clip(n, float(waist[n]))
+                valid["torso"] = True
+            elif cfg.use_torso:
                 Rc = self._chest_frame(P, vis)
                 if Rc is not None:
                     R = Rp.T @ Rc  # = Rz(yaw) Rx(roll) Ry(pitch)

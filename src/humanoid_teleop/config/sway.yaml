@@ -1,0 +1,6 @@
+# Hip sway / torso lean -> G1+ waist (flag camera_hip_sway). Not a clamp: the waist limits are in safety.yaml.
+calib_s: 1.0                # standing still this long sets the neutral (removes camera tilt / posture bias)
+calib_max_spread_rad: 0.08  # moving more than this while calibrating restarts it
+deadband_rad: 0.03          # per angle: |delta| <= this -> exactly 0
+tau_s: 0.15                 # low-pass
+min_visibility: 0.5         # hips + shoulders

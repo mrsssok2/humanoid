@@ -1,0 +1,166 @@
+{
+ "thresholds": {
+  "stand_s": 3.0,
+  "stand_max_leg_rad": 0.03,
+  "step_s": 4.0,
+  "step_min_hip_range_rad": 0.04,
+  "step_min_lifts": 2,
+  "swing_dir_min_m_s": 0.01,
+  "return_to_stand_s": 2.5,
+  "stop_leg_speed_rad_s": 0.05,
+  "stop_settle_s": 0.5,
+  "sway_s": 2.5,
+  "sway_turn_min": 0.15,
+  "sway_lean_min": 0.08,
+  "sway_roll_min_m": 0.02,
+  "sway_hold_max_rad": 0.02
+ },
+ "gait": {
+  "f_min_hz": 0.9,
+  "f_max_hz": 1.4,
+  "v_ref": [
+   0.3,
+   0.2,
+   0.5
+  ],
+  "stride_gain": 1.0,
+  "max_stride_m": 0.12,
+  "max_hip_yaw_rad": 0.25,
+  "lift_m": 0.015,
+  "lift_full_speed": 0.2,
+  "speed_tau_s": 0.3,
+  "stand_speed": 0.02
+ },
+ "checks": {
+  "legs_in_joint_states": {
+   "pass": true,
+   "value": "12 leg joints reported"
+  },
+  "mode_camera": {
+   "pass": true,
+   "value": "camera"
+  },
+  "stand": {
+   "pass": true,
+   "value": {
+    "max_leg_rad": 9.347122174483047e-16
+   }
+  },
+  "step_left": {
+   "pass": true,
+   "value": {
+    "hip_range_rad": 0.09529640375331014,
+    "lifts": 3,
+    "swing_foot_vel_m_s": 0.21503901670300096,
+    "n": 1247
+   }
+  },
+  "step_left_back_to_stand": {
+   "pass": true,
+   "value": {
+    "max_leg_rad": 0.00026050792437104015,
+    "after_s": 2.5015904903411865
+   }
+  },
+  "step_right": {
+   "pass": true,
+   "value": {
+    "hip_range_rad": 0.09573126923018437,
+    "lifts": 3,
+    "swing_foot_vel_m_s": -0.2096132642448459,
+    "n": 1220
+   }
+  },
+  "step_right_back_to_stand": {
+   "pass": false,
+   "value": {
+    "max_leg_rad": 0.035866416468510076,
+    "after_s": 2.501844644546509
+   }
+  },
+  "step_forward": {
+   "pass": true,
+   "value": {
+    "hip_range_rad": 0.23066078985238797,
+    "lifts": 3,
+    "swing_foot_vel_m_s": 0.27144063749927455,
+    "n": 1116
+   }
+  },
+  "step_forward_back_to_stand": {
+   "pass": true,
+   "value": {
+    "max_leg_rad": 0.0013653773872348046,
+    "after_s": 2.502159595489502
+   }
+  },
+  "step_back": {
+   "pass": true,
+   "value": {
+    "hip_range_rad": 0.22833612117889607,
+    "lifts": 3,
+    "swing_foot_vel_m_s": -0.31350647529944553,
+    "n": 1103
+   }
+  },
+  "step_back_back_to_stand": {
+   "pass": true,
+   "value": {
+    "max_leg_rad": 0.01752033653902067,
+    "after_s": 2.4997291564941406
+   }
+  },
+  "stop_legs_hold": {
+   "pass": true,
+   "value": {
+    "max_leg_speed_rad_s": 0.03140664526226773,
+    "n": 373
+   }
+  },
+  "resume_mode": {
+   "pass": true,
+   "value": "camera"
+  },
+  "sway_turn_left": {
+   "pass": true,
+   "value": {
+    "torso_x_y": 0.361614609779366,
+    "waist": {
+     "waist_yaw_joint": 0.3699991181365008,
+     "waist_roll_joint": -7.509280647850871e-14,
+     "waist_pitch_joint": -5.730034866873986e-13
+    }
+   }
+  },
+  "sway_lean_forward": {
+   "pass": true,
+   "value": {
+    "torso_z_x": 0.26673013054692757,
+    "waist": {
+     "waist_yaw_joint": 2.0342338533722664e-11,
+     "waist_roll_joint": 3.111196497686886e-20,
+     "waist_pitch_joint": 0.26999864475918134
+    }
+   }
+  },
+  "sway_left_hip_up": {
+   "pass": true,
+   "value": {
+    "left_minus_right_m": 0.036238666303692935,
+    "waist": {
+     "waist_yaw_joint": 7.50100612280596e-18,
+     "waist_roll_joint": 0.1699990864270737,
+     "waist_pitch_joint": 1.6191423130030904e-11
+    }
+   }
+  },
+  "sway_hold_on_pose_loss": {
+   "pass": true,
+   "value": {
+    "max_dev_rad": 6.563740764897741e-05,
+    "n": 690
+   }
+  }
+ },
+ "verdict": "FAIL"
+}

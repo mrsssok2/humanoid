@@ -62,6 +62,11 @@ finger joints. 14(a): base velocity from hip displacement vs a calibrated neutra
 playback: the legs stay locked and the base glides), Gazebo set_pose in a zero-gravity world. Synthetic end-to-end
 check 12/12 PASS in Gazebo; not yet tried with a real webcam. Stale input -> zero took 0.50 s in Gazebo (the plan's
 0.2 s target is not met: bridge stale timeout + walk lost timeout; the pre-registered check allowed 0.6 s).
+Later the same day (see docs/walk_hand.md):
+- 14(a) gained a KINEMATIC leg stepping animation synced to the commanded velocity (`walk_leg_animation`; legs in the
+  air, no balance).
+- Hip sway / trunk lean now drive the waist (`camera_hip_sway`).
+- Gazebo check 16/17: return-to-stand after stepping right was 0.036 rad vs 0.03 at 2.5 s.
 
 ## What needs Gazebo / GPU later (not touched today)
 - Gazebo Harmonic: stages 1–4 and 7–10, all sim validation, all latency numbers.

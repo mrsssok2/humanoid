@@ -6,7 +6,9 @@ LABEL (rule fixed here, before the session):
   forward / back    operator steps toward / away from the camera:  base dx > +0.10 m / < -0.10 m, |dy| < 0.10 m
   still             operator stands at neutral: |d| < 0.03 m
   fist_left / fist_right   that hand closes, the other stays open: max grip of that side > 0.8, other side's max < 0.3
-  free              no verdict (INFO)
+  free / sway       no verdict (INFO)
+Also (INFO, legs + sway session): left-foot lifts in the window (URDF FK from /joint_states, > half gait lift_m),
+waist yaw / roll / pitch ranges.
 Also records: HumanPose fps, anchor / hands present fractions, walk states, intent and base cmd ranges, grip ranges.
 """
 from __future__ import annotations
@@ -31,7 +33,7 @@ class Rec(Node):
     def __init__(self):
         super().__init__("live_walk_capture")
         self.lock = threading.Lock()
-        self.d = {k: [] for k in ("pose", "intent", "cmd", "base", "grip", "state")}
+        self.d = {k: [] for k in ("pose", "intent", "cmd", "base", "grip", "state", "js")}
         add = lambda k, v: (self.lock.acquire(), self.d[k].append((time.time(), v)), self.lock.release())  # noqa: E731
         self.create_subscription(HumanPose, "/humanoid/human_pose",
                                  lambda m: add("pose", (m.valid, m.has_pose, m.has_anchor, m.has_left_hand, m.has_right_hand,
@@ -43,6 +45,7 @@ class Rec(Node):
         self.create_subscription(PoseStamped, "/humanoid/base/pose", lambda m: add("base", (m.pose.position.x, m.pose.position.y)), 100)
         self.create_subscription(JointState, "/humanoid/teleop/hand_grip", lambda m: add("grip", dict(zip(m.name, m.position))), 100)
         self.create_subscription(String, "/humanoid/walk/state", lambda m: add("state", m.data), 100)
+        self.create_subscription(JointState, "/joint_states", lambda m: add("js", dict(zip(m.name, m.position))), 200)
 
 
 def rng(a):
@@ -76,11 +79,23 @@ def main():
     rules = {"left": dy > 0.10 and abs(dx) < 0.10, "right": dy < -0.10 and abs(dx) < 0.10,
              "forward": dx > 0.10 and abs(dy) < 0.10, "back": dx < -0.10 and abs(dy) < 0.10,
              "still": np.hypot(dx, dy) < 0.03, "fist_left": L > 0.8 and R < 0.3, "fist_right": R > 0.8 and L < 0.3}
+    js = [q for _, q in d["js"]]
+    waist = ("waist_yaw_joint", "waist_roll_joint", "waist_pitch_joint")
+    out["waist_range"] = {n: [min(q.get(n, 0) for q in js), max(q.get(n, 0) for q in js)] for n in waist} if js else None
+    if js and "left_knee_joint" in js[0]:
+        from humanoid_common.kinematics import URDFModel
+        from humanoid_common.paths import G1PL_URDF
+        ch = URDFModel(G1PL_URDF).chain("pelvis", "left_ankle_roll_link")
+        z = np.array([ch.fk(np.array([q[n] for n in ch.joint_names])).joint_origin("left_ankle_roll_joint")[2] for q in js[::4]])
+        z0 = ch.fk(np.zeros(len(ch.joint_names))).joint_origin("left_ankle_roll_joint")[2]
+        up = z > z0 + 0.0075
+        out["left_foot_lifts"] = int(np.sum(up[1:] & ~up[:-1]))
     out["verdict"] = ("PASS" if rules[label] else "FAIL") if label in rules else "INFO"
     with open(path, "w") as f:
         json.dump(out, f, indent=1, default=float)
     print(f"{out['verdict']} {label}: base d ({dx:+.2f}, {dy:+.2f}) m, grip L {out['grip']['left']} R {out['grip']['right']}")
     print(f"  input {out['input']}, states {out['walk_states']}, cmd {out['cmd']}")
+    print(f"  legs: left-foot lifts {out.get('left_foot_lifts')}; waist range {out.get('waist_range')}")
     sys.stdout.flush()
     import os
     os._exit(0)

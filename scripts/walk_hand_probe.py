@@ -52,10 +52,11 @@ class Sender(threading.Thread):
         self.dest = ("127.0.0.1", port)
         self.dx, self.scale, self.curl, self.on, self.alive = 0.0, 1.0, {"left": None, "right": None}, True, True
         self.session, self.seq, self.sent = 0x5EED, 0, 0
+        self.pose = sp.make_pose()                    # settable: the synthetic operator's world landmarks
 
     def run(self):
-        pose = sp.make_pose()
         while self.alive:
+            pose = self.pose
             t = time.time()
             if self.on:
                 self.seq += 1
