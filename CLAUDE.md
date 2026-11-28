@@ -86,4 +86,4 @@ ROS-dependent code must import `rclpy` only in `*_node.py` files so the cores st
   converted once in `retarget/landmarks.py`; nothing else touches raw MediaPipe axes.
 - UDP ports: 9871 = humanoid landmark bridge (9870 belongs to the prosthetic-hand project).
 - Never modify `~/projects/robotic_prosthetic_hand` (read-only reference for the Windows bridge pattern).
-- Commit locally; there is no remote yet.
+- Remote: `origin` = github.com/mrsssok2/humanoid. Commit locally; push only when asked.
