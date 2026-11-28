@@ -1,0 +1,19 @@
+# Pre-registered PASS thresholds for scripts/legs_sway_check.sh (committed 2026-11-28, BEFORE the code and any run).
+# Changing a value after seeing results needs its own commit with the reason (CLAUDE.md rule 2).
+# Synthetic HMN1 stream -> bridge -> walk / teleop (+ sway) -> safety (base + leg + stream gates) -> kinematic base,
+# leg_trajectory_controller, upper_body_trajectory_controller in Gazebo. KINEMATIC: legs swing in the air, nothing
+# balances. Judged on /joint_states (what Gazebo reports) with URDF FK in the pelvis frame.
+stand_s: 3.0
+stand_max_leg_rad: 0.03              # standing at neutral: every leg joint within this of the stand pose (0)
+step_s: 4.0                          # each direction held this long (left, right, forward, back)
+step_min_hip_range_rad: 0.04         # the hip joint of that axis (pitch for fwd/back, roll for left/right) swings
+step_min_lifts: 2                    # left foot lifted >= this many times in the window
+swing_dir_min_m_s: 0.01              # mean swing-foot velocity along the commanded direction (sign checked)
+return_to_stand_s: 2.5               # after back to neutral: legs within stand_max_leg_rad
+stop_leg_speed_rad_s: 0.05           # after /humanoid/stop mid-step: every leg joint slower than this ...
+stop_settle_s: 0.5                   # ... from this long after the stop, for 1 s
+sway_s: 2.5
+sway_turn_min: 0.15                  # operator turns left 0.4 rad: robot torso x axis y-component above this
+sway_lean_min: 0.08                  # operator leans forward 0.3 rad: robot torso z axis x-component above this
+sway_roll_min_m: 0.02                # operator's left hip up 0.2 rad: robot left shoulder higher than right by this
+sway_hold_max_rad: 0.02              # pose lost 2 s: waist joints stay within this of their last value
