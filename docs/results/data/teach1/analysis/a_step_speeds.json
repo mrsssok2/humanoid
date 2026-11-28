@@ -1,0 +1,116 @@
+{
+ "caps": {
+  "hip": 5.0,
+  "knee": 6.0,
+  "ankle": 6.0
+ },
+ "probe_demo_0.5s_per_foot": {
+  "swing_s_per_foot": 0.5,
+  "worst": [
+   {
+    "joint": "left_knee_joint",
+    "peak_raw_rad_s": 28.29,
+    "peak_smoothed_rad_s": 10.74,
+    "cap_rad_s": 6.0,
+    "ratio_smoothed": 1.79,
+    "at_t_s": 1.82
+   },
+   {
+    "joint": "right_knee_joint",
+    "peak_raw_rad_s": 30.46,
+    "peak_smoothed_rad_s": 10.15,
+    "cap_rad_s": 6.0,
+    "ratio_smoothed": 1.69,
+    "at_t_s": 1.75
+   },
+   {
+    "joint": "left_ankle_pitch_joint",
+    "peak_raw_rad_s": 16.32,
+    "peak_smoothed_rad_s": 6.15,
+    "cap_rad_s": 6.0,
+    "ratio_smoothed": 1.03,
+    "at_t_s": 1.82
+   },
+   {
+    "joint": "right_hip_pitch_joint",
+    "peak_raw_rad_s": 14.27,
+    "peak_smoothed_rad_s": 4.76,
+    "cap_rad_s": 5.0,
+    "ratio_smoothed": 0.95,
+    "at_t_s": 1.78
+   },
+   {
+    "joint": "left_hip_pitch_joint",
+    "peak_raw_rad_s": 11.97,
+    "peak_smoothed_rad_s": 4.59,
+    "cap_rad_s": 5.0,
+    "ratio_smoothed": 0.92,
+    "at_t_s": 1.82
+   }
+  ],
+  "slowdown_needed": 1.79,
+  "save_slowdown_steps_x1.15": 5,
+  "saved_speed_percent": 50
+ },
+ "slower_demo_1.0s_per_foot": {
+  "swing_s_per_foot": 1.0,
+  "worst": [
+   {
+    "joint": "right_knee_joint",
+    "peak_raw_rad_s": 30.46,
+    "peak_smoothed_rad_s": 10.15,
+    "cap_rad_s": 6.0,
+    "ratio_smoothed": 1.69,
+    "at_t_s": 1.75
+   },
+   {
+    "joint": "left_knee_joint",
+    "peak_raw_rad_s": 27.15,
+    "peak_smoothed_rad_s": 9.79,
+    "cap_rad_s": 6.0,
+    "ratio_smoothed": 1.63,
+    "at_t_s": 1.82
+   },
+   {
+    "joint": "right_hip_pitch_joint",
+    "peak_raw_rad_s": 14.27,
+    "peak_smoothed_rad_s": 4.76,
+    "cap_rad_s": 5.0,
+    "ratio_smoothed": 0.95,
+    "at_t_s": 1.78
+   },
+   {
+    "joint": "left_ankle_pitch_joint",
+    "peak_raw_rad_s": 15.71,
+    "peak_smoothed_rad_s": 5.64,
+    "cap_rad_s": 6.0,
+    "ratio_smoothed": 0.94,
+    "at_t_s": 1.82
+   },
+   {
+    "joint": "right_ankle_pitch_joint",
+    "peak_raw_rad_s": 16.19,
+    "peak_smoothed_rad_s": 5.4,
+    "cap_rad_s": 6.0,
+    "ratio_smoothed": 0.9,
+    "at_t_s": 1.82
+   }
+  ],
+  "slowdown_needed": 1.69,
+  "save_slowdown_steps_x1.15": 4,
+  "saved_speed_percent": 57
+ },
+ "jump_vs_swing": {
+  "transition_frame": 54,
+  "pelvis_drop_m_in_one_frame": 0.08,
+  "largest_one_frame_jumps_rad": {
+   "right_knee_joint": 1.015,
+   "left_knee_joint": 0.943,
+   "left_ankle_pitch_joint": 0.544,
+   "right_ankle_pitch_joint": 0.54
+  },
+  "max_ratio_in_transition": 1.79,
+  "max_ratio_outside_transition": 0.74,
+  "worst_outside": "left_knee_joint"
+ }
+}

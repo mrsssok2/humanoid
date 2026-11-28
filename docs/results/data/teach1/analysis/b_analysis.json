@@ -1,0 +1,24 @@
+{
+ "window_s": 7.04,
+ "samples": {
+  "raw": 209,
+  "target": 209,
+  "cmd": 352,
+  "meas": 3496,
+  "base": 352
+ },
+ "last_moving_after_raw_s": {
+  "raw": 0.0,
+  "target": 0.365,
+  "cmd": 0.445,
+  "meas": 0.467,
+  "base_y": 0.285
+ },
+ "right_knee_lag_vs_raw_s": {
+  "target": 0.07,
+  "cmd": 0.1,
+  "meas": 0.14
+ },
+ "base_y_end_vs_meas_end_s": -0.182,
+ "base_y_speed_after_meas_stop_m_s": 0.0034
+}
