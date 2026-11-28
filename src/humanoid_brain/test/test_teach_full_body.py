@@ -180,3 +180,21 @@ def test_too_fast_demo_is_slowed_not_refused(agent):
     r = agent.say("done")
     assert r.outcome == "done" and "slowed to" in r.reply, r.reply
     assert check_full_body(agent.library.load("quick kick"), stand_z=Z0).ok
+
+
+def test_low_pass_tail_is_trimmed():
+    """Held-out (before the fix) for INC-0035: the trailing knee's low-pass tail (tau 0.12 s, still 0.057 rad/s 0.4 s
+    after the demo) kept 0.4 s of 'motion'. Spec: process_recording judges stillness RELATIVE to each channel's peak
+    speed too (still when slower than max(abs threshold, still_fraction x that channel's peak speed),
+    still_fraction default 0.05), so an exponential settle is trimmed: the clip is within 0.15 s of the real motion."""
+    c = demo_clip()
+    q = c.positions.copy()
+    k = c.index("right_knee_joint")
+    t = c.times
+    # right knee: real motion 1.0 .. 3.0 s, then an exponential settle (tau 0.12) from 2 rad/s like the leg filter
+    motion = (t >= 1.0) & (t < 3.0)
+    q[motion, k] = 0.6 * np.sin(np.pi * (t[motion] - 1.0) / 2.0) ** 2
+    tail = t >= 3.0
+    q[tail, k] = -2.0 * 0.12 * (1 - np.exp(-(t[tail] - 3.0) / 0.12)) * 0 + 0.24 * np.exp(-(t[tail] - 3.0) / 0.12)
+    clip = process_recording(c.replace(positions=q), still_rad_s=0.05, still_m_s=0.02, smooth_s=0.1)
+    assert clip.duration == pytest.approx(2.0, abs=0.15), (clip.duration, clip.meta)
