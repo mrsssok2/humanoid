@@ -3,7 +3,8 @@
 FK). Text commands on /humanoid/text, replies on /humanoid/reply; replay judged on /joint_states and the base pose.
 Thresholds docs/teach_thresholds.yaml (pre-registered).
     python3 scripts/teach_probe.py OUT.json [--mock]
-Demo: 1 s still, left knee lift 0.8 s, 0.2 m step to the left (lead foot, weight shift, trail foot), 1 s still.
+Demo: 1 s still, left knee lift 0.8 s (ends at knee 0), pelvis down 8 cm over 0.3 s, 0.2 m step to the left (lead foot,
+weight shift, trail foot: 0.4 s each), 1 s still. 2.27 s of motion; worst joint 0.84 x its speed cap.
 """
 from __future__ import annotations
 
@@ -67,25 +68,28 @@ class Probe(Node):
 def demo(knee=1.2):
     q0, _ = legs_for((0, 0, Z0), 0.0, FEET0)
     fr = [op_pose(q0)] * 30
-    for k in range(24):                                              # knee lift and down, 0.8 s
-        s = math.sin(math.pi * (k + 1) / 25)
+    for k in range(1, 25):                                           # knee lift and back to 0, 0.8 s (ends at knee 0)
+        s = math.sin(math.pi * k / 24)
         q = dict(q0)
         q.update(left_hip_pitch_joint=-0.9 * s * knee / 1.2, left_knee_joint=knee * s, left_ankle_pitch_joint=-0.3 * s)
         fr.append(op_pose(q))
     f = {s: FEET0[s].copy() for s in FEET0}
+    for k in range(1, 10):                                           # pelvis down 8 cm smoothly over 0.3 s (feet planted)
+        a = 0.5 - 0.5 * math.cos(math.pi * k / 9)
+        fr.append(op_pose(legs_for((0.0, 0.0, Z0 - 0.08 * a), 0.0, f)[0]))
     p = np.array([0.0, 0.0, Z0 - 0.08])
     for side in ("left", "right"):
         start = f[side].copy()
-        for k in range(1, 16):
-            a = k / 15
+        for k in range(1, 13):                                       # 0.4 s per swing / weight shift
+            a = k / 12
             h = min(1.0, max(0.0, (a - 0.25) / 0.5))
             h = h * h * (3 - 2 * h)
             f[side] = start + np.array([0.0, 0.2 * h, 0.06 * math.sin(math.pi * a)])
             fr.append(op_pose(legs_for(p, 0.0, f)[0]))
         if side == "left":
             p0 = p.copy()
-            for k in range(1, 16):
-                p = p0 + np.array([0.0, 0.2, 0.0]) * k / 15
+            for k in range(1, 13):
+                p = p0 + np.array([0.0, 0.2, 0.0]) * k / 12
                 fr.append(op_pose(legs_for(p, 0.0, f)[0]))
     return fr + [fr[-1]] * 30
 
