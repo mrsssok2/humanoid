@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
-# One-command check: KINEMATIC full-body emulator, end to end, synthetic HMN1 stream (no webcam).
+# One-command check: KINEMATIC full-body emulator v2 (base from the feet, pelvis yaw/roll, jump), end to end, synthetic HMN1 stream (no webcam).
 #   scripts/full_body_check.sh gazebo     # Gazebo (headless, zero-gravity world) under the SHARED GPU lock ~/projects/.gpu_lock
 #   scripts/full_body_check.sh mock       # mock hardware, no Gazebo, no lock (CPU only)
 # env: DEADLINE=HH:MM (IST; the lock must be free again by then: waits for the lock at most until DEADLINE - RUN_TIMEOUT,
 #      the run is killed at DEADLINE), RUN_TIMEOUT=s (default 900), BUILD=0 skips colcon build (done in a mock container,
 #      outside the lock). Results: docs/results/data/walk1/<mode>/ (console.log, launch.log, result.json).
-# Thresholds: docs/full_body_thresholds.yaml (pre-registered). Ctrl-C / TERM: container removed, lock released.
+# Thresholds: docs/full_body2_thresholds.yaml (pre-registered). Ctrl-C / TERM: container removed, lock released.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 MODE=${1:-gazebo}
-case $MODE in gazebo) SVC=sim; ARGS="mock:=false"; PROBE_ARGS="--gazebo";; mock) SVC=mock; ARGS="mock:=true"; PROBE_ARGS="";;
+case $MODE in gazebo) SVC=sim; ARGS="mock:=false"; PROBE_ARGS="";; mock) SVC=mock; ARGS="mock:=true"; PROBE_ARGS="--mock";;
   *) echo "usage: $0 gazebo|mock"; exit 2;; esac
 NAME=humanoid_fullbody_check
-OUT=docs/results/data/fullbody1/$MODE
+OUT=docs/results/data/fullbody2/$MODE
 RUN_TIMEOUT=${RUN_TIMEOUT:-900}
 mkdir -p "$OUT"
 FLAGS=$OUT/flags.yaml
@@ -66,7 +66,7 @@ setsid timeout --kill-after=10 "$RUN_TIMEOUT" docker compose run --rm -T --name 
   for i in \$(seq 1 90); do timeout 3 ros2 topic echo --once /joint_states >/dev/null 2>&1 && break; sleep 2; done
   sleep 5
   ros2 control list_controllers > $OUT/controllers.txt 2>&1
-  python3 scripts/full_body_probe.py $OUT/result.json; rc=\$?
+  python3 scripts/full_body2_probe.py $OUT/result.json $PROBE_ARGS; rc=\$?
   kill -INT %1 2>/dev/null; sleep 3; exit \$rc" > "$OUT/console.log" 2>&1 < /dev/null &
 PID=$!
 wait $PID; rc=$?

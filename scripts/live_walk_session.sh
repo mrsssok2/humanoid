@@ -4,7 +4,9 @@
 #   scripts/live_walk_session.sh            # runs until Ctrl-C / TERM / DEADLINE (HH:MM IST, default 22:30)
 #   LEGS=1 scripts/live_walk_session.sh     # + KINEMATIC leg stepping animation + hip sway -> waist (live session 3)
 #   FULL=1 scripts/live_walk_session.sh     # KINEMATIC full-body emulator (legs retargeted, base position from hips)
-# The Gazebo camera follows the robot from a 3/4 front-left view (scripts/gz_follow_cam.sh).
+# The Gazebo camera follows the robot from a 3/4 front-left view (scripts/gz_follow_cam.sh). The whole session is
+# recorded (scripts/live_record.py -> record.jsonl; operator vs robot waist: scripts/waist_compare.py).
+# GZ_GALLIUM_DRIVER=llvmpipe: CPU rendering if the GPU OpenGL context fails (2026-11-28 night: RTF 0.5).
 # Windows: body_cam.py --camera 0 --host 127.0.0.1 (UDP 9871 published with --service-ports). Logs: docs/results/data/live2/.
 set -uo pipefail
 cd "$(dirname "$0")/.."
@@ -37,6 +39,7 @@ setsid timeout --kill-after=10 "$LEFT" docker compose run --rm -T --service-port
   cd ~/humanoid; source /opt/ros/jazzy/setup.bash; source install/setup.bash
   export HUMANOID_FLAGS=\$HOME/humanoid/$OUT/flags.yaml
   (bash scripts/gz_follow_cam.sh > $OUT/follow_cam.log 2>&1 &)
+  (sleep 20; python3 scripts/live_record.py $OUT/record.jsonl > $OUT/record.log 2>&1 &)
   ros2 launch humanoid_bringup sim.launch.py gui:=true full_body:=$([ "$FULL" = 1 ] && echo true || echo false) kinematic_walk:=true leg_animation:=$([ "$LEGS" = 1 ] && echo true || echo false) brain:=false flags_file:=\$HUMANOID_FLAGS" \
   > "$OUT/launch.log" 2>&1 < /dev/null &
 PID=$!

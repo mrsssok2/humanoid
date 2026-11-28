@@ -1,0 +1,58 @@
+{
+ "thresholds": {
+  "hold_s": 3.0,
+  "shake_s": 6.0,
+  "shake_max_net_m": 0.03,
+  "shake_max_foot_drift_m": 0.03,
+  "step_tol_m": 0.08,
+  "jump_min_rise_m": 0.1,
+  "jump_rise_within_s": 0.6,
+  "twist_min_waist_yaw": 0.25,
+  "pelvis_roll_min": 0.08
+ },
+ "checks": {
+  "stack": {
+   "pass": true,
+   "value": "joint_states + Gazebo pose"
+  },
+  "mode_camera": {
+   "pass": true,
+   "value": "camera"
+  },
+  "hip_shake_no_walk": {
+   "pass": true,
+   "value": {
+    "net_m": 7.166024397775086e-09,
+    "foot_drift_m": 0.014633912714333735,
+    "n": 190
+   }
+  },
+  "step_left_from_feet": {
+   "pass": true,
+   "value": {
+    "dx": 0.00466425451232286,
+    "dy": 0.15065773741732913
+   }
+  },
+  "jump": {
+   "pass": true,
+   "value": {
+    "rise_m": 0.16998446787832677
+   }
+  },
+  "twist_waist_yaw": {
+   "pass": true,
+   "value": {
+    "waist_yaw": 0.40000000134147407
+   }
+  },
+  "pelvis_roll_on_base": {
+   "pass": true,
+   "value": {
+    "gz_roll": 0.1499999979658122,
+    "waist_roll": -0.14999999548143067
+   }
+  }
+ },
+ "verdict": "PASS"
+}

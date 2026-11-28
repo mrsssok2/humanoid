@@ -22,6 +22,7 @@ therefore sent at most one tick, 20 ms at 50 Hz, after arrival). Clamps come fro
 Cores (host-tested): humanoid_safety.{arbiter, config, trajectory_filter, stream_gate, tracker, convert}. Not run yet.
 """
 import json
+import math
 import time
 from collections import Counter, deque
 
@@ -30,13 +31,14 @@ import rclpy
 from builtin_interfaces.msg import Duration
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile
-from geometry_msgs.msg import TwistStamped
+from geometry_msgs.msg import PoseStamped, TwistStamped
 from sensor_msgs.msg import JointState
 from std_msgs.msg import Empty, String
 from trajectory_msgs.msg import JointTrajectory, JointTrajectoryPoint
 
 from humanoid_safety.arbiter import TickInbox
 from humanoid_safety.base_gate import BaseVelocityGate
+from humanoid_safety.base_pose_gate import BasePoseGate
 from humanoid_safety.leg_gate import LegGate
 from humanoid_safety.config import DEFAULT_SAFETY_CONFIG, load_safety_config
 from humanoid_safety.convert import clip_to_points, points_to_clip, sec_to_duration
@@ -98,6 +100,16 @@ class SafetyNode(Node):
             self.leg_pub = self.create_publisher(JointTrajectory, "/leg_trajectory_controller/joint_trajectory", 10)
             self.create_subscription(JointState, "/humanoid/legs/target", self._on_legs, 5)
             self.get_logger().info("leg gate on (KINEMATIC leg animation)")
+        self.full = bool(fl.get("camera_full_body", False))
+        self.pose_req, self.pose_req_t, self.pose_counts = None, None, Counter()
+        if self.full:
+            self.declare_parameter("stand_z", 0.81)
+            self.pose_gate = BasePoseGate(load_safety_config(g("safety_config")), g("stand_z"), g("rate_hz"))
+            from humanoid_common.foot_lock import FootLock, load_foot_lock_config
+            self.footlock = FootLock(load_foot_lock_config())     # on the MEASURED legs: feet stay planted
+            self.pose_pub = self.create_publisher(PoseStamped, "/humanoid/base/pose_cmd", 10)
+            self.create_subscription(PoseStamped, "/humanoid/base/pose_request", self._on_pose_req, 10)
+            self.get_logger().info("base pose gate on (full-body emulator v2, KINEMATIC)")
         self.create_timer(1.0 / g("rate_hz"), self._tick)
         self.create_timer(2.0, self._publish_stats)
         self.get_logger().info("safety node up: blocking all motion until a mode is set")
@@ -176,6 +188,43 @@ class SafetyNode(Node):
         msg.points.append(p)
         self.leg_pub.publish(msg)
 
+    def _on_pose_req(self, m):
+        p, o = m.pose.position, m.pose.orientation
+        # orientation carries Rz(yaw) Rx(roll) as a quaternion
+        roll = math.atan2(2 * (o.w * o.x + o.y * o.z), 1 - 2 * (o.x * o.x + o.y * o.y))
+        yaw = math.atan2(2 * (o.w * o.z + o.x * o.y), 1 - 2 * (o.y * o.y + o.z * o.z))
+        self.pose_req, self.pose_req_t = (p.x, p.y, p.z, roll, yaw), self._now()
+
+    def _full_body_pose(self, now):
+        """Base pose request: xy and feet-on-floor z from the foot lock on the MEASURED legs (with the orientation the
+        gate last set), flight + yaw / roll from teleop's request (position.z = flight above the feet-on-floor height)."""
+        if self.pose_req is None or len(self.leg_measured) < 12:
+            return None
+        _, _, flight, roll, yaw = self.pose_req
+        _, _, _, groll, gyaw = self.pose_gate.last
+        cr, sr, cy, sy = math.cos(groll), math.sin(groll), math.cos(gyaw), math.sin(gyaw)
+        R = np.array([[cy, -sy, 0], [sy, cy, 0], [0, 0, 1]]) @ np.array([[1, 0, 0], [0, cr, -sr], [0, sr, cr]])
+        st = self.footlock.update(self.leg_measured, R, flight)
+        return (st.pos[0], st.pos[1], st.pos[2], roll, yaw)
+
+    def _send_pose(self, pose):
+        x, y, z, roll, yaw = pose
+        m = PoseStamped()
+        m.header.stamp = self.get_clock().now().to_msg()
+        m.header.frame_id = "walk_odom"
+        m.pose.position.x, m.pose.position.y, m.pose.position.z = x, y, z
+        cr, sr, cy, sy = math.cos(roll / 2), math.sin(roll / 2), math.cos(yaw / 2), math.sin(yaw / 2)
+        m.pose.orientation.w, m.pose.orientation.x = cy * cr, cy * sr
+        m.pose.orientation.y, m.pose.orientation.z = sy * sr, sy * cr
+        self.pose_pub.publish(m)
+
+    def _hold_base_pose(self):
+        if not self.full:
+            return
+        self.pose_req, self.pose_req_t = None, None
+        self.pose_gate.freeze()
+        self._send_pose(self.pose_gate.step(None, None, self._now(), False).pose)
+
     def _hold_legs(self):
         if not self.legs:
             return
@@ -197,6 +246,7 @@ class SafetyNode(Node):
     # ------------------------------------------------------------------ applied from the tick
     def _apply_stop(self):
         self._publish_base_zero()
+        self._hold_base_pose()
         self._hold_legs()
         self.stopped = True
         self.target, self.target_t = None, None
@@ -274,6 +324,13 @@ class SafetyNode(Node):
             out = self.base_gate.step(self.walk_req, self.walk_req_t, now, not self.stopped and self.mode == "camera")
             self.walk_counts[out.status] += 1
             self._publish_base(out.v)
+        if self.full:
+            if d.stop:
+                self.pose_req, self.pose_req_t = None, None
+            po = self.pose_gate.step(self._full_body_pose(now), self.pose_req_t, now,
+                                     not self.stopped and self.mode == "camera")
+            self.pose_counts[po.status] += 1
+            self._send_pose(po.pose)
         if self.legs and len(self.leg_measured) == len(self.leg_names):
             if d.stop:
                 self.leg_target, self.leg_target_t = None, None

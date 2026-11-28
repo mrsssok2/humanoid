@@ -54,6 +54,7 @@ class Sender(threading.Thread):
         self.session, self.seq, self.sent = 0x5EED, 0, 0
         self.pose = sp.make_pose()                    # settable: the synthetic operator's world landmarks
         self.vis = np.ones(33)                        # settable: per-landmark visibility
+        self.dy = 0.0                                 # settable: hip height in the image (image heights, + = down)
 
     def run(self):
         while self.alive:
@@ -63,7 +64,7 @@ class Sender(threading.Thread):
                 self.seq += 1
                 hands = {s: (None if c is None else sp.make_hand(s, curl=c)) for s, c in self.curl.items()}
                 f = P.LandmarkFrame(self.session, self.seq, t, time.time(), 5.0, pose, self.vis, hands,
-                                    anchor=np.array([X0 + self.dx * T0, Y0, T0 * self.scale, 0.99]))
+                                    anchor=np.array([X0 + self.dx * T0, Y0 + self.dy, T0 * self.scale, 0.99]))
                 self.sock.sendto(P.encode(f), self.dest)
                 self.sent += 1
             time.sleep(max(0.0, 1 / 30 - (time.time() - t)))

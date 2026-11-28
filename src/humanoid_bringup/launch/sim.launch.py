@@ -87,10 +87,11 @@ def _setup(context):
         acts.append(Node(package="humanoid_teleop", executable="teleop_node", output="screen", parameters=[p]))
     if lc("brain") == "true":
         acts.append(Node(package="humanoid_brain", executable="brain_node", output="screen", parameters=[p]))
-    if kwalk:
+    if kwalk and not full:                          # full-body v2: the base comes from the feet (teleop), not walk_node
         acts.append(Node(package="humanoid_teleop", executable="walk_node", output="screen", parameters=[p]))
+    if kwalk:
         acts.append(Node(package="humanoid_control", executable="kinematic_base_node", output="screen",
-                         parameters=[{**p, "gazebo": not mock, "world": "kinematic_walk", "ground_feet": full}]))
+                         parameters=[{**p, "gazebo": not mock, "world": "kinematic_walk", "pose_mode": full}]))
     if legs and not full:
         acts.append(Node(package="humanoid_control", executable="gait_node", output="screen", parameters=[p]))
     if lc("rviz") == "true":

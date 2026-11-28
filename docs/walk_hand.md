@@ -159,3 +159,47 @@ The robot copies the operator's whole pose. The base is set directly and nothing
 - a real webcam, so the real MediaPipe leg accuracy is unknown;
 - the pinhole numbers assume a 0.5 m torso and a 43° vertical FOV;
 - the follow camera.
+
+## Full-body emulator v2 (2026-11-28 late): base from the FEET, pelvis orientation, jump. Still KINEMATIC
+
+Live session 4 feedback:
+1. Shaking the hips made the robot walk, because the base followed the hip centre.
+2. The hips didn't bend or twist like the operator's: the pelvis was kept upright and absolute hip angles went to the waist.
+3. Jumps weren't copied.
+
+**Changes in v2:**
+- **Base xy from the feet (`humanoid_common.foot_lock`), run in the safety node on the MEASURED legs.**
+  - A foot that is down stays locked at its world spot.
+  - A foot is lifted when its ankle is ≥ 3 cm above the other one. When it comes down it is re-locked where it landed, counting as a step if it moved more than 5 cm.
+  - The pelvis xy follows from the locked feet through the FK, so hips over planted feet don't travel.
+- **Pelvis orientation from the operator.** Yaw and roll come from the hip line *with* its tilt (`retarget/pelvis.py`), relative to the neutral. They are low-passed like the legs and set on the base. Pitch isn't observable from the hips, so it is 0.
+- **Waist = chest relative to pelvis** (Retargeter `use_torso` with `pelvis=`): shoulder-line vs hip-line twist, lateral bend, lean. Legs are retargeted in the same tilted pelvis frame.
+- **Height.**
+  - The lower ankle stays on the floor, so a squat lowers the base.
+  - Flight = image pelvis rise (One-Euro: `min_cutoff` 0.6 Hz, `beta` 12) not explained by the legs, beyond a 3 cm deadband. A jump raises the base.
+- **Safety: `BasePoseGate`** (`safety.yaml` `full_body`):
+  - speed caps: 0.8 m/s xy, 2.0 m/s z, 2 rad/s angular;
+  - ranges: roll ±0.35, yaw ±1.0 rad, z −0.40…+0.35 m;
+  - stale input holds, stop freezes.
+  - The safety node is the only publisher of `/humanoid/base/pose_cmd`. The kinematic base sets it (`pose_mode`).
+- **Recorder:** `scripts/live_record.py` runs through every live session (`record.jsonl`). `scripts/waist_compare.py` reports the operator vs robot waist per axis: ranges, gain, rms, lag, and time at the limit.
+
+**Numbers asked for in (2):** the operator vs robot waist numbers from session 4 do not exist; nothing recorded them. The next session records them automatically.
+
+**Robot leg reach:** the G1+ leg is 0.606 m from hip roll to ankle. Steps are direction-matched, so a human step comes out as a shorter robot step.
+
+**Checks** (`scripts/full_body_check.sh mock|gazebo`, thresholds in `docs/full_body2_thresholds.yaml`, results in `docs/results/data/fullbody2/`):
+
+| run (mock) | result |
+|---|---|
+| 1 | crashed in the synthetic-leg helper IK (fixed in its own commit). Hip shake: net 5e-9 m, foot drift 4.7 cm FAIL |
+| 2 (pelvis yaw/roll filtered like the legs) | 6/7: foot drift 3.4 cm FAIL; step +0.16 m; jump +0.17 m; twist waist yaw 0.40; pelvis roll on base 0.15 |
+| 3 (foot lock on the measured legs in the safety node; test first) | **7/7**: net 7e-9 m, foot drift 1.5 cm, step +0.15 m (for 0.2 m), jump +0.17 m, twist 0.40, pelvis roll 0.15 |
+
+**Gazebo:** not run yet. The lock is reserved for the overnight Gurdy 3.0 run.
+
+**Not tested:**
+- a real webcam;
+- ankle roll (0);
+- pelvis pitch (0);
+- Gazebo leg lag with v2: the base now follows the measured legs, so it should not make the feet slide, but this is unverified.

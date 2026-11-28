@@ -8,7 +8,9 @@ from pathlib import Path
 import yaml
 
 GROUPS = ("shoulder", "elbow", "wrist", "waist", "neck")
-_KEYS = ("joint_limit_overrides", "velocity_caps_rad_s", "default_velocity_cap_rad_s", "approach_speed_fraction", "walk", "legs")
+_KEYS = ("joint_limit_overrides", "velocity_caps_rad_s", "default_velocity_cap_rad_s", "approach_speed_fraction", "walk", "legs", "full_body")
+_FB_KEYS = ("max_speed_xy_m_s", "max_speed_z_m_s", "max_ang_speed_rad_s", "max_roll_rad", "max_yaw_rad",
+            "z_range_m", "stale_timeout_s")
 _LEG_GROUPS = ("hip", "knee", "ankle")
 _WALK_AXES = ("vx_m_s", "vy_m_s", "wz_rad_s")
 
@@ -38,6 +40,7 @@ class SafetyConfig:
     leg_velocity_caps: dict = field(default_factory=dict)   # hip | knee | ankle -> rad/s (kinematic leg animation)
     leg_stale_timeout_s: float = 0.0
     leg_limits: dict = field(default_factory=dict)          # leg joint -> (lower | None, upper | None), tighten-only
+    full_body: dict = field(default_factory=dict)           # base pose gate (full-body emulator v2)
     source: str = ""
 
     def vcap(self, joint: str) -> float:
@@ -107,4 +110,19 @@ def load_safety_config(path=None, known_joints=None) -> SafetyConfig:
         llims[j] = (lo, hi)
     return SafetyConfig(lims, caps, _pos("default_velocity_cap_rad_s", d["default_velocity_cap_rad_s"]), frac,
                         wmax, _pos("walk.request_timeout_s", w["request_timeout_s"]), lcaps,
-                        _pos("legs.stale_timeout_s", lg["stale_timeout_s"]), llims, str(path))
+                        _pos("legs.stale_timeout_s", lg["stale_timeout_s"]), llims, _full_body(d["full_body"]), str(path))
+
+
+def _full_body(fb):
+    if not isinstance(fb, dict) or set(fb) != set(_FB_KEYS):
+        raise ValueError(f"full_body must have exactly {_FB_KEYS}, got {fb!r}")
+    out = {k: _pos(f"full_body.{k}", fb[k]) for k in _FB_KEYS if k != "z_range_m"}
+    zr = fb["z_range_m"]
+    try:
+        lo, hi = (float(v) for v in zr)
+    except (TypeError, ValueError):
+        raise ValueError(f"full_body.z_range_m must be [down, up], got {zr!r}") from None
+    if not (math.isfinite(lo) and math.isfinite(hi) and lo < 0 < hi):
+        raise ValueError(f"full_body.z_range_m must have down < 0 < up, got {zr!r}")
+    out["z_range_m"] = [lo, hi]
+    return out

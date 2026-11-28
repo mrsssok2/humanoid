@@ -26,7 +26,7 @@ class KinematicBaseNode(Node):
         if not load_flags().get("camera_walk_kinematic"):
             raise SystemExit("camera_walk_kinematic flag is off (config/features.yaml / HUMANOID_FLAGS)")
         for n, v in (("z", 0.81), ("cmd_timeout_s", 0.3), ("rate_hz", 50.0), ("gazebo", True), ("world", "kinematic_walk"),
-                     ("model", "g1_plus"), ("gz_rate_hz", 30.0), ("ground_feet", False)):
+                     ("model", "g1_plus"), ("gz_rate_hz", 30.0), ("ground_feet", False), ("pose_mode", False)):
             self.declare_parameter(n, v)
         g = lambda n: self.get_parameter(n).value  # noqa: E731
         self.kb = KinematicBase(z=g("z"), cmd_timeout_s=g("cmd_timeout_s"))
@@ -38,6 +38,9 @@ class KinematicBaseNode(Node):
         self.z_stand, self.z = g("z"), g("z")
         if g("ground_feet"):
             self.create_subscription(JointState, "/joint_states", self._on_js, 20)
+        self.pose_mode, self.roll = bool(g("pose_mode")), 0.0
+        if self.pose_mode:                                # full-body v2: the safety node's gated pose is SET as is
+            self.create_subscription(PoseStamped, "/humanoid/base/pose_cmd", self._on_pose_cmd, 10)
         self.create_timer(1.0 / g("rate_hz"), self._tick)
         self.gz_ok, self.gz_fail = 0, 0
         if g("gazebo"):
@@ -58,11 +61,29 @@ class KinematicBaseNode(Node):
         if len(q) == 12:
             self.z = ground_height(q, self.z_stand)
 
+    def _on_pose_cmd(self, m):
+        import math
+        p, o = m.pose.position, m.pose.orientation
+        roll = math.atan2(2 * (o.w * o.x + o.y * o.z), 1 - 2 * (o.x * o.x + o.y * o.y))
+        yaw = math.atan2(2 * (o.w * o.z + o.x * o.y), 1 - 2 * (o.y * o.y + o.z * o.z))
+        with self.lock:
+            self.pose, self.roll = BasePose(p.x, p.y, p.z, yaw), roll
+
+    def _quat(self, p):
+        import math
+        if not self.pose_mode:
+            return yaw_to_quat(p.yaw)
+        cr, sr, cy, sy = math.cos(self.roll / 2), math.sin(self.roll / 2), math.cos(p.yaw / 2), math.sin(p.yaw / 2)
+        return (cy * sr, sy * sr, sy * cr, cy * cr)                       # Rz(yaw) Rx(roll) as (x, y, z, w)
+
     def _tick(self):
         with self.lock:
-            p = self.kb.step(self._now())
-            p = self.pose = BasePose(p.x, p.y, self.z, p.yaw)
-        q = yaw_to_quat(p.yaw)
+            if self.pose_mode:
+                p = self.pose
+            else:
+                p = self.kb.step(self._now())
+                p = self.pose = BasePose(p.x, p.y, self.z, p.yaw)
+        q = self._quat(p)
         stamp = self.get_clock().now().to_msg()
         t = TransformStamped()
         t.header.stamp, t.header.frame_id, t.child_frame_id = stamp, "walk_odom", "pelvis"
@@ -89,7 +110,7 @@ class KinematicBaseNode(Node):
             req = Pose()
             req.name = model
             req.position.x, req.position.y, req.position.z = p.x, p.y, p.z
-            req.orientation.x, req.orientation.y, req.orientation.z, req.orientation.w = yaw_to_quat(p.yaw)
+            req.orientation.x, req.orientation.y, req.orientation.z, req.orientation.w = self._quat(p)
             try:
                 ok, rep = gz.request(srv, req, Pose, Boolean, 200)
                 ok = ok and rep.data

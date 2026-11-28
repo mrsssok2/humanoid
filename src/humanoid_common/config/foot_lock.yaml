@@ -1,0 +1,5 @@
+# Full-body emulator v2: base position from the FEET (flag camera_full_body). KINEMATIC: no contact physics.
+stand_z: 0.81             # pelvis height when standing (= the kinematic world's spawn height)
+lift_m: 0.03              # a foot is lifted when its ankle is this much above the other one
+step_min_m: 0.05          # a landing farther than this from the foot's last spot counts as a step
+flight_deadband_m: 0.03   # pelvis rise (image) not explained by the legs: below this it is not a jump

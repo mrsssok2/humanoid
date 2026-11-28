@@ -43,7 +43,9 @@
   `retarget/sway.py` — operator hip yaw/roll + trunk lean -> waist (flag `camera_hip_sway`; arms retargeted through the
   swayed torso).
   `retarget/legs.py` + `body_follow.py` — KINEMATIC full-body emulator (flag `camera_full_body`): operator legs -> G1+ legs
-  (URDF direction matching), base position from hip displacement; launch `kinematic_walk:=true full_body:=true`.
+  (URDF direction matching); v2: base from the FEET (`humanoid_common/foot_lock.py`, run by the safety node on the
+  measured legs -> `base_pose_gate.py`), pelvis yaw/roll on the base (`retarget/pelvis.py`), waist = chest vs pelvis,
+  jump height; launch `kinematic_walk:=true full_body:=true`. Live sessions are recorded (`scripts/live_record.py`).
   `pose_input.py` — frames flagged `mirrored` (flipped before inference) are dropped unless
   `camera_unflip_mirrored_frames` is on; never retarget swapped sides.
 - `windows/` — Windows-side capture app (`body_cam.py`, Python 3.11, mediapipe 0.10.14). See docs/bridge.md.

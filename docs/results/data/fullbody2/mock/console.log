@@ -1,0 +1,10 @@
+ Container humanoid_fullbody_check Creating 
+ Container humanoid_fullbody_check Created 
+PASS stack: joint_states + Gazebo pose
+PASS mode_camera: camera
+PASS hip_shake_no_walk: {'net_m': 7.166024397775086e-09, 'foot_drift_m': 0.014633912714333735, 'n': 190}
+PASS step_left_from_feet: {'dx': 0.00466425451232286, 'dy': 0.15065773741732913}
+PASS jump: {'rise_m': 0.16998446787832677}
+PASS twist_waist_yaw: {'waist_yaw': 0.40000000134147407}
+PASS pelvis_roll_on_base: {'gz_roll': 0.1499999979658122, 'waist_roll': -0.14999999548143067}
+PASS full_body2 (7/7)

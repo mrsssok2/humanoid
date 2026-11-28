@@ -1,0 +1,5 @@
+# Full-body emulator v2: pelvis height from the image anchor (jump / squat), One-Euro filtered (flag camera_full_body).
+torso_m: 0.50             # assumed operator torso length (as body_follow.yaml)
+min_cutoff_hz: 0.6        # One-Euro: cutoff at rest (quiet when still)
+beta: 12.0                # One-Euro: cutoff rises with speed (little lag on jumps)
+d_cutoff_hz: 3.0
