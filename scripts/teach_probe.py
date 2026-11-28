@@ -151,10 +151,19 @@ def main():
     r = say("done")
     lst = say("list moves").get("reply") or ""
     check("unsafe_refused", r.get("outcome") == "refused" and "deep kick" not in lst.split("Your moves:")[-1], r.get("reply"))
-    # stop during replay
+    # stop during replay: REAL only if the legs are moving when the stop is sent (else FAIL: playback never started)
     k = len(n.replies)
+    tp = time.time()
     n.p_text.publish(String(data="play big kick"))
-    time.sleep(0.8)
+    moving_at = None
+    while time.time() - tp < TH["play_start_timeout_s"] and moving_at is None:
+        time.sleep(0.02)
+        seq = n.snap(n.js, time.time() - 0.15)
+        for (ta, a), (tb, b) in zip(seq, seq[1:]):
+            if tb > ta and all(j in a and j in b for j in LEGS) and \
+                    max(abs(b[j] - a[j]) / (tb - ta) for j in LEGS) > TH["play_moving_min_leg_speed_rad_s"]:
+                moving_at = time.time()
+                break
     ts = time.time()
     n.p_stop.publish(Empty())
     time.sleep(2.0)
@@ -164,8 +173,10 @@ def main():
         if tb > ta and all(j in a and j in b for j in LEGS):
             spd = max(spd, max(abs(b[j] - a[j]) / (tb - ta) for j in LEGS))
     reply = n.replies[k] if len(n.replies) > k else {}
-    check("stop_during_play", len(seq) > 10 and spd < TH["stop_play_speed_rad_s"] and "played" not in (reply.get("reply") or ""),
-          {"max_leg_speed": spd, "reply": reply.get("reply")})
+    check("stop_during_play", moving_at is not None and len(seq) > 10 and spd < TH["stop_play_speed_rad_s"]
+          and "played" not in (reply.get("reply") or ""),
+          {"moving_when_stopped": moving_at is not None, "text_to_motion_s": None if moving_at is None else moving_at - tp,
+           "max_leg_speed_after": spd, "reply": reply.get("reply")})
     r = say("command mode")
     r = say("delete big kick")
     check("deleted", r.get("outcome") == "done", r.get("reply"))

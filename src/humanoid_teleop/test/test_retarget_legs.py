@@ -152,3 +152,46 @@ def test_bad_values_none():
     P[25, 0] = np.nan
     assert leg_angles(P, I3, "left") is None
     assert leg_angles(P, I3, "right") is not None
+
+
+# ---------------------------------------------------------------- added (held-out, before the fix) 2026-11-28 22:06
+# Mock teach check run 2: a deep kick (hip flexion > 90 deg, knee 2.6) came out with left hip YAW -1.69 rad, so the
+# unsafe-clip refusal named the hip yaw instead of the knee. Spec: the yaw estimate is sign-safe when the knee is
+# folded (foot direction flips with cos(knee + ankle)) and continuous through hip flexion > 90 deg.
+@pytest.mark.parametrize("seed", range(10))
+def test_roundtrip_deep_hip_flexion(seed):
+    rng = np.random.default_rng(100 + seed)
+    q = {}
+    for s, sg in (("left", 1), ("right", -1)):
+        q.update({f"{s}_hip_pitch_joint": rng.uniform(-2.0, -1.6), f"{s}_hip_roll_joint": sg * rng.uniform(-0.1, 0.3),
+                  f"{s}_hip_yaw_joint": rng.uniform(-0.4, 0.4), f"{s}_knee_joint": rng.uniform(1.8, 2.6),
+                  f"{s}_ankle_pitch_joint": rng.uniform(-0.5, 0.3), f"{s}_ankle_roll_joint": 0.0})
+    got = angles(q)
+    for n in LEG_JOINTS:
+        assert got[n] == pytest.approx(q[n], abs=np.radians(3)), (n, got[n], q[n])
+
+
+def test_yaw_continuous_through_hip_flexion():
+    prev = None
+    for hp in np.linspace(0.0, -2.0, 41):
+        got = angles(legs_q(left_hip_pitch=hp, left_knee=2.0 * min(1.0, -hp / 1.2), left_ankle_pitch=-0.2))
+        y = got["left_hip_yaw_joint"]
+        assert abs(y) < np.radians(3), (hp, y)
+        if prev is not None:
+            assert abs(y - prev) < 0.05
+        prev = y
+
+
+def test_deep_kick_refusal_names_the_knee():
+    from humanoid_safety.full_body_clip import check_full_body
+    from humanoid_brain.motion import Clip
+    from humanoid_safety.full_body_clip import FULL_BODY_JOINTS
+    q = angles(legs_q(left_hip_pitch=-1.95, left_knee=2.6, left_ankle_pitch=-0.3))
+    row = {n: 0.0 for n in FULL_BODY_JOINTS}
+    row.update({"right_shoulder_roll_joint": -0.3, "left_shoulder_roll_joint": 0.3, "base_z": 0.81, **q})
+    rest = {**row, **{n: 0.0 for n in LEG_JOINTS}}
+    frames = [rest] * 5 + [{**rest, **{n: rest[n] + (row[n] - rest[n]) * k / 40 for n in LEG_JOINTS}} for k in range(41)]
+    t = np.arange(len(frames)) / 10.0                              # slow: no speed cap involved
+    clip = Clip(list(FULL_BODY_JOINTS), t, np.array([[f[n] for n in FULL_BODY_JOINTS] for f in frames]))
+    v = check_full_body(clip)
+    assert not v.ok and "knee" in v.reason, v.reason
