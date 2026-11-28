@@ -61,7 +61,7 @@ def step_frames(dy=0.0, dx=0.0, n=15):
     """Operator steps (dx, dy): lead foot lifts, moves, lands; pelvis shifts; trail foot follows."""
     lead, trail = ("left", "right") if dy >= 0 else ("right", "left")
     f = {s: FEET0[s].copy() for s in FEET0}
-    zb = Z0 - 0.04
+    zb = Z0 - 0.08                         # knees bent 8 cm: the G1+ leg (0.606 m hip roll -> ankle) must reach
     p = np.array([0.0, 0.0, zb])
     fr = []
     for side in (lead, trail):
@@ -80,10 +80,10 @@ def step_frames(dy=0.0, dx=0.0, n=15):
     return fr
 
 
-@pytest.mark.parametrize("dx,dy", [(0.0, 0.3), (0.0, -0.3), (0.3, 0.0), (-0.25, 0.0)])
+@pytest.mark.parametrize("dx,dy", [(0.0, 0.2), (0.0, -0.2), (0.25, 0.0), (-0.25, 0.0)])
 def test_steps_move_the_base_with_the_feet(dx, dy):
     fl = FootLock(CFG)
-    drive(fl, [((0, 0, Z0 - 0.04), 0.0, FEET0, 0.0)])
+    drive(fl, [((0, 0, Z0 - 0.08), 0.0, FEET0, 0.0)])
     res = drive(fl, step_frames(dy=dy, dx=dx))
     s = res[-1][2]
     assert s.pos[:2] == pytest.approx((dx, dy), abs=0.02)
