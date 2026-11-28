@@ -30,7 +30,8 @@ def _setup(context):
     lc = lambda n: LaunchConfiguration(n).perform(context)  # noqa: E731
     mock = lc("mock") == "true"
     kwalk = lc("kinematic_walk") == "true"
-    legs = kwalk and lc("leg_animation") == "true"
+    full = kwalk and lc("full_body") == "true"
+    legs = kwalk and (lc("leg_animation") == "true" or full)
     fixed_base = "false" if kwalk else lc("fixed_base")
     world = (os.path.join(get_package_share_directory("humanoid_bringup"), "worlds", "kinematic_walk.sdf")
              if kwalk else lc("world"))
@@ -89,8 +90,8 @@ def _setup(context):
     if kwalk:
         acts.append(Node(package="humanoid_teleop", executable="walk_node", output="screen", parameters=[p]))
         acts.append(Node(package="humanoid_control", executable="kinematic_base_node", output="screen",
-                         parameters=[{**p, "gazebo": not mock, "world": "kinematic_walk"}]))
-    if legs:
+                         parameters=[{**p, "gazebo": not mock, "world": "kinematic_walk", "ground_feet": full}]))
+    if legs and not full:
         acts.append(Node(package="humanoid_control", executable="gait_node", output="screen", parameters=[p]))
     if lc("rviz") == "true":
         acts.append(Node(package="rviz2", executable="rviz2", output="screen", parameters=[p]))
@@ -109,6 +110,9 @@ def generate_launch_description():
         DeclareLaunchArgument("flags_file", default_value=os.environ.get("HUMANOID_FLAGS", ""),
                               description="feature flags YAML (default: HUMANOID_FLAGS env)"),
         DeclareLaunchArgument("world", default_value="empty.sdf", description="Gazebo world"),
+        DeclareLaunchArgument("full_body", default_value="false",
+                              description="with kinematic_walk: KINEMATIC full-body emulator (legs retargeted, base position "
+                                          "from the hips, feet-on-floor height; flag camera_full_body)"),
         DeclareLaunchArgument("leg_animation", default_value="false",
                               description="with kinematic_walk: legs in ros2_control + gait_node (KINEMATIC animation; flag walk_leg_animation)"),
         DeclareLaunchArgument("kinematic_walk", default_value="false",

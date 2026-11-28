@@ -1,0 +1,5 @@
+# Full-body emulator legs (flag camera_full_body). Not clamps: leg limits live in safety.yaml (legs).
+calib_s: 1.0                # standing still this long sets the neutral (standing = robot stand pose)
+calib_max_spread_rad: 0.12  # any leg angle moving more than this while calibrating restarts it
+tau_s: 0.12                 # low-pass
+min_visibility: 0.5         # per leg: hip, knee, ankle, heel, foot index

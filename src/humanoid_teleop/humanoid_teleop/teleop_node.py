@@ -10,6 +10,8 @@ visible) on /humanoid/teleop/hand_grip (JointState, names left_hand_grip / right
 omitted). G1+ has no finger joints, so this drives nothing on the robot (published only; logged at start).
 Flag camera_hip_sway: the waist joints of the target come from retarget.sway (operator hip yaw / roll + trunk lean,
 calibrated neutral, held on pose loss) instead of the retargeter; the safety node clamps them (safety.yaml).
+Flag camera_full_body (KINEMATIC full-body emulator): also the legs (retarget.legs, per-leg visibility hold) ->
+/humanoid/legs/target (-> safety LegGate), and the hip sway waist as with camera_hip_sway.
 Not run yet; the retargeting core is host-tested (synthetic poses only).
 """
 import numpy as np
@@ -50,7 +52,13 @@ class TeleopNode(Node):
         self.n, self.invalid, self.dropped_mirrored = 0, 0, 0
         self.grip = None
         self.sway, self.sway_R0 = None, None
-        if flags.get("camera_hip_sway", False):
+        self.legs = None
+        if flags.get("camera_full_body", False):
+            from humanoid_teleop.retarget.legs import LegFollower, load_legs_config
+            self.legs = LegFollower(load_legs_config())
+            self.legs_pub = self.create_publisher(JointState, "/humanoid/legs/target", 5)
+            self.get_logger().info("camera_full_body: KINEMATIC full-body emulator (legs + waist + base position)")
+        if flags.get("camera_hip_sway", False) or flags.get("camera_full_body", False):
             from humanoid_teleop.retarget.sway import SwayFollower, load_sway_config
             self.sway = SwayFollower(load_sway_config())
             if flags.get("camera_use_torso", False):
@@ -88,6 +96,14 @@ class TeleopNode(Node):
                 self.sway_R0 = None
             elif self.sway_R0 is None:
                 self.sway_R0 = self.rt._R_pelvis.copy()          # operator's pelvis at the sway neutral
+        if self.legs is not None:
+            ls = self.legs.update(m.t_capture, pose, vis, self.sway_R0 if self.sway_R0 is not None else self.rt._R_pelvis)
+            if ls.q is not None:
+                lm = JointState()
+                lm.header.stamp = m.header.stamp
+                lm.name = list(ls.q)
+                lm.position = [float(v) for v in ls.q.values()]
+                self.legs_pub.publish(lm)
         if sw is not None and sw.waist is not None and self.sway_R0 is not None:
             res = self.rt.retarget(pose, visibility=vis, t=m.t_capture, hands=hands, waist=sw.waist, pelvis=self.sway_R0)
         else:

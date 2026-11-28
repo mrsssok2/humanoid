@@ -1,0 +1,105 @@
+{
+ "thresholds": {
+  "hold_s": 3.0,
+  "knee_lift_min_knee_rad": 0.8,
+  "knee_lift_min_dz_m": 0.12,
+  "knee_lift_other_max_rad": 0.15,
+  "side_min_dy_m": 0.1,
+  "squat_min_knee_rad": 0.9,
+  "squat_min_drop_m": 0.08,
+  "step_tol_m": 0.1,
+  "step_s": 4.0,
+  "vis_hold_max_rad": 0.05,
+  "pose_loss_hold_max_rad": 0.02,
+  "stop_leg_speed_rad_s": 0.05
+ },
+ "checks": {
+  "stack": {
+   "pass": true,
+   "value": "legs in /joint_states, Gazebo pose"
+  },
+  "mode_camera": {
+   "pass": true,
+   "value": "camera"
+  },
+  "knee_lift_left": {
+   "pass": true,
+   "value": {
+    "left_knee": 1.4999999393523205,
+    "knee_dz_m": 0.27938324107945467,
+    "right_max": 1.1339750785938377e-09
+   }
+  },
+  "right_leg_out": {
+   "pass": true,
+   "value": {
+    "right_ankle_dy_m": -0.23227892972289382,
+    "right_hip_roll": -0.4000000096413105
+   }
+  },
+  "squat": {
+   "pass": true,
+   "value": {
+    "knees": [
+     1.799999894596897,
+     1.7999998945968525
+    ],
+    "gz_drop_m": 0.24571894323461985
+   }
+  },
+  "step_left_0.3m": {
+   "pass": true,
+   "value": {
+    "base_xy": [
+     0.0,
+     0.26685273276558646
+    ],
+    "want": [
+     0.0,
+     0.3
+    ],
+    "err_m": 0.033147267234413524
+   }
+  },
+  "step_closer_0.4m": {
+   "pass": true,
+   "value": {
+    "base_xy": [
+     0.37203658193676525,
+     0.028959993454296014
+    ],
+    "want": [
+     0.4,
+     0.0
+    ],
+    "err_m": 0.04025709838838503
+   }
+  },
+  "left_leg_invisible_holds": {
+   "pass": true,
+   "value": {
+    "left_max_dev": 6.8721370816149374e-09,
+    "right_knee_change": 1.1999965168532574
+   }
+  },
+  "stop_legs_hold": {
+   "pass": false,
+   "value": {
+    "max_leg_speed": 0.24564756282051006,
+    "n": 219
+   }
+  },
+  "resume": {
+   "pass": true,
+   "value": "camera"
+  },
+  "pose_loss_holds": {
+   "pass": true,
+   "value": {
+    "max_dev": 6.329868979856185e-07,
+    "n": 398
+   }
+  }
+ },
+ "verdict": "FAIL"
+}

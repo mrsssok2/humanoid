@@ -55,3 +55,26 @@ class KinematicBase:
                 self.yaw = y1
         self._t = t if self._t is None else max(self._t, t)
         return BasePose(self.x, self.y, self.z, self.yaw)
+
+
+_LEG_CHAINS = {}
+
+
+def ground_height(q_legs: dict, stand_z: float) -> float:
+    """Pelvis height so the LOWER ankle is where it is at the stand pose (q = 0) with the pelvis at stand_z (full-body
+    emulator, KINEMATIC: no contact physics; a squat lowers the robot, a raised knee keeps the other foot down)."""
+    import numpy as np
+    if not _LEG_CHAINS:
+        from humanoid_common.kinematics import URDFModel
+        from humanoid_common.paths import G1PL_URDF
+        m = URDFModel(G1PL_URDF)
+        for s in ("left", "right"):
+            ch = m.chain("pelvis", f"{s}_ankle_roll_link")
+            z0 = ch.fk(np.zeros(len(ch.joint_names))).joint_origin(f"{s}_ankle_pitch_joint")[2]
+            _LEG_CHAINS[s] = (ch, z0)
+    zs, z0s = [], []
+    for s, (ch, z0) in _LEG_CHAINS.items():
+        q = np.array([float(q_legs.get(n, 0.0)) for n in ch.joint_names])
+        zs.append(ch.fk(q).joint_origin(f"{s}_ankle_pitch_joint")[2])
+        z0s.append(z0)
+    return float(stand_z + min(z0s) - min(zs))

@@ -85,15 +85,16 @@ class SafetyNode(Node):
             self.base_pub = self.create_publisher(TwistStamped, "/humanoid/base/cmd_vel", 10)
             self.create_subscription(TwistStamped, "/humanoid/walk/intent", self._on_walk, 10)
             self.get_logger().info(f"walk gate on (KINEMATIC MVP), max speed {self.base_gate.vmax}")
-        self.legs = bool(load_flags().get("walk_leg_animation", False))
+        fl = load_flags()
+        self.legs = bool(fl.get("walk_leg_animation", False) or fl.get("camera_full_body", False))
         self.leg_target, self.leg_target_t, self.leg_measured, self.leg_counts = None, None, {}, Counter()
         if self.legs:
             from humanoid_common.joints import LEG_JOINTS
             from humanoid_common.kinematics import URDFModel
-            m = URDFModel(G1PL_URDF)
+            from humanoid_safety.leg_gate import leg_limits
+            scfg = load_safety_config(g("safety_config"))
             self.leg_names = LEG_JOINTS
-            self.leg_gate = LegGate(load_safety_config(g("safety_config")),
-                                    {n: (m.joints[n].lower, m.joints[n].upper) for n in LEG_JOINTS}, g("rate_hz"))
+            self.leg_gate = LegGate(scfg, leg_limits(scfg, URDFModel(G1PL_URDF)), g("rate_hz"))
             self.leg_pub = self.create_publisher(JointTrajectory, "/leg_trajectory_controller/joint_trajectory", 10)
             self.create_subscription(JointState, "/humanoid/legs/target", self._on_legs, 5)
             self.get_logger().info("leg gate on (KINEMATIC leg animation)")
@@ -179,6 +180,8 @@ class SafetyNode(Node):
         if not self.legs:
             return
         self.leg_target, self.leg_target_t = None, None
+        if len(self.leg_measured) == len(self.leg_names):
+            self.leg_gate.freeze(self.leg_measured)
         out = self.leg_gate.step(None, None, self._now(), self.leg_measured, False)
         self._send_legs(out.q)
 

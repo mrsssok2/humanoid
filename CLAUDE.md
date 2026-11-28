@@ -42,6 +42,8 @@
   `retarget/hand_grip.py` — hand open/close 0..1 (flag `camera_hand_grip`; G1+ has no finger joints). See docs/walk_hand.md.
   `retarget/sway.py` — operator hip yaw/roll + trunk lean -> waist (flag `camera_hip_sway`; arms retargeted through the
   swayed torso).
+  `retarget/legs.py` + `body_follow.py` — KINEMATIC full-body emulator (flag `camera_full_body`): operator legs -> G1+ legs
+  (URDF direction matching), base position from hip displacement; launch `kinematic_walk:=true full_body:=true`.
   `pose_input.py` — frames flagged `mirrored` (flipped before inference) are dropped unless
   `camera_unflip_mirrored_frames` is on; never retarget swapped sides.
 - `windows/` — Windows-side capture app (`body_cam.py`, Python 3.11, mediapipe 0.10.14). See docs/bridge.md.

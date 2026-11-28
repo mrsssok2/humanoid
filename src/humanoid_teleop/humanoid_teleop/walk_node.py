@@ -5,15 +5,18 @@
   out: /humanoid/walk/intent (geometry_msgs/TwistStamped) linear.x / linear.y / angular.z = FRACTION of the safety
        max speed in [-1, 1] (NOT m/s: the safety node scales, clamps and gates it -> /humanoid/base/cmd_vel)
        /humanoid/walk/state (String): calibrating | active | lost | stopped
+Flag camera_full_body: instead of the velocity intent, the base is driven to a POSITION target from the operator's hip
+displacement (humanoid_teleop.body_follow; feedback /humanoid/base/pose), yaw rate 0. KINEMATIC.
 Published at `rate_hz` (a heartbeat: zero when nothing should move). Mirrored frames count as lost (the image anchor
 would be left/right swapped). Core: humanoid_teleop.walk (host-tested).
 """
 import rclpy
-from geometry_msgs.msg import TwistStamped
+from geometry_msgs.msg import PoseStamped, TwistStamped
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile
 from std_msgs.msg import Empty, String
 
+from humanoid_common.flags import load_flags
 from humanoid_interfaces.msg import HumanPose
 from humanoid_teleop.walk import WalkIntent, WalkObservation, hip_yaw_from_world, load_walk_config
 
@@ -29,6 +32,13 @@ class WalkNode(Node):
         self.declare_parameter("walk_config", "")
         self.declare_parameter("rate_hz", 50.0)
         self.intent = WalkIntent(load_walk_config(self.get_parameter("walk_config").value or None))
+        self.follow, self.base_xy, self.follow_state = None, None, None
+        if load_flags().get("camera_full_body"):
+            from humanoid_teleop.body_follow import BasePositionFollower, load_body_follow_config
+            self.fcfg = load_body_follow_config()
+            self.follow = BasePositionFollower(self.fcfg)
+            self.create_subscription(PoseStamped, "/humanoid/base/pose",
+                                     lambda m: setattr(self, "base_xy", (m.pose.position.x, m.pose.position.y)), 10)
         self.pub = self.create_publisher(TwistStamped, "/humanoid/walk/intent", 10)
         self.state_pub = self.create_publisher(String, "/humanoid/walk/state", 10)
         self.create_subscription(HumanPose, "/humanoid/human_pose", self._on_pose, 5)
@@ -59,9 +69,21 @@ class WalkNode(Node):
             if len(m.pose_world) == 33:
                 yaw = hip_yaw_from_world([[p.x, p.y, p.z] for p in m.pose_world])
             o = WalkObservation(*[float(v) for v in m.anchor], yaw)
+        if self.follow is not None:
+            self.follow_state = self.follow.update(self._now(), o)
+            return
         self.last = self.intent.update(self._now(), o)
 
     def _tick(self):
+        if self.follow is not None:
+            from humanoid_teleop.body_follow import intent
+            from humanoid_teleop.walk import WalkCommand
+            fs = self.follow_state
+            if self.intent.stopped:
+                return self._publish(WalkCommand((0.0, 0.0, 0.0), "stopped"))
+            if fs is None or fs.target is None or self.base_xy is None:
+                return self._publish(WalkCommand((0.0, 0.0, 0.0), "calibrating"))
+            return self._publish(WalkCommand(intent(fs.target, self.base_xy, self.fcfg), "follow_" + fs.state))
         self._publish(self.intent.tick(self._now()))
 
     def _publish(self, cmd):

@@ -9,6 +9,7 @@ camera_hand_grip: false     # hand open/close (0..1) from MediaPipe hand landmar
 camera_walk_kinematic: false  # KINEMATIC MVP: hip displacement -> base velocity -> base pose set directly (no balance, legs locked)
 walk_leg_animation: false   # KINEMATIC: legs swing in rhythm with the commanded base velocity (animation, nothing balances)
 camera_hip_sway: false      # operator hip yaw/roll + trunk lean -> G1+ waist yaw/roll/pitch (torso shows the sway)
+camera_full_body: false     # KINEMATIC full-body emulator: legs retargeted from MediaPipe + waist sway + base position from hips (no balance)
 command_mode: false         # voice -> Whisper -> LLM plan -> text-to-motion -> retarget
 teach_mode: false           # record / name / replay moves by voice
 voice_editing: false        # "faster", "only left hand", ...

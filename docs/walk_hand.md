@@ -110,3 +110,52 @@ The Gazebo FAIL was not re-run and the threshold is unchanged. Hypothesis, not v
 - a real webcam;
 - leg motion while turning, in Gazebo (unit test only);
 - sway combined with walking turns: the hip yaw also drives the walk's yaw rate.
+
+## Full-body emulator `camera_full_body` (2026-11-28 night): KINEMATIC, clearly not balancing
+
+The robot copies the operator's whole pose. The base is set directly and nothing balances.
+
+**Legs** (`retarget/legs.py`):
+- **Directions:** the operator's thigh, shank and heel→toe come from MediaPipe 23–32 (23/25/27/29/31 = subject's LEFT → robot LEFT).
+- **Frame:** they are expressed in the operator's *neutral* pelvis frame, the same frame the arms use with sway.
+- **Solver:** a closed-form start, then Gauss–Newton on the G1+ URDF FK (hip pitch/roll/yaw, knee, ankle pitch). Ankle roll = 0: one foot vector can't show it.
+- **Filtering:** neutral calibration (standing = stand pose), then a low-pass with τ = 0.12 s.
+- **Holding:** a leg whose landmarks are under 0.5 visibility holds alone; with no pose, everything holds.
+- **Output:** `/humanoid/legs/target` → safety `LegGate`. The gate clamps to the URDF limits tightened by `safety.yaml` `legs.joint_limit_overrides` and caps speed per group. On stop it **freezes at the measured pose**.
+
+**Waist:** `retarget/sway.py`, the same as `camera_hip_sway` (pelvis twist/tilt + trunk lean).
+
+**Base position** (`body_follow.py`):
+- **Model:** a pinhole model on the image anchor (`torso_m` 0.5 m, `vfov_deg` 43) turns hip displacement into metres. That target is driven by the existing walk-intent → base-gate path (max speeds from `safety.yaml`).
+- **Yaw:** yaw rate 0; turning shows through the hips and waist.
+- **Height:** `kinematic_base.ground_height` keeps the lower ankle on the floor, so squatting lowers the robot and a raised knee keeps the other foot down.
+
+**Launch:** `sim.launch.py kinematic_walk:=true full_body:=true`.
+
+**Follow camera:** in a live session the Gazebo GUI camera follows the robot from a 3/4 front-left view (`scripts/gz_follow_cam.sh`, offset 2.5, 2.5, 1.3 m). It is untested headless.
+
+**Check:** `scripts/full_body_check.sh gazebo` (synthetic operator legs from the robot's own FK). Thresholds are in `docs/full_body_thresholds.yaml`; results in `docs/results/data/fullbody1/gazebo/`.
+
+| run | result |
+|---|---|
+| 1 | 10/11: `stop_legs_hold` 0.25 rad/s after stop (limit 0.05) |
+| 2 (+ post-stop series recorded) | 10/11: the knee kept moving 0.32 → 0.72 rad for ~1 s. The gate held its last *command*; the measured leg lagged 0.4 rad |
+| 3, after `LegGate.freeze(measured)` (test committed first) | **11/11** |
+
+**Run 3 values:**
+- **Knee lift:** left knee 1.50 rad, 0.28 m above the right; right leg 1e-9.
+- **Right leg out:** right ankle −0.23 m.
+- **Squat:** knees 1.80; the Gazebo model dropped 0.25 m.
+- **Steps:** base at 0.24 m for a 0.3 m lateral step, 0.36 m for a 0.4 m closer step (tolerance 0.10).
+- **Left leg invisible:** it holds within 2e-7 while the right knee changes 1.2 rad.
+- **Stop:** 0.005 rad/s.
+- **Pose loss:** holds within 1e-7.
+
+**Measured limits:**
+- Legs track in Gazebo with roughly 0.2 s time constants (visible in the run-2 series).
+- The base steps fall 4–6 cm short (3 cm deadband plus the P approach).
+
+**Not tested:**
+- a real webcam, so the real MediaPipe leg accuracy is unknown;
+- the pinhole numbers assume a 0.5 m torso and a 43° vertical FOV;
+- the follow camera.

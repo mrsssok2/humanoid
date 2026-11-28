@@ -67,6 +67,8 @@ Later the same day (see docs/walk_hand.md):
   air, no balance).
 - Hip sway / trunk lean now drive the waist (`camera_hip_sway`).
 - Gazebo check 16/17: return-to-stand after stepping right was 0.036 rad vs 0.03 at 2.5 s.
+- Full-body emulator (`camera_full_body`, KINEMATIC): legs retargeted from MediaPipe, base position from the hips,
+  feet-on-floor height. Gazebo check 11/11 on run 3, after a leg-stop fix (freeze at the measured pose). Not yet live.
 
 ## What needs Gazebo / GPU later (not touched today)
 - Gazebo Harmonic: stages 1–4 and 7–10, all sim validation, all latency numbers.

@@ -4,17 +4,19 @@
   out: TF walk_odom -> pelvis, /humanoid/base/pose (PoseStamped, frame walk_odom)
        Gazebo (param gazebo:=true): /world/<world>/set_pose for <model> at `gz_rate_hz` (gz-transport, in a thread);
        the world must have zero gravity and the URDF no world weld (sim.launch.py kinematic_walk:=true).
-A command older than `cmd_timeout_s` counts as zero (humanoid_control.kinematic_base, host-tested).
+Param ground_feet (full-body emulator): the pelvis height follows the measured leg joints so the lower ankle stays on
+the floor (kinematic_base.ground_height: a squat lowers the robot). A command older than `cmd_timeout_s` counts as zero (humanoid_control.kinematic_base, host-tested).
 """
 import threading
 import time
 
 import rclpy
 from geometry_msgs.msg import PoseStamped, TransformStamped, TwistStamped
+from sensor_msgs.msg import JointState
 from rclpy.node import Node
 from tf2_ros import TransformBroadcaster
 
-from humanoid_control.kinematic_base import KinematicBase, yaw_to_quat
+from humanoid_control.kinematic_base import BasePose, KinematicBase, ground_height, yaw_to_quat
 
 
 class KinematicBaseNode(Node):
@@ -24,7 +26,7 @@ class KinematicBaseNode(Node):
         if not load_flags().get("camera_walk_kinematic"):
             raise SystemExit("camera_walk_kinematic flag is off (config/features.yaml / HUMANOID_FLAGS)")
         for n, v in (("z", 0.81), ("cmd_timeout_s", 0.3), ("rate_hz", 50.0), ("gazebo", True), ("world", "kinematic_walk"),
-                     ("model", "g1_plus"), ("gz_rate_hz", 30.0)):
+                     ("model", "g1_plus"), ("gz_rate_hz", 30.0), ("ground_feet", False)):
             self.declare_parameter(n, v)
         g = lambda n: self.get_parameter(n).value  # noqa: E731
         self.kb = KinematicBase(z=g("z"), cmd_timeout_s=g("cmd_timeout_s"))
@@ -33,6 +35,9 @@ class KinematicBaseNode(Node):
         self.tf = TransformBroadcaster(self)
         self.pub = self.create_publisher(PoseStamped, "/humanoid/base/pose", 10)
         self.create_subscription(TwistStamped, "/humanoid/base/cmd_vel", self._on_cmd, 10)
+        self.z_stand, self.z = g("z"), g("z")
+        if g("ground_feet"):
+            self.create_subscription(JointState, "/joint_states", self._on_js, 20)
         self.create_timer(1.0 / g("rate_hz"), self._tick)
         self.gz_ok, self.gz_fail = 0, 0
         if g("gazebo"):
@@ -48,9 +53,15 @@ class KinematicBaseNode(Node):
         with self.lock:
             self.kb.command(self._now(), (m.twist.linear.x, m.twist.linear.y, m.twist.angular.z))
 
+    def _on_js(self, m):
+        q = {n: p for n, p in zip(m.name, m.position) if "hip" in n or "knee" in n or "ankle" in n}
+        if len(q) == 12:
+            self.z = ground_height(q, self.z_stand)
+
     def _tick(self):
         with self.lock:
-            p = self.pose = self.kb.step(self._now())
+            p = self.kb.step(self._now())
+            p = self.pose = BasePose(p.x, p.y, self.z, p.yaw)
         q = yaw_to_quat(p.yaw)
         stamp = self.get_clock().now().to_msg()
         t = TransformStamped()

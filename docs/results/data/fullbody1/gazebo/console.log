@@ -1,0 +1,14 @@
+ Container humanoid_fullbody_check Creating 
+ Container humanoid_fullbody_check Created 
+PASS stack: legs in /joint_states, Gazebo pose
+PASS mode_camera: camera
+PASS knee_lift_left: {'left_knee': 1.4999870100826258, 'knee_dz_m': 0.27937908454698235, 'right_max': 1.1383296065989322e-09}
+PASS right_leg_out: {'right_ankle_dy_m': -0.2322766728407728, 'right_hip_roll': -0.3999958985601929}
+PASS squat: {'knees': [1.7999998889782105, 1.7999998889781417], 'gz_drop_m': 0.2457200232032396}
+PASS step_left_0.3m: {'base_xy': (0.0, 0.2366437990832927), 'want': (0.0, 0.3), 'err_m': 0.0633562009167073}
+PASS step_closer_0.4m: {'base_xy': (0.35803926451117724, 0.028972777105229174), 'want': (0.4, 0.0), 'err_m': 0.050991422180129906}
+PASS left_leg_invisible_holds: {'left_max_dev': 1.6180611428495695e-07, 'right_knee_change': 1.199999879036354}
+PASS stop_legs_hold: {'max_leg_speed': 0.0052066770597160245, 'n': 293, 'worst(joint, speed, t_after_stop, dq, dt)': ('left_hip_pitch_joint', 0.0052066770597160245, 0.5430643558502197, 1.5730622220211377e-05, 0.003021240234375)}
+PASS resume: camera
+PASS pose_loss_holds: {'max_dev': 1.2108760350654224e-07, 'n': 420}
+PASS full_body (11/11)

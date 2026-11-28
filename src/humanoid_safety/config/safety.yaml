@@ -35,3 +35,13 @@ walk:
 legs:
   velocity_caps_rad_s: {hip: 5.0, knee: 6.0, ankle: 6.0}
   stale_timeout_s: 0.3
+  # (lower, upper) rad, tighten-only vs the URDF; full-body emulator (camera_full_body) and the animation
+  joint_limit_overrides:
+    left_hip_pitch_joint: [-2.0, 0.8]      # URDF -2.53 .. 2.88
+    right_hip_pitch_joint: [-2.0, 0.8]
+    left_knee_joint: [0.0, 2.3]            # URDF -0.087 .. 2.88
+    right_knee_joint: [0.0, 2.3]
+    left_hip_roll_joint: [-0.3, 0.8]       # URDF -0.52 .. 2.97 (left: + = out)
+    right_hip_roll_joint: [-0.8, 0.3]      # URDF -2.97 .. 0.52 (right: - = out)
+    left_hip_yaw_joint: [-0.8, 0.8]        # URDF +-2.76
+    right_hip_yaw_joint: [-0.8, 0.8]

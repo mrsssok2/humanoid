@@ -1,0 +1,9 @@
+# Full-body emulator base POSITION from the operator's hip displacement (flag camera_full_body). KINEMATIC.
+# Pinhole model from the image anchor (protocol.image_anchor). Speed limits live in safety.yaml (walk.max_speed).
+torso_m: 0.50           # assumed shoulder-midpoint to hip-midpoint length of the operator
+vfov_deg: 43.0          # webcam vertical field of view (typical 16:9 laptop webcam, ~70 deg horizontal)
+calib_s: 1.0
+calib_max_spread: 0.08  # torso lengths / relative size, as in walk.yaml
+deadband_m: 0.03        # base position error below this -> no motion
+u_per_m: 4.0            # intent per metre of error (0.25 m error = full walk.max_speed)
+min_visibility: 0.5

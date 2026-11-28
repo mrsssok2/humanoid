@@ -37,6 +37,7 @@ class SafetyConfig:
     walk_request_timeout_s: float = 0.0
     leg_velocity_caps: dict = field(default_factory=dict)   # hip | knee | ankle -> rad/s (kinematic leg animation)
     leg_stale_timeout_s: float = 0.0
+    leg_limits: dict = field(default_factory=dict)          # leg joint -> (lower | None, upper | None), tighten-only
     source: str = ""
 
     def vcap(self, joint: str) -> float:
@@ -90,10 +91,20 @@ def load_safety_config(path=None, known_joints=None) -> SafetyConfig:
         raise ValueError(f"walk must be {{max_speed: {{{', '.join(_WALK_AXES)}}}, request_timeout_s}}, got {w!r}")
     wmax = tuple(_pos(f"walk.max_speed.{a}", w["max_speed"][a]) for a in _WALK_AXES)
     lg = d["legs"]
-    if not isinstance(lg, dict) or set(lg) != {"velocity_caps_rad_s", "stale_timeout_s"} \
+    if not isinstance(lg, dict) or set(lg) != {"velocity_caps_rad_s", "stale_timeout_s", "joint_limit_overrides"} \
             or not isinstance(lg["velocity_caps_rad_s"], dict) or set(lg["velocity_caps_rad_s"]) != set(_LEG_GROUPS):
-        raise ValueError(f"legs must be {{velocity_caps_rad_s: {{{', '.join(_LEG_GROUPS)}}}, stale_timeout_s}}, got {lg!r}")
+        raise ValueError(f"legs must be {{velocity_caps_rad_s: {{{', '.join(_LEG_GROUPS)}}}, stale_timeout_s, "
+                         f"joint_limit_overrides}}, got {lg!r}")
     lcaps = {g: _pos(f"legs.velocity_caps_rad_s.{g}", lg["velocity_caps_rad_s"][g]) for g in _LEG_GROUPS}
+    from humanoid_common.joints import LEG_JOINTS
+    llims = {}
+    for j, pair in (lg["joint_limit_overrides"] or {}).items():
+        if j not in LEG_JOINTS or not isinstance(pair, (list, tuple)) or len(pair) != 2:
+            raise ValueError(f"legs.joint_limit_overrides[{j!r}] invalid: {pair!r}")
+        lo, hi = (None if v is None else float(v) for v in pair)
+        if any(v is not None and not math.isfinite(v) for v in (lo, hi)) or (lo is not None and hi is not None and lo >= hi):
+            raise ValueError(f"legs.joint_limit_overrides[{j}] invalid: {pair!r}")
+        llims[j] = (lo, hi)
     return SafetyConfig(lims, caps, _pos("default_velocity_cap_rad_s", d["default_velocity_cap_rad_s"]), frac,
                         wmax, _pos("walk.request_timeout_s", w["request_timeout_s"]), lcaps,
-                        _pos("legs.stale_timeout_s", lg["stale_timeout_s"]), str(path))
+                        _pos("legs.stale_timeout_s", lg["stale_timeout_s"]), llims, str(path))
