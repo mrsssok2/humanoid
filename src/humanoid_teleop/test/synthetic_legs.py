@@ -44,3 +44,39 @@ def legs_q(**kw):
     q = dict.fromkeys(LEG_JOINTS, 0.0)
     q.update({f"{k}_joint": v for k, v in kw.items()})
     return q
+
+
+def ankle_ik(side, target, knee0=0.3):
+    """Robot leg joints putting the ankle point at `target` (pelvis frame, from leg_points) with the sole level:
+    Newton on hip pitch, hip roll, knee (ankle pitch = -(hip pitch + knee), ankle roll = -hip roll). Test helper."""
+    x = np.array([0.0, 0.0, knee0])
+
+    def f(x):
+        q = {f"{side}_hip_pitch_joint": x[0], f"{side}_hip_roll_joint": x[1], f"{side}_knee_joint": x[2],
+             f"{side}_ankle_pitch_joint": -(x[0] + x[2]), f"{side}_ankle_roll_joint": -x[1]}
+        return q, leg_points(q, side)["ankle"]
+
+    for _ in range(50):
+        q, a = f(x)
+        r = a - np.asarray(target, float)
+        if np.linalg.norm(r) < 1e-9:
+            break
+        J = np.empty((3, 3))
+        for k in range(3):
+            d = np.zeros(3)
+            d[k] = 1e-6
+            J[:, k] = (f(x + d)[1] - a) / 1e-6
+        x = x + np.linalg.lstsq(J, -r, rcond=None)[0]
+    q, a = f(x)
+    assert np.linalg.norm(a - np.asarray(target, float)) < 1e-6, ("unreachable", side, target)
+    return q
+
+
+def legs_for(pelvis_xyz, yaw, feet_world):
+    """Leg joints for a pelvis at pelvis_xyz with heading yaw whose ankles are at feet_world {side: xyz} (world)."""
+    c, s = np.cos(yaw), np.sin(yaw)
+    R = np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]])
+    q = {}
+    for side, w in feet_world.items():
+        q.update(ankle_ik(side, R.T @ (np.asarray(w, float) - np.asarray(pelvis_xyz, float))))
+    return q, R

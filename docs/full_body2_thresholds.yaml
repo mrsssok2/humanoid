@@ -1,0 +1,12 @@
+# Pre-registered PASS thresholds for scripts/full_body_check.sh v2 (feet-based base, pelvis orientation, jump), committed
+# 2026-11-28 BEFORE the code and any run. Changes after seeing results need their own commit with the reason.
+# Synthetic stream: operator legs from robot FK + pelvis motion; Gazebo model pose + /joint_states (URDF FK). KINEMATIC.
+hold_s: 3.0
+shake_s: 6.0                    # hips shaken over planted feet (pelvis +-6 cm lateral, +-0.15 rad yaw, knees bent 4 cm)
+shake_max_net_m: 0.03           # Gazebo model xy back within this of its start after the shake
+shake_max_foot_drift_m: 0.03    # robot ankles (world, from the Gazebo pose + FK) move less than this during the shake
+step_tol_m: 0.08                # operator steps 0.3 m to their left (lead foot, weight shift, trail foot): base y 0.3 +- this
+jump_min_rise_m: 0.10           # image hips 0.2 m higher with straight legs for 0.5 s: Gazebo model rises at least this ...
+jump_rise_within_s: 0.6         # ... within this
+twist_min_waist_yaw: 0.25       # shoulders turned 0.4 rad left vs the hips: robot waist_yaw above this
+pelvis_roll_min: 0.08           # operator pelvis rolled 0.15 rad (left hip up): Gazebo model roll above this
