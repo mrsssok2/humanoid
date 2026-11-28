@@ -184,9 +184,9 @@ def test_too_fast_demo_is_slowed_not_refused(agent):
 
 def test_low_pass_tail_is_trimmed():
     """Held-out (before the fix) for INC-0035: the trailing knee's low-pass tail (tau 0.12 s, still 0.057 rad/s 0.4 s
-    after the demo) kept 0.4 s of 'motion'. Spec: process_recording judges stillness RELATIVE to each channel's peak
-    speed too (still when slower than max(abs threshold, still_fraction x that channel's peak speed),
-    still_fraction default 0.05), so an exponential settle is trimmed: the clip is within 0.15 s of the real motion."""
+    after the demo) kept 0.4 s of 'motion'. Spec: process_recording judges stillness of the leg channels on the
+    UNFILTERED signal, reconstructed by inverting the teleop leg low-pass (x + tau dx/dt, tau from legs.yaml), so an
+    exponential settle is trimmed: the clip is within 0.15 s of the real motion."""
     c = demo_clip()
     q = c.positions.copy()
     k = c.index("right_knee_joint")
