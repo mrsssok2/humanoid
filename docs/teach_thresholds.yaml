@@ -1,0 +1,9 @@
+# Pre-registered PASS thresholds for scripts/teach_check.sh (committed 2026-11-28, BEFORE the code and any run).
+# Synthetic full-body stream (legs from robot FK) -> teleop -> brain teach mode; replay through the safety node.
+# KINEMATIC. Mock stack tonight (CPU); Gazebo tomorrow under the shared GPU lock.
+reply_timeout_s: 10.0
+saved_duration_range_s: [1.6, 2.6]   # demo: 1 s still + 2 s motion + 1 s still -> trimmed clip length
+play_min_left_knee_rad: 0.6          # replay: robot left knee (joint_states) peaks above this
+play_min_base_dy_m: 0.04             # replay: base moves sideways at least this (demo step 0.1 m)
+unsafe_refused: true                 # a demo with the knee at 2.6 rad (limit 2.3) is refused, nothing saved
+stop_play_speed_rad_s: 0.05          # stop during replay: leg joints slower than this from 0.5 s after, for 1 s
