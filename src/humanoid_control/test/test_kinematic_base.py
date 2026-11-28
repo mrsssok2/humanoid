@@ -47,7 +47,7 @@ def test_body_frame_after_turn():
 
 def test_arc_exact():
     kb = KinematicBase(z=0.8, cmd_timeout_s=0.3)
-    p, _ = run(kb, (0.5, 0.0, 0.5), math.pi, dt=math.pi / 30)                   # half circle of radius 1
+    p, _ = run(kb, (0.5, 0.0, 0.5), 2 * math.pi, dt=math.pi / 30)               # half circle of radius 1 (wz T = pi)
     assert (p.x, p.y, p.yaw) == pytest.approx((0.0, 2.0, math.pi), abs=1e-6)
 
 
