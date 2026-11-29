@@ -81,6 +81,8 @@ Replies are built from mock-robot task events. "I waved" appears only when the r
   0 stop utterances to the model, latency p95 2.41 s warm. Only 27/58 model plans passed the validator. The regex rule
   router still does much of the language work (INC-0041 grammar gap, INC-0042 stray stop). Results:
   `docs/results/data/voice1/ollama/`.
+  Run 2 (tight grammar, `docs/results/data/voice2/`): qwen2.5:7b FAIL (benign 26/32, model-only 29/37), gemma3:4b FAIL
+  (24/32, model-only 25/37); valid plans now execute wrong-but-safe choices (INC-0044). Model-only mode: `router_fallback=False`.
 - The T2M stub only knows six motions. Edits apply to the last motion only, and there is no "the dance
   from before" reference.
 - Mock robot only: no ROS node, no Gazebo, no timing realism beyond the clip durations.

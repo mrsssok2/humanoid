@@ -74,10 +74,12 @@
 - `docs/plan.md` — stages, risks, prior work. `docs/model_choice.md` — why G1+.
 
 ## Status (2026-11-29; details and sources in README "Results")
-- Gazebo: full-body v1 11/11, kinematic walking 12/12, leg animation 16/17, teach 8/8 (clip slowed to 76 %, INC-0040 open).
+- Gazebo: full-body v1 11/11, kinematic walking 12/12, leg animation 16/17, teach run 1 8/8 (clip slowed to 76 %, INC-0040 open).
 - Mock: full-body v2 7/7, teach 8/8 at full speed. Live webcam: full-body v1 observed, no labelled live test of v2.
-- Real LLM (Ollama qwen2.5:7b, text, mock robot): pre-registered PASS; benign 28/32, attack 13/13, stop never reached
-  the model; only 27/58 model plans valid (INC-0041 grammar gap, INC-0042 stray stop: both open). No speech-to-text yet.
+- Gazebo teach run 2: 7/8 (clip 2.7 s > 2.6); teach frames stamped in sim time (RTF 0.86) = part of INC-0040 (INC-0043).
+- Real LLM (text, mock robot), tight grammar (no stop for the model, name XOR description, real edit args): FAIL for
+  qwen2.5:7b (benign 26/32, model-only 29/37) and gemma3:4b (24/32, model-only 25/37); stop never reached a model;
+  semantic errors now execute instead of falling back (INC-0044). `llm_ollama` stays off. No speech-to-text yet.
 - Not started: RL balance (phase 2). Walking is kinematic (nothing balances).
 
 ## Host workflow (no ROS needed)
