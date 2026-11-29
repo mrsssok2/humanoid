@@ -40,6 +40,23 @@ def sessions(ckpt_dir: Path):
     return out
 
 
+def jax_compat():
+    """brax 0.14.2 (newest) calls jax.device_put_replicated, REMOVED in jax 0.10.0; flax 0.12.12 needs jax >= 0.11.1.
+    Found by the local CPU pipeline check (2026-11-29). Re-add the removed function (only if missing) with its old
+    meaning: one stacked copy per device, which brax then pmaps over."""
+    import jax
+    import jax.numpy as jnp
+    if hasattr(jax, "device_put_replicated"):
+        return
+    try:
+        jax.device_put_replicated
+    except AttributeError:
+        def device_put_replicated(x, devices):
+            n = len(devices)
+            return jax.tree.map(lambda a: jax.device_put(jnp.stack([jnp.asarray(a)] * n)), x)
+        jax.device_put_replicated = device_put_replicated
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--ckpt-dir", required=True)
@@ -56,6 +73,7 @@ def main():
 
     os.environ.setdefault("XLA_PYTHON_CLIENT_PREALLOCATE", "false")
     import jax
+    jax_compat()
     from brax.training.agents.ppo import networks as ppo_networks
     from brax.training.agents.ppo import train as ppo
     from mujoco_playground import registry, wrapper
