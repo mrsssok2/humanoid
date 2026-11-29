@@ -45,9 +45,9 @@ def test_intent_schema_covers_every_tool_once():
     plan, reply = s["oneOf"]
     variants = plan["properties"]["calls"]["items"]["oneOf"]
     names = [v["properties"]["tool"]["const"] for v in variants]
-    assert sorted(names) == sorted(TOOLS) and len(names) == len(set(names))
-    for v in variants:
-        assert v["properties"]["args"] == TOOLS[v["properties"]["tool"]["const"]]["parameters"]
+    # every tool except stop (stop is handled before the model; the model can't choose it: INC-0042), each tool at
+    # least once (edit_motion may have one variant per op: test_intent_schema_tight.py); args are checked there
+    assert set(names) == set(TOOLS) - {"stop"}
     assert plan["properties"]["calls"]["maxItems"] == 4 and reply["properties"]["reply"]["type"] == "string"
     assert "walk_mode" in TOOLS
     assert check_schema({"on": True}, TOOLS["walk_mode"]["parameters"]) == []
