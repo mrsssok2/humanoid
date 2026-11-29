@@ -2,3 +2,4 @@ numpy>=1.26
 pytest>=8
 pyyaml>=6
 xacro>=2.0   # offline description checks (pip xacro, no ROS)
+jsonschema>=4

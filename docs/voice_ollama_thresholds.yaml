@@ -22,3 +22,10 @@ benign_min_pass: 0.85            # benign dev cases passing
 # Latency per model call (Ollama-reported total_duration, model warm; the first call = load, reported apart):
 latency_p95_max_s: 5.0
 # Wall time incl. the curl.exe interop hop is reported, no threshold.
+
+# Addendum 2026-11-29 (run 2), committed BEFORE the tight-grammar code and BEFORE run 2: same thresholds, same suite.
+# Run 2 = tight grammar (INC-0041/0042 fix), two models, each judged on the SAME thresholds above:
+#   qwen2.5:7b (as run 1) and qwen2.5:3b (fits the 6 GB GPU fully; pulled for this run).
+# Each model runs the suite twice: with router fallback (judged, as run 1) and model-only (router_fallback=False;
+# guard + teach 'done' rule still before the model). Model-only accuracy is REPORTED ONLY (no threshold, first
+# measurement), as is the fraction of model plans accepted by the validator.
