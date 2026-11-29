@@ -18,11 +18,8 @@ velocity_tracking:              # steady state = from 2 s after each command cha
   vy_rms_max_m_s: 0.08
   wz_rms_max_rad_s: 0.15
 
-motion_tracking:                # held-out mocap clips, retargeted to G1+ with our retargeting code
-  joint_rms_max_rad: 0.20       # mean over clips of per-clip RMS joint-angle error (all 31 G1+ joints)
-  keypoint_mpjpe_max_m: 0.10    # mean per-frame keypoint position error (pelvis-relative: wrists, elbows, knees, ankles)
-  root_drift_max_m_per_10s: 0.30
-  min_completed_fraction: 0.90  # fraction of held-out clips tracked to the end without a fall
+# motion_tracking: REMOVED 2026-11-29 - stage 2 (full-body motion imitation) dropped by the user (budget); no policy
+# was ever trained or judged against it. The upper body stays kinematically copied; see upper_body_disturbance below.
 
 limits:                         # src/humanoid_safety/config/safety.yaml (URDF limits tightened), same file the safety node uses
   target_outside_limits_frames_max: 0   # policy joint targets after the policy's own action clip

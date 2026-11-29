@@ -8,7 +8,8 @@ Spec:
     humanoid_rl.mjcf.expected_limits() -> {joint: (lo, hi)} (the effective limits), humanoid_rl.mjcf.build_xml() -> str
     (the file is in sync with it).
   * humanoid_rl.env.G1Env(cfg=EnvConfig()): reset(seed) -> obs (np.float32, shape (obs_dim,)); step(action in
-    [-1, 1]^31) -> (obs, reward, done, info); target = default pose + action_scale * action, clipped to the limits;
+    [-1, 1]^12, the LEG joints only - design change 2026-11-29) -> (obs, reward, done, info); leg target = stand pose +
+    action_scale * action, clipped to the limits; the 19 upper-body joints follow the disturbance generator;
     control 50 Hz (10 physics steps); info["reward_terms"] (dict of floats), info["fallen"]; done when fallen or at
     episode end; command (vx, vy, wz) part of the obs.
   * humanoid_rl.mocap.bvh: parse(text) -> Skeleton (joint names, parents, offsets, channels, frames, frame_time);
@@ -89,7 +90,7 @@ def test_random_policy_rollout_runs_on_cpu():
     rng = np.random.default_rng(0)
     steps, done = 0, False
     while not done and steps < 200:
-        obs, rew, done, info = env.step(rng.uniform(-1, 1, 31))
+        obs, rew, done, info = env.step(rng.uniform(-1, 1, 12))
         assert np.all(np.isfinite(obs)) and np.isfinite(rew)
         assert set(info["reward_terms"]) >= {"lin_vel_tracking", "ang_vel_tracking", "alive"}
         steps += 1
@@ -102,7 +103,7 @@ def test_targets_clipped_to_limits():
     from humanoid_rl.mjcf import expected_limits
     env = G1Env(EnvConfig())
     env.reset(seed=1)
-    env.step(np.full(31, 1.0))
+    env.step(np.full(12, 1.0))
     lim = expected_limits()
     for name, q in env.last_targets.items():
         assert lim[name][0] - 1e-9 <= q <= lim[name][1] + 1e-9
