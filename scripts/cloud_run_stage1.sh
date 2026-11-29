@@ -31,7 +31,11 @@ done
 [ -n "$PRICE" ] || { echo "give --price-per-h (this instance's current price) - needed to project the cost"; exit 2; }
 RUN=$HOME/runs/stage1_$VARIANT
 SPEED=$HOME/runs/stage1_${VARIANT}_speedtest
-INIT_ARG=(); [ -n "$INIT" ] && INIT_ARG=(--init-from "$INIT")
+INIT_ARG=()
+if [ -n "$INIT" ]; then                       # absolute (orbax refuses relative checkpoint paths: INC-0051)
+  INIT=$(realpath "$INIT") || { echo "--init-from: $INIT not found"; exit 2; }
+  INIT_ARG=(--init-from "$INIT")
+fi
 mkdir -p "$RUN" "$SPEED"
 git -C "$WORK" rev-parse HEAD | tee "$RUN/repo_commit.txt" > "$SPEED/repo_commit.txt"
 nvidia-smi --query-gpu=name,memory.total --format=csv,noheader | tee "$RUN/gpu.txt" > "$SPEED/gpu.txt"

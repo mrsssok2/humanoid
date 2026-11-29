@@ -25,11 +25,11 @@ s1 = importlib.util.module_from_spec(_s1)
 _s1.loader.exec_module(s1)                       # reuse (unchanged) stage-1 helpers: sessions, jax_compat, export
 
 
-def newest_checkpoint(run_dir: Path):
-    prev = s1.sessions(run_dir)
-    if not prev:
+def newest_checkpoint(run_dir):
+    c = s1.newest_checkpoint(run_dir)                  # absolute (INC-0051)
+    if not c:
         raise SystemExit(f"no stage-1 checkpoint under {run_dir}")
-    return f"{prev[-1][0]}/{prev[-1][1]:012d}"
+    return c
 
 
 def warm_start_params(stage1_ckpt: str, n_new_obs: int):
@@ -76,7 +76,8 @@ def main():
     from humanoid_rl.stage2.reference import MotionBank
     from humanoid_rl.train.g1_track_env import N_NEW_OBS, G1TrackEnv
 
-    ckpt = Path(a.ckpt_dir)
+    ckpt = s1.abs_path(a.ckpt_dir)
+    a.bank, a.warm_start = str(s1.abs_path(a.bank)), str(s1.abs_path(a.warm_start))
     ckpt.mkdir(parents=True, exist_ok=True)
     base_env = "G1JoystickFlatTerrain"
     cfg = locomotion_params.brax_ppo_config(base_env)                    # same network sizes as stage 1 (surgery)
@@ -119,7 +120,7 @@ def main():
 
     params = {k: v for k, v in cfg.to_dict().items() if k != "network_factory"}
     params.update(num_timesteps=remaining, num_evals=max(1, round(cfg.num_evals * remaining / cfg.num_timesteps)))
-    restore = f"{prev[-1][0]}/{prev[-1][1]:012d}" if prev else None
+    restore = s1.newest_checkpoint(ckpt) if prev else None
     restore_params = warm_start_params(warm, N_NEW_OBS) if warm else None
     _, trained, _ = ppo.train(
         environment=env, eval_env=eval_env, network_factory=net, seed=a.seed + done, progress_fn=progress,

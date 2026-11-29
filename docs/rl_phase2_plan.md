@@ -388,3 +388,57 @@ sit on or ride.
   not a correct plan, so the router's deterministic reading of names and numbers wins where it has one.
 - **Held-out tests first:** a blind instruction set (reachable / unreachable / ambiguous / unsafe), with `stop` during a
   route.
+
+## 13. Stage-1 v1 result and v2 (2026-11-29)
+
+**v1** (Colab T4, 202M steps; the run itself is healthy, reward −3.82 → 8.33) **FAILS the pre-registered held-out
+eval.** A local CPU re-run of the same `policy.json` reproduces it:
+
+| Check (threshold) | Colab | Local re-run | DEV (v1 baseline) |
+|---|---|---|---|
+| falls, upper body moving (0) | 4/350 | 3/350 | 1/196 |
+| vx RMS (≤ 0.12) | 0.147 | 0.144 | 0.092 |
+| vy RMS (≤ 0.10) | 0.121 | 0.120 | 0.111 |
+| wz RMS (≤ 0.20) | 0.349 | 0.345 | 0.313 |
+| stand drift 20 s (≤ 0.30 m) | 2.44 | 2.41 | 1.04 |
+| upper-body copy RMS (≤ 0.10) | 0.117 | 0.096 | 0.123 |
+| policy never drives the upper body | PASS | PASS | PASS |
+
+**Root causes** (INC-0047, INC-0050; measured on CPU replays and the per-profile breakdown):
+- **Upper-body copy:** the stock G1 **wrist kp is 2.0**. Wrists lag 0.10–0.13 rad RMS; every other upper joint stays
+  at 0.014–0.033. Wrist kp 20 → total 0.073 → 0.022 (fixed-base test).
+- **Stand drift:** the policy **stands by stepping**: 39 steps in 13 s at zero command, a foot lifted 37 % of the
+  time. The gait clock never stops. With the arms held forward (CoM shift) it walks off (2.41 m).
+- **wz (and part of vx/vy):** high-frequency **action chatter**, which nothing penalises (Playground G1:
+  action_rate = torques = energy = 0).
+  - wz power: 78 % is above 3.2 Hz, 51 % above 8 Hz;
+  - wz mean is +0.04 against an RMS of 0.25;
+  - in 61 % of steps a leg action jumps by more than 0.5.
+- **Falls / vx under disturbance:** every fall came during coordinated two-arm moves (arms overhead fast, random
+  goals). v1 trained only independent per-joint goals.
+
+**v2** (`--variant v2`, fine-tuned from v1, ~120M steps ≈ 2 h on a Colab T4 at the measured 18,951 steps/s):
+- wrist kp 20;
+- the gait clock frozen at zero command; the stepping reward only when commanded;
+- 25 % zero commands;
+- a `stand_vel` cost (−1.0);
+- an `action_rate` cost (−0.05);
+- symmetric two-arm disturbances (20 % of episodes);
+- tracking sigma 0.25 → 0.15, yaw weight 0.75 → 1.0.
+
+Thresholds and the held-out set are **unchanged**.
+
+**Protocol:**
+1. Train v2.
+2. Run the **DEV** eval (`--dev --variant v2`; `src/humanoid_rl/eval/dev_stage1.yaml`, seeds 500–599 and different
+   moves, tunable).
+3. Run the held-out eval **once**, only if DEV passes.
+
+The reward weights above are first guesses; DEV decides. CPU checks done: v2 env unit tests 5/5, and a tiny v2
+fine-tune from the real v1 checkpoint (with relative paths, after the INC-0051 fix).
+
+**Where to run v2:** Colab free (notebook cells V1–V4, ₹0) or a rented GPU.
+- Rented: `scripts/cloud_setup.sh`, then `scripts/cloud_run_stage1.sh --variant v2 --price-per-h P --init-from DIR`.
+- The script makes a 2-min speed test first and prints the **measured** steps/s and the projected hours and cost.
+- It asks before the full run, then runs DEV → held-out (held-out only if DEV passes) and packs a `.tar.gz`.
+- No cost is claimed before that measurement exists.

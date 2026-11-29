@@ -25,6 +25,17 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def abs_path(p) -> Path:
+    """Every run / checkpoint / init path is made ABSOLUTE here (orbax refuses relative checkpoint paths: INC-0051)."""
+    return Path(p).expanduser().resolve()
+
+
+def newest_checkpoint(run_dir) -> str:
+    """Absolute path of the newest checkpoint of a run dir (session dirs s000, s001, ...), or None."""
+    prev = sessions(abs_path(run_dir))
+    return str(abs_path(f"{prev[-1][0]}/{prev[-1][1]:012d}")) if prev else None
+
+
 def _steps(d: Path):
     return sorted(int(p.name) for p in d.glob("*") if p.is_dir() and re.fullmatch(r"\d+", p.name))
 
@@ -81,7 +92,9 @@ def main():
     from mujoco_playground import registry, wrapper
     from mujoco_playground.config import locomotion_params
 
-    ckpt = Path(a.ckpt_dir)
+    ckpt = abs_path(a.ckpt_dir)
+    a.init_from = str(abs_path(a.init_from)) if a.init_from else None
+    a.clip_bank = str(abs_path(a.clip_bank)) if a.clip_bank else None
     ckpt.mkdir(parents=True, exist_ok=True)
     sys.path[:0] = [str(ROOT / f"src/{p}") for p in ("humanoid_rl", "humanoid_common", "humanoid_safety")]
     base_env = "G1JoystickFlatTerrain"
@@ -133,15 +146,15 @@ def main():
 
         params = {k: v for k, v in cfg.to_dict().items() if k != "network_factory"}
         params.update(num_timesteps=remaining, num_evals=max(1, round(cfg.num_evals * remaining / cfg.num_timesteps)))
-        restore = f"{prev[-1][0]}/{prev[-1][1]:012d}" if prev else None
+        restore = newest_checkpoint(ckpt) if prev else None
         init_params = None
         if not prev and a.init_from:                       # fine-tune from another run (same observation / action)
             from brax.training import checkpoint
-            src = sessions(Path(a.init_from))
+            src = newest_checkpoint(a.init_from)
             if not src:
                 sys.exit(f"--init-from: no checkpoint under {a.init_from}")
-            init_params = checkpoint.load(f"{src[-1][0]}/{src[-1][1]:012d}")[:3]
-            meta["init_checkpoint"] = f"{src[-1][0]}/{src[-1][1]:012d}"
+            init_params = checkpoint.load(src)[:3]
+            meta["init_checkpoint"] = src
             print(json.dumps({"init_from": meta["init_checkpoint"]}))
         make_policy, trained, metrics = ppo.train(
             environment=env, eval_env=eval_env, network_factory=net, seed=a.seed + done, progress_fn=progress,

@@ -43,7 +43,7 @@ if a + s > cap:
     sys.exit(f"refusing: approved Rs {a:.0f} + already spent Rs {s:.0f} > shared cap Rs {cap:.0f}")
 PY
 TRAIN=scripts/rl_train_stage${STAGE}.py
-BASE=${CKPT:-/workspace/rl_runs/stage${STAGE}}
+BASE=$(realpath -m "${CKPT:-/workspace/rl_runs/stage${STAGE}}")        # absolute (INC-0051)
 WORK=/workspace/humanoid
 [ -d "$WORK/.git" ] || git clone --depth 1 -b "$BRANCH" "$REPO_URL" "$WORK"
 git -C "$WORK" pull --ff-only || true
@@ -53,7 +53,7 @@ EXTRA=()
 if [ "$STAGE" = 2 ]; then
   BANK=${BANK:-/workspace/rl_runs/banks/train.npz}
   [ -s "$BANK" ] || die "no training motion bank at $BANK (build it first: scripts/build_motion_bank.py --split train --fetch)"
-  EXTRA+=(--warm-start "${WARM_START:-/workspace/rl_runs/stage1}" --bank "$BANK")
+  EXTRA+=(--warm-start "$(realpath "${WARM_START:-/workspace/rl_runs/stage1}")" --bank "$(realpath "$BANK")")
 fi
 
 if [ "$MODE" = speed ]; then
