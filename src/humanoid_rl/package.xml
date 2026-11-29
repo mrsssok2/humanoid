@@ -1,0 +1,18 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>humanoid_rl</name>
+  <version>0.0.1</version>
+  <description>RL phase 2 prep (flag rl_balance_policy): MJCF, env skeleton, mocap retargeting, policy runtime. No ROS.</description>
+  <maintainer email="maintainer@example.com">S. Mahadev</maintainer>
+  <license>Apache-2.0</license>
+  <exec_depend>humanoid_common</exec_depend>
+  <exec_depend>humanoid_safety</exec_depend>
+  <exec_depend>humanoid_teleop</exec_depend>
+  <exec_depend>python3-numpy</exec_depend>
+  <exec_depend>python3-yaml</exec_depend>
+  <test_depend>python3-pytest</test_depend>
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>

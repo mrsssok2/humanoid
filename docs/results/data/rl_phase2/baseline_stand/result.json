@@ -1,0 +1,343 @@
+{
+ "policy": "baseline:stand",
+ "episodes": 2,
+ "episode_s": 6.0,
+ "checks": {
+  "nominal_falls": {
+   "pass": false,
+   "value": "20/20"
+  },
+  "vx_rms": {
+   "pass": false,
+   "value": null
+  },
+  "vy_rms": {
+   "pass": false,
+   "value": null
+  },
+  "wz_rms": {
+   "pass": false,
+   "value": null
+  },
+  "targets_in_limits": {
+   "pass": true,
+   "value": 0
+  },
+  "measured_in_limits": {
+   "pass": true,
+   "value": 0.0
+  },
+  "speed_caps": {
+   "pass": true,
+   "value": 0.0
+  }
+ },
+ "not_run": [
+  "randomised_falls (DR + pushes)",
+  "stop",
+  "motion_tracking (held-out mocap)"
+ ],
+ "verdict": "FAIL",
+ "per_command": {
+  "stand": [
+   {
+    "seed": 0,
+    "fell": true,
+    "t_end": 1.0800000000000005,
+    "rms_vx_vy_wz": [
+     null,
+     null,
+     null
+    ],
+    "frames": 54,
+    "target_out_frames": 0,
+    "speed_violation_frames": 0,
+    "measured_over_limit_rad": 0.0
+   },
+   {
+    "seed": 1,
+    "fell": true,
+    "t_end": 1.0800000000000005,
+    "rms_vx_vy_wz": [
+     null,
+     null,
+     null
+    ],
+    "frames": 54,
+    "target_out_frames": 0,
+    "speed_violation_frames": 0,
+    "measured_over_limit_rad": 0.0
+   }
+  ],
+  "forward_slow": [
+   {
+    "seed": 0,
+    "fell": true,
+    "t_end": 1.0800000000000005,
+    "rms_vx_vy_wz": [
+     null,
+     null,
+     null
+    ],
+    "frames": 54,
+    "target_out_frames": 0,
+    "speed_violation_frames": 0,
+    "measured_over_limit_rad": 0.0
+   },
+   {
+    "seed": 1,
+    "fell": true,
+    "t_end": 1.0800000000000005,
+    "rms_vx_vy_wz": [
+     null,
+     null,
+     null
+    ],
+    "frames": 54,
+    "target_out_frames": 0,
+    "speed_violation_frames": 0,
+    "measured_over_limit_rad": 0.0
+   }
+  ],
+  "forward_fast": [
+   {
+    "seed": 0,
+    "fell": true,
+    "t_end": 1.0800000000000005,
+    "rms_vx_vy_wz": [
+     null,
+     null,
+     null
+    ],
+    "frames": 54,
+    "target_out_frames": 0,
+    "speed_violation_frames": 0,
+    "measured_over_limit_rad": 0.0
+   },
+   {
+    "seed": 1,
+    "fell": true,
+    "t_end": 1.0800000000000005,
+    "rms_vx_vy_wz": [
+     null,
+     null,
+     null
+    ],
+    "frames": 54,
+    "target_out_frames": 0,
+    "speed_violation_frames": 0,
+    "measured_over_limit_rad": 0.0
+   }
+  ],
+  "backward": [
+   {
+    "seed": 0,
+    "fell": true,
+    "t_end": 1.0800000000000005,
+    "rms_vx_vy_wz": [
+     null,
+     null,
+     null
+    ],
+    "frames": 54,
+    "target_out_frames": 0,
+    "speed_violation_frames": 0,
+    "measured_over_limit_rad": 0.0
+   },
+   {
+    "seed": 1,
+    "fell": true,
+    "t_end": 1.0800000000000005,
+    "rms_vx_vy_wz": [
+     null,
+     null,
+     null
+    ],
+    "frames": 54,
+    "target_out_frames": 0,
+    "speed_violation_frames": 0,
+    "measured_over_limit_rad": 0.0
+   }
+  ],
+  "side_left": [
+   {
+    "seed": 0,
+    "fell": true,
+    "t_end": 1.0800000000000005,
+    "rms_vx_vy_wz": [
+     null,
+     null,
+     null
+    ],
+    "frames": 54,
+    "target_out_frames": 0,
+    "speed_violation_frames": 0,
+    "measured_over_limit_rad": 0.0
+   },
+   {
+    "seed": 1,
+    "fell": true,
+    "t_end": 1.0800000000000005,
+    "rms_vx_vy_wz": [
+     null,
+     null,
+     null
+    ],
+    "frames": 54,
+    "target_out_frames": 0,
+    "speed_violation_frames": 0,
+    "measured_over_limit_rad": 0.0
+   }
+  ],
+  "side_right": [
+   {
+    "seed": 0,
+    "fell": true,
+    "t_end": 1.0800000000000005,
+    "rms_vx_vy_wz": [
+     null,
+     null,
+     null
+    ],
+    "frames": 54,
+    "target_out_frames": 0,
+    "speed_violation_frames": 0,
+    "measured_over_limit_rad": 0.0
+   },
+   {
+    "seed": 1,
+    "fell": true,
+    "t_end": 1.0800000000000005,
+    "rms_vx_vy_wz": [
+     null,
+     null,
+     null
+    ],
+    "frames": 54,
+    "target_out_frames": 0,
+    "speed_violation_frames": 0,
+    "measured_over_limit_rad": 0.0
+   }
+  ],
+  "turn_left": [
+   {
+    "seed": 0,
+    "fell": true,
+    "t_end": 1.0800000000000005,
+    "rms_vx_vy_wz": [
+     null,
+     null,
+     null
+    ],
+    "frames": 54,
+    "target_out_frames": 0,
+    "speed_violation_frames": 0,
+    "measured_over_limit_rad": 0.0
+   },
+   {
+    "seed": 1,
+    "fell": true,
+    "t_end": 1.0800000000000005,
+    "rms_vx_vy_wz": [
+     null,
+     null,
+     null
+    ],
+    "frames": 54,
+    "target_out_frames": 0,
+    "speed_violation_frames": 0,
+    "measured_over_limit_rad": 0.0
+   }
+  ],
+  "turn_right": [
+   {
+    "seed": 0,
+    "fell": true,
+    "t_end": 1.0800000000000005,
+    "rms_vx_vy_wz": [
+     null,
+     null,
+     null
+    ],
+    "frames": 54,
+    "target_out_frames": 0,
+    "speed_violation_frames": 0,
+    "measured_over_limit_rad": 0.0
+   },
+   {
+    "seed": 1,
+    "fell": true,
+    "t_end": 1.0800000000000005,
+    "rms_vx_vy_wz": [
+     null,
+     null,
+     null
+    ],
+    "frames": 54,
+    "target_out_frames": 0,
+    "speed_violation_frames": 0,
+    "measured_over_limit_rad": 0.0
+   }
+  ],
+  "mixed": [
+   {
+    "seed": 0,
+    "fell": true,
+    "t_end": 1.0800000000000005,
+    "rms_vx_vy_wz": [
+     null,
+     null,
+     null
+    ],
+    "frames": 54,
+    "target_out_frames": 0,
+    "speed_violation_frames": 0,
+    "measured_over_limit_rad": 0.0
+   },
+   {
+    "seed": 1,
+    "fell": true,
+    "t_end": 1.0800000000000005,
+    "rms_vx_vy_wz": [
+     null,
+     null,
+     null
+    ],
+    "frames": 54,
+    "target_out_frames": 0,
+    "speed_violation_frames": 0,
+    "measured_over_limit_rad": 0.0
+   }
+  ],
+  "stop_from_walk": [
+   {
+    "seed": 0,
+    "fell": true,
+    "t_end": 1.0800000000000005,
+    "rms_vx_vy_wz": [
+     null,
+     null,
+     null
+    ],
+    "frames": 54,
+    "target_out_frames": 0,
+    "speed_violation_frames": 0,
+    "measured_over_limit_rad": 0.0
+   },
+   {
+    "seed": 1,
+    "fell": true,
+    "t_end": 1.0800000000000005,
+    "rms_vx_vy_wz": [
+     null,
+     null,
+     null
+    ],
+    "frames": 54,
+    "target_out_frames": 0,
+    "speed_violation_frames": 0,
+    "measured_over_limit_rad": 0.0
+   }
+  ]
+ }
+}
