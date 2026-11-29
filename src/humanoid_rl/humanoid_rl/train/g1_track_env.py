@@ -78,6 +78,12 @@ class G1TrackEnv(G1LegsJoystick):
         R, p = d.xmat[self._pelvis_id].reshape(3, 3), d.xpos[self._pelvis_id]
         self._kp_default = jp.asarray((d.xpos[np.asarray(self._kp_ids)] - p) @ R)
         self._all_caps = jp.asarray([dist.speed_cap(n) for n in self._joint_names])
+        from ..mjcf import expected_limits
+        ours = expected_limits()
+        lo_m, hi_m = self._mj_model.jnt_range[1:].T
+        names = self._joint_names
+        self._leg_lo = jp.asarray([max(lo_m[names.index(n)], ours[n][0]) for n in dist.LEGS])
+        self._leg_hi = jp.asarray([min(hi_m[names.index(n)], ours[n][1]) for n in dist.LEGS])
 
     @property
     def action_size(self) -> int:
@@ -163,7 +169,11 @@ class G1TrackEnv(G1LegsJoystick):
         info["ref_t"] = info["ref_t"] + 1.0 / info["slow"]
         info["ep_t"] = info["ep_t"] + self.dt
         info["last_upper"] = action[12:]
-        state = super().step(state.replace(info=info), action[:12])
+        # leg targets clipped to the safety.yaml-tightened limits (the safety node does the same live)
+        leg_t = jp.clip(self._default_pose[self._leg_idx] + self._config.action_scale * action[:12],
+                        self._leg_lo, self._leg_hi)
+        leg_a = (leg_t - self._default_pose[self._leg_idx]) / self._config.action_scale
+        state = super().step(state.replace(info=info), leg_a)
         info, data = dict(state.info), state.data
 
         # stage-2 rewards (robot after the step vs the reference the step aimed at)
