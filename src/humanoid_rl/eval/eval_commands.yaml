@@ -22,3 +22,27 @@ mocap:
     holdout_subjects: ["subject5"]    # the dataset's own test split
   max_clip_s: 20.0
   hop_height_max_m: 0.10        # "small hops" only: clips with a pelvis rise above this are excluded from the claim
+
+# ---- Addendum 2026-11-29 (legs-only design), committed BEFORE any training: held-out UPPER-BODY profiles.
+# Run with every velocity command above. Training uses the generator with seeds < 1000 and CMU subjects NOT listed
+# here; eval uses seeds >= 1000 and the held-out CMU subjects (35, 16). Every profile is limited to the joint ranges
+# and slowed under the safety.yaml speed caps by the generator itself.
+upper_body:
+  none: {kind: hold_default}
+  random_goals: {kind: random_goals, seeds: [1000, 1001, 1002, 1003, 1004], max_speed_fraction: 1.0}
+  arms_overhead_fast:                   # both arms up to the top of their range at the cap, held, down again
+    kind: scripted
+    keys: [[0, {}], [2, {left_shoulder_pitch_joint: lo, right_shoulder_pitch_joint: lo}], [6, {}]]
+  arms_forward_hold:                    # CoM forward shift
+    kind: scripted
+    keys: [[0, {}], [2, {left_shoulder_pitch_joint: -1.5, right_shoulder_pitch_joint: -1.5, left_elbow_joint: 1.5, right_elbow_joint: 1.5}]]
+  waist_yaw_sweep:                      # hip-sway copy: full waist yaw range back and forth at the cap
+    kind: scripted
+    keys: [[0, {}], [1, {waist_yaw_joint: hi}], [3, {waist_yaw_joint: lo}], [5, {waist_yaw_joint: hi}], [7, {waist_yaw_joint: lo}], [9, {}]]
+  bow:                                  # waist pitch to its upper limit (forward lean), held
+    kind: scripted
+    keys: [[0, {}], [2, {waist_pitch_joint: hi}], [8, {}]]
+  one_arm_wave:
+    kind: scripted
+    keys: [[0, {}], [1, {right_shoulder_roll_joint: lo, right_elbow_joint: 0.5}], [1.5, {right_elbow_joint: 1.5}], [2, {right_elbow_joint: 0.5}], [2.5, {right_elbow_joint: 1.5}], [3, {}]]
+  cmu_upper_body: {kind: clips, source: cmu, subjects: ["35", "16"]}   # upper-body channels only, slowed under the caps

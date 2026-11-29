@@ -37,3 +37,20 @@ eval_domain_randomisation:      # eval-time ranges (training ranges are wider; s
   action_latency_steps: [0, 1]
   push_every_s: [5.0, 8.0]
   push_speed_m_s: 0.4
+
+# ---- Addendum 2026-11-29 (design change: legs-only policy), committed BEFORE any training code or run -------------
+# The policy controls the 12 leg joints only. Upper body (waist 3, arms 14, neck 2 on G1+; no neck on the stock G1)
+# follows the webcam retarget kinematically; in training and eval it is driven by the disturbance generator
+# (src/humanoid_rl/humanoid_rl/disturbance.py). Held-out profiles: src/humanoid_rl/eval/eval_commands.yaml
+# `upper_body`. Stage-1 eval model = the model the policy was trained on (stock G1 first, G1+ after the port).
+upper_body_disturbance:
+  episodes_per_profile: 5            # seeds 0..4 x every velocity command x every held-out profile
+  nominal_max_falls: 0               # no DR, no pushes, upper body moving: 0 falls
+  randomised_max_fall_rate: 0.05     # DR + pushes + upper body moving: <= 5 % of episodes fall
+  vx_rms_max_m_s: 0.12               # velocity tracking WHILE the upper body moves (undisturbed: 0.10 / 0.08 / 0.15)
+  vy_rms_max_m_s: 0.10
+  wz_rms_max_rad_s: 0.20
+  stand_drift_max_m: 0.30            # zero command for 20 s while the upper body moves: base xy drift
+  upper_body_tracking_rms_max_rad: 0.10   # measured upper-body joints vs their commanded (webcam) targets: the copy
+                                          # on top must still work under gravity with the legs balancing
+  policy_controls_upper_body: false  # the policy's action never reaches an upper-body actuator (checked, not trusted)
