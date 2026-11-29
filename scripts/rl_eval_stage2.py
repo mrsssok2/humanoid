@@ -74,7 +74,7 @@ def main():
             st = st.replace(info=info)
             q0 = st.data.qpos
             yaw0 = 2 * jp.arctan2(q0[6], q0[3])
-            carry = (st, jp.zeros(()), jp.array([q0[0], q0[1]]), yaw0, jp.zeros(()), st.info["motor_targets"])
+            carry = (st, jp.zeros(()), jp.array([q0[0], q0[1]]), yaw0, jp.zeros(()), st.data.ctrl)
 
             def body(c, _):
                 st, alive, pref, yref, t_alive, prev_t = c
@@ -109,8 +109,19 @@ def main():
         return {k: np.asarray(v) for k, v in o.items()}, env.dt
 
     bank = MotionBank.load(a.bank)
-    K = len(bank.ids) if a.max_segments is None else min(a.max_segments, len(bank.ids))
-    cases = [(k, s) for k in range(K) for s in range(a.seeds)]
+    order = list(range(len(bank.ids)))
+    if a.max_segments is not None:                 # a subset spread over the categories (round-robin), not the first N
+        by = defaultdict(list)
+        for k in order:
+            by[int(bank.category[k])].append(k)
+        order, i = [], 0
+        while len(order) < min(a.max_segments, len(bank.ids)):
+            for c in sorted(by):
+                if i < len(by[c]) and len(order) < a.max_segments:
+                    order.append(by[c][i])
+            i += 1
+    K = len(order)
+    cases = [(k, s) for k in order for s in range(a.seeds)]
     o, dt = run(bank, cases)
     per = []
     for i, (k, s) in enumerate(cases):

@@ -12,7 +12,8 @@
 #      the approved amount covers it, and approved + already spent <= Rs 1000.
 # Resumable (re-run the same command; continues from the newest checkpoint on the network volume). STOP THE POD after.
 #   env: CKPT (default /workspace/rl_runs/stage<N>), REPO_URL, BRANCH, INR_PER_H (the pod's price, required for paid modes),
-#        WARM_START (stage 2: stage-1 export/policy dir or checkpoint; default /workspace/rl_runs/stage1)
+#        WARM_START (stage 2: the stage-1 run dir; default /workspace/rl_runs/stage1),
+#        BANK (stage 2: training motion bank npz; default /workspace/rl_runs/banks/train.npz)
 set -uo pipefail
 REPO_URL=${REPO_URL:-https://github.com/mrsssok2/humanoid.git}
 BRANCH=${BRANCH:-master}
@@ -49,7 +50,11 @@ git -C "$WORK" pull --ff-only || true
 [ -f "$WORK/$TRAIN" ] || die "$TRAIN does not exist yet (stage-2 trainer not built)"
 GPU=$(nvidia-smi --query-gpu=name --format=csv,noheader | head -1)
 EXTRA=()
-[ "$STAGE" = 2 ] && EXTRA+=(--warm-start "${WARM_START:-/workspace/rl_runs/stage1}")
+if [ "$STAGE" = 2 ]; then
+  BANK=${BANK:-/workspace/rl_runs/banks/train.npz}
+  [ -s "$BANK" ] || die "no training motion bank at $BANK (build it first: scripts/build_motion_bank.py --split train --fetch)"
+  EXTRA+=(--warm-start "${WARM_START:-/workspace/rl_runs/stage1}" --bank "$BANK")
+fi
 
 if [ "$MODE" = speed ]; then
   CKPT=${BASE}_speed

@@ -164,7 +164,8 @@ class G1TrackEnv(G1LegsJoystick):
         info["ref_upper_target"] = up_ref
         info["ub_target"] = jp.clip(up_ref + RESIDUAL_SCALE * action[12:], self._up_lo, self._up_hi)
         info["command"] = jp.array([v_ref[0], v_ref[1], yaw_ref])
-        prev_targets = info["motor_targets"]
+        # first step of an episode: compare with the actuators' actual command, not the stale / zero info value
+        prev_targets = jp.where(info["ep_t"] <= 0.0, state.data.ctrl, info["motor_targets"])
         # advance the reference BEFORE the parent computes the observation: obs shows what the next action acts on
         info["ref_t"] = info["ref_t"] + 1.0 / info["slow"]
         info["ep_t"] = info["ep_t"] + self.dt
