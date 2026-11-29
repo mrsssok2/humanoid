@@ -1,0 +1,22 @@
+ Container humanoid_teach_check Creating 
+ Container humanoid_teach_check Created 
+  > 'record a move called kick' -> [done] Recording. Show me the move and say 'done' when you're finished. I'll save it as 'kick'.
+PASS record_starts: Recording. Show me the move and say 'done' when you're finished. I'll save it as 'kick'.
+  > 'done' -> [done] Saved 'kick' (2.5 s; trimmed 3.0 s still at the start, 0.9 s at the end; slowed to 76 % to stay under the speed limits).
+PASS saved: Saved 'kick' (2.5 s; trimmed 3.0 s still at the start, 0.9 s at the end; slowed to 76 % to stay under the speed limits).
+  > 'list moves' -> [info] Built-in: wave, clap, bow, point, raise arms, dance. Your moves: 'kick'.
+PASS listed: Built-in: wave, clap, bow, point, raise arms, dance. Your moves: 'kick'.
+  > 'play kick' -> [done] I played 'kick'.
+PASS played: {'reply': "I played 'kick'.", 'left_knee_max': 1.234054563341457, 'base_dy': 0.2007930450273901}
+  > 'rename kick to big kick' -> [done] Renamed 'kick' to 'big kick'.
+  > 'list moves' -> [info] Built-in: wave, clap, bow, point, raise arms, dance. Your moves: 'big kick'.
+PASS renamed: Renamed 'kick' to 'big kick'.
+  > 'record a move called deep kick' -> [done] Recording. Show me the move and say 'done' when you're finished. I'll save it as 'deep kick'.
+  > 'done' -> [refused] I won't save 'deep kick': left knee reaches 2.56 rad, above its limit 2.30 (joint limit). Nothing was saved.
+  > 'list moves' -> [info] Built-in: wave, clap, bow, point, raise arms, dance. Your moves: 'big kick'.
+PASS unsafe_refused: I won't save 'deep kick': left knee reaches 2.56 rad, above its limit 2.30 (joint limit). Nothing was saved.
+PASS stop_during_play: {'moving_when_stopped': True, 'text_to_motion_s': 0.5692074298858643, 'max_leg_speed_after': 0.002876363993562145, 'reply': "I started playing 'big kick' but had to stop: stopped."}
+  > 'command mode' -> [done] Command mode. I'm listening for commands.
+  > 'delete big kick' -> [done] Deleted 'big kick'.
+PASS deleted: Deleted 'big kick'.
+PASS teach (8/8)

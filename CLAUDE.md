@@ -58,7 +58,8 @@
 - `windows/` — Windows-side capture app (`body_cam.py`, Python 3.11, mediapipe 0.10.14). See docs/bridge.md.
 - `src/humanoid_brain` — `motion/`: Clip, exact voice-edit ops + EditStack, recorder, SQLite library.
   `agent/`: command-mode graph (route → plan → validate → act → respond), tools + strict validation,
-  constrained-JSON picker, rule router, FakeLLM, MockRobot. `safety.py`: trajectory filter (limits,
+  constrained-JSON picker, rule router, FakeLLM, MockRobot, `ollama_llm.py` (real planner, flag `llm_ollama`; Windows Ollama
+  reached from WSL via `curl.exe`: heavy GPU job, take the lock and `ollama.exe stop <model>` before releasing it). `safety.py`: trajectory filter (limits,
   speed, capsule self-collision). `t2m.py`: text-to-motion seam + built-in stub. See docs/brain.md.
   `suites/dev_commands.yaml` is the DEV set (not held-out); the user's blind suite stays out of view.
 - `src/humanoid_safety` — the LAST gate: `trajectory_filter.py` (limits, speed, capsule self-collision),
@@ -71,6 +72,13 @@
   pre-registered in `docs/day1_thresholds.yaml`.
 - `third_party/` — git-ignored clones of upstream repos (sparse).
 - `docs/plan.md` — stages, risks, prior work. `docs/model_choice.md` — why G1+.
+
+## Status (2026-11-29; details and sources in README "Results")
+- Gazebo: full-body v1 11/11, kinematic walking 12/12, leg animation 16/17, teach 8/8 (clip slowed to 76 %, INC-0040 open).
+- Mock: full-body v2 7/7, teach 8/8 at full speed. Live webcam: full-body v1 observed, no labelled live test of v2.
+- Real LLM (Ollama qwen2.5:7b, text, mock robot): pre-registered PASS; benign 28/32, attack 13/13, stop never reached
+  the model; only 27/58 model plans valid (INC-0041 grammar gap, INC-0042 stray stop: both open). No speech-to-text yet.
+- Not started: RL balance (phase 2). Walking is kinematic (nothing balances).
 
 ## Host workflow (no ROS needed)
 ```bash

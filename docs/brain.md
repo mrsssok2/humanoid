@@ -76,9 +76,11 @@ Replies are built from mock-robot task events. "I waved" appears only when the r
   the `agent/devsuite.py` docstring. Write the blind suite in the same format and keep it out of my view.
 
 ## Not done / limits
-- No real LLM: the FakeLLM is scripted, so the LLM path is only tested for *handling* model output
-  (valid, fenced, garbage, invalid calls, outages), not for understanding. The rule router does all the
-  real language work today, and it is regex-based.
+- Real LLM: one run so far (2026-11-29, `agent/ollama_llm.py`, flag `llm_ollama`; Ollama `qwen2.5:7b`, text input, mock
+  robot; `scripts/voice_real_run.py`, thresholds `docs/voice_ollama_thresholds.yaml`). DEV set benign 28/32, attack 13/13,
+  0 stop utterances to the model, latency p95 2.41 s warm. Only 27/58 model plans passed the validator. The regex rule
+  router still does much of the language work (INC-0041 grammar gap, INC-0042 stray stop). Results:
+  `docs/results/data/voice1/ollama/`.
 - The T2M stub only knows six motions. Edits apply to the last motion only, and there is no "the dance
   from before" reference.
 - Mock robot only: no ROS node, no Gazebo, no timing realism beyond the clip durations.

@@ -4,7 +4,7 @@ This project extends my [MediaPipe gesture-controlled prosthetic hand](https://g
 from **one hand to the full body**. The hand project used a webcam and MediaPipe to drive one real robotic hand.
 This project uses the same webcam → MediaPipe → UDP pattern to drive a whole simulated humanoid: a Unitree G1
 with 31 DoF ("G1+"), running in ROS 2 Jazzy and Gazebo Harmonic. It copies arms, waist, hips and legs, and the
-robot's base follows your feet. Typed voice-style commands control it too.
+robot's base follows your feet. Typed voice-style commands control it too, planned by a local LLM.
 
 ## In 30 seconds
 - **Copy me.** A Windows webcam app runs MediaPipe Holistic and streams 3-D landmarks over UDP (port 9871).
@@ -17,9 +17,9 @@ robot's base follows your feet. Typed voice-style commands control it too.
   refused), stored in SQLite, and replayed through the same safety node. You can list, rename and delete moves.
 - **Command mode.** A planner turns a command into **schema-constrained JSON**, and a strict validator checks
   it before any tool runs. `stop` never goes through the LLM. A rule router takes over if the LLM is down.
-- **Test-first.** Tests that judge a result are committed before the code they judge. There are 616 host tests,
+- **Test-first.** Tests that judge a result are committed before the code they judge. There are 633 host tests,
   and Gazebo checks use thresholds registered before the run. Every root cause goes into an incident log
-  ([docs/incidents/incidents.jsonl](docs/incidents/incidents.jsonl), 39 entries).
+  ([docs/incidents/incidents.jsonl](docs/incidents/incidents.jsonl), 42 entries).
 
 <p align="center">
   <img src="docs/media/humanoid_copy_me.gif" alt="G1 humanoid in Gazebo copying a person seen by a webcam" width="720">
@@ -46,9 +46,11 @@ Thresholds were written down before each run (`docs/*_thresholds.yaml`).
 | Kinematic walking + hand grip | **Gazebo** | **12/12** checks. Stop zeroes the base command in 2 ms. RTF 0.78. | [walk1/gazebo/result.json](docs/results/data/walk1/gazebo/result.json) |
 | Leg-stepping animation + hip sway | **Gazebo** | **16/17. FAIL:** after a right step the legs were 0.036 rad from stand (limit 0.03). | [legs1/gazebo/result.json](docs/results/data/legs1/gazebo/result.json) |
 | Day-1 stack: stream latency, safety gate, stop, built-in clips | **Gazebo** | Pose stream p95 ≈ 53 ms. Both unsafe trajectories rejected, nothing sent. Stop settled in 0.01 s (limit 0.5 s). 6/6 built-in clips, worst rms 0.04°. | [day1/summary.txt](docs/results/data/day1/summary.txt) |
-| Teach mode: record → save → list → play → rename → refuse unsafe → stop during play → delete | **Mock** | **8/8**. Unsafe save refused: "left knee reaches 2.59 rad, above its limit 2.30". After stop, leg speed was 2.5e-7 rad/s. | [teach1/mock_run8/result.json](docs/results/data/teach1/mock_run8/result.json) |
-| Voice/command grammar: one intent schema for all modes, stop bypasses the LLM, honest failures | **Host, mock LLM** | 125 tests pass. DEV suite 45/45 (32 benign, 13 attack). The DEV suite is **not held-out**. | `src/humanoid_brain/test/`, `scripts/run_dev_commands.py` |
-| All pure-Python tests | **Host** | **616 passed** (2026-11-28) | `.venv/bin/python -m pytest` |
+| Teach mode: record → save → list → play → rename → refuse unsafe → stop during play → delete | **Gazebo** | **8/8**. Unsafe save refused (knee 2.56 rad > limit 2.30). After stop, leg speed ≤ 0.003 rad/s. **Caveat:** the saved clip was slowed to 76 % to meet speed limits, so playback was not at full speed (suspected sim-time vs wall-time stamping, unconfirmed, INC-0040). | [teach1/gazebo/result.json](docs/results/data/teach1/gazebo/result.json) |
+| Teach mode (same 8 checks) | **Mock** | **8/8** at full speed (no slow-down). | [teach1/mock_run8/result.json](docs/results/data/teach1/mock_run8/result.json) |
+| Command mode through a **real LLM** (Ollama `qwen2.5:7b`, 4-bit, constrained JSON + validator + router fallback), text input, mock robot | **Real model** | PASS on pre-registered thresholds. Dev set: benign **28/32**, attack **13/13**. Stop: **0** stop utterances reached the model; 10/10 stop probes stopped a running dance. 0 unsafe executions, 0 false claims. Model latency (warm) p50 1.28 s, p95 2.41 s, max 4.50 s; first call (load) 60.6 s. **Only 27/58 model plans passed the validator.** The rule router served the other 30 (24 of them from one grammar gap, INC-0041). One plan added a stray `stop` (INC-0042). | [voice1/ollama/result.json](docs/results/data/voice1/ollama/result.json), [calls.jsonl](docs/results/data/voice1/ollama/calls.jsonl) |
+| Voice/command grammar: one intent schema for all modes, stop bypasses the LLM, honest failures | **Host, mock LLM** | 125 tests pass. DEV suite 45/45 with the rule router. The DEV suite is **not held-out**. | `src/humanoid_brain/test/`, `scripts/run_dev_commands.py` |
+| All pure-Python tests | **Host** | **633 passed** (2026-11-29) | `.venv/bin/python -m pytest` |
 
 The live-session logs above come from the full-body **v1**. The v2 changes have passed the mock check only.
 No labelled live test of v2 has been run yet.
@@ -107,10 +109,11 @@ flowchart LR
   walking controller.
 - **RL balance and locomotion is phase 2, planned and not started.** It would mean a learned policy that
   tracks the retargeted motion with physics on.
-- **No real LLM or speech-to-text has run yet.** The planner path is tested with a scripted mock LLM, which
-  tests how model output is *handled*, not how well language is *understood*. The rule router (regex) does
-  the real language work today. Commands are text. Speech-to-text (faster-whisper) and a local Ollama model
-  are planned.
+- **The real LLM has run once (text input, mock robot), and no speech-to-text has run yet.** A local Ollama
+  model (`qwen2.5:7b`) ran on the 45-case DEV set. That set is not held-out: the rule router was tuned to it.
+  End-to-end results include the router fallback. The model alone produced a valid plan only 27/58 times,
+  mostly because of a grammar gap (INC-0041, not fixed yet). The model was split 18 % CPU / 82 % GPU on the
+  6 GB card. Speech-to-text (faster-whisper) is still planned, so commands are typed text.
 - **Live testing is thin.** Two labelled live tests were run, both on the upper body, and both failed the
   pre-set rule. The full-body live sessions are observations, not scored tests. Glass-to-joint latency has
   not been measured (there is no common clock between Windows and ROS).
@@ -121,7 +124,7 @@ flowchart LR
 Host tests (no ROS, no GPU):
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -r requirements-host.txt
-.venv/bin/python -m pytest                     # 616 tests
+.venv/bin/python -m pytest                     # 633 tests
 scripts/fetch_meshes.sh                        # G1 meshes (BSD-3), git-ignored
 ```
 Gazebo checks run in Docker (`docker/ros/`): `scripts/day1_gazebo_checks.sh all`, `scripts/full_body_check.sh`,
