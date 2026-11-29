@@ -334,3 +334,57 @@ sit on or ride.
 4. RunPod A100 speed test: **user OK first**.
 5. ONE full run: **user OK first**, sized from the speed test.
 6. Held-out stage-2 eval, then the G1+ port and live wiring (MuJoCo), behind `rl_balance_policy`.
+
+## 12. AI layer (after stage 2; NOTES ONLY, no work now; user, 2026-11-29)
+
+**Order:** stage-1 eval → live demo → stage 2 → VLM → text-to-motion → VLN.
+
+**Invariant for every item below:**
+- The safety rules stay **outside** every learned or AI component: the safety node (limits, speed caps, self-collision,
+  base gates), `stop`, and the arbiter.
+- No AI output reaches an actuator except through the safety node.
+- `stop` always wins and never goes through an LLM, VLM or VLN.
+- Each item gets its own default-off flag and **held-out tests committed before its code**.
+- **Scope rule:** Gurdy 3.0's designs are reused **only through what the user provides** (a description or copied
+  docs). CLAUDE.md rule 1 forbids reading `~/projects/gurdy3*` from this project.
+
+### 12.1 VLM as a checked second witness
+- **Models:** local Ollama `moondream` and `qwen2.5vl:3b`. These are heavy GPU jobs, under the shared GPU lock
+  (CLAUDE.md rule 4).
+- **Jobs:**
+  - **Activity recognition** ("what am I doing?"): a description only; it moves nothing.
+  - **Name suggestion** for a taught move: the user confirms or overrides it; the name rules of the motion library
+    apply.
+  - **Safety check before big moves** ("anyone too close?"). It can only **refuse or postpone** a move, **never trigger
+    one**.
+- **Failure behaviour:** if the VLM is down, slow or unsure, nothing new happens. Today's behaviour stays: the existing
+  checks still run.
+- **Held-out tests first:**
+  - labelled images and clips for the activities;
+  - person-distance cases (near, far, none, occluded);
+  - a check that no VLM output can start a motion.
+
+### 12.2 Text-to-motion ("say a move → it performs it")
+- **Pipeline:** a pretrained text-to-motion model generates a clip → retarget to G1+ (our code) → slowed under the
+  caps → safety filter → the **stage-2 policy tracks it with balance**.
+- **Licence:** HumanML3D-trained models (T2M-GPT, MoMask, …) are **research / non-commercial**. The models, their
+  weights **and their generated clips** stay local and are **never committed** (CLAUDE.md rule 7). This needs
+  enforcement, like `test_no_mocap_data_committed`: no weights or generated clips tracked by git.
+- The existing `t2m.py` seam (built-in stub) is the interface.
+- **Held-out tests first:**
+  - prompts outside the motion set must be refused or clarified;
+  - generated clips must pass the safety filter before tracking;
+  - nothing is played when tracking would fail the stage-2 thresholds.
+
+### 12.3 VLN in a MuJoCo room ("walk to the table and wave")
+- **Scene:** a simple MuJoCo room with named places and objects.
+- **Pipeline:**
+  - The LLM produces a constrained-JSON route: waypoints by **scene names**, then an upper-body action.
+  - The route is validated against the user's words **and** the scene: unknown names are refused; it must be reachable
+    and collision-free.
+  - Waypoints become velocity commands to the stage-1/2 RL legs, through the base gate.
+  - The upper-body action at the goal goes through the safety filter.
+- **Grammar:** the same intent-grammar pattern as command mode, including the INC-0044 lesson. A valid JSON plan is
+  not a correct plan, so the router's deterministic reading of names and numbers wins where it has one.
+- **Held-out tests first:** a blind instruction set (reachable / unreachable / ambiguous / unsafe), with `stop` during a
+  route.
