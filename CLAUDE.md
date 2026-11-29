@@ -87,9 +87,13 @@
   qwen2.5:7b (benign 26/32, model-only 29/37) and gemma3:4b (24/32, model-only 25/37); stop never reached a model;
   semantic errors now execute instead of falling back (INC-0044). `llm_ollama` stays off. No speech-to-text yet.
   INC-0044 fixed in code (`agent/reconcile.py`); verified by replay only; real-model re-run pending.
-- RL phase 2: PREP only; nothing trained. Decided 2026-11-29: keep safety.yaml speed caps (slow clips), run phase 2 live
-  in MuJoCo (Gazebo = kinematic demo), cloud budget ~$10 total, MEASURE (15-min smoke run + scripts/rl_estimate.py)
-  before any paid run. Walking is kinematic today.
+- RL phase 2 (flag `rl_balance_policy`, off): stage 1 = legs-only balance + walking under upper-body disturbances
+  (Colab T4 smoke measured 18,951 steps/s -> 200M steps ~3.1 h, Rs 0; full run on Colab free next). Stage 2 = full-body
+  imitation of a CMU motion set (src/humanoid_rl/eval/stage2_motion_set.yaml, held-out split; thresholds `stage2:`
+  pre-registered), warm-started from stage 1, curriculum easy -> hard; env/trainer NOT built yet. Budget: SHARED cloud
+  cap Rs 1000; Colab free first; RunPod A100 speed test and ONE 3-5 h full run only with the user's OK for a rupee
+  amount (scripts/runpod_train.sh refuses otherwise). Keep speed caps (slow clips); live in MuJoCo; Gazebo = kinematic
+  demo. Walking is kinematic today.
 
 ## Host workflow (no ROS needed)
 ```bash

@@ -28,3 +28,9 @@ def test_estimate_cost_and_cap_in_rupees():
     assert e["gpu_hours"] == pytest.approx((10_000 + 900) / 3600)
     assert e["inr"] == pytest.approx(e["gpu_hours"] * 100) and e["fits_cap"] and e["runs_in_cap"] == 3
     assert not est.estimate(200, 0, 200e6, inr_per_h=100.0, cap_inr=1000)["fits_cap"]
+
+
+def test_size_for_hours():
+    r = est.size_for_hours(20_000, 300, 4.0, inr_per_h=100.0, overhead_s=600)
+    assert r["steps"] == pytest.approx((4 * 3600 - 900) * 20_000) and r["inr"] == pytest.approx(400.0)
+    assert est.size_for_hours(20_000, 300, 0.1)["steps"] == 0.0

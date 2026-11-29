@@ -1,65 +1,111 @@
 #!/usr/bin/env bash
-# RL phase 2 stage 1 (legs-only, G1LegsFlat) on RunPod - the FINAL run only, and only if Colab free is too slow.
-# BUDGET RULE (user, 2026-11-29): cloud hard cap Rs 1000; prefer Rs 0. A paid run needs:
-#   1. a measured smoke run ON THIS GPU:   bash scripts/runpod_train.sh --smoke     (~15-25 min; costs a few rupees)
-#   2. the estimate:                        python scripts/rl_estimate.py $CKPT_smoke --inr-per-h PRICE --cap-inr 1000
-#   3. the USER's explicit OK for an amount: bash scripts/runpod_train.sh --approved-inr N   (N <= 1000, >= estimate)
-# Claude never starts step 1 or 3 on its own. Resumable: re-run, training continues from the newest checkpoint.
-#   env: CKPT (default /workspace/rl_runs/stage1), REPO_URL, BRANCH, INR_PER_H (price used in the estimate)
-# Put CKPT on the pod's NETWORK VOLUME (/workspace) so it survives restarts. STOP THE POD when it finishes.
+# RL phase 2 on RunPod (A100 Community for stage 2). BUDGET RULE (user, 2026-11-29): SHARED cloud hard cap Rs 1000;
+# prefer Rs 0 (Colab free for debug + smoke). Every rented minute needs the USER's OK for a rupee amount - including
+# the speed test. Claude never rents, starts or approves anything; the user runs these commands.
+#
+#   1. speed test (~15 min of training + setup) on the GPU you would rent:
+#        bash scripts/runpod_train.sh --stage 2 --speed-test --approved-inr N --spent-inr S
+#      -> $CKPT_speed/estimate.json with the measured steps/s and the steps that fit 3 h / 4 h / 5 h, in rupees.
+#   2. the user picks ONE size (3-5 h) and approves its rupee amount; then:
+#        bash scripts/runpod_train.sh --stage 2 --full --timesteps T --approved-inr N --spent-inr S
+#      refused unless: a speed-test estimate from the SAME GPU type exists, T fits the approved hours at the measured rate,
+#      the approved amount covers it, and approved + already spent <= Rs 1000.
+# Resumable (re-run the same command; continues from the newest checkpoint on the network volume). STOP THE POD after.
+#   env: CKPT (default /workspace/rl_runs/stage<N>), REPO_URL, BRANCH, INR_PER_H (the pod's price, required for paid modes),
+#        WARM_START (stage 2: stage-1 export/policy dir or checkpoint; default /workspace/rl_runs/stage1)
 set -uo pipefail
 REPO_URL=${REPO_URL:-https://github.com/mrsssok2/humanoid.git}
 BRANCH=${BRANCH:-master}
 CAP_INR=1000
-MODE=${1:-}
-BASE=${CKPT:-/workspace/rl_runs/stage1}
-if [ "$MODE" = --smoke ]; then
-  CKPT=${BASE}_smoke
-elif [ "$MODE" = --approved-inr ]; then
-  APPROVED=${2:?give the rupee amount the user approved}
-  CKPT=$BASE
-  EST=${BASE}_smoke/estimate.json
-  [ -s "$EST" ] || { echo "refusing: no measured estimate at $EST (run --smoke, then rl_estimate.py --inr-per-h)"; exit 2; }
-  python3 - "$EST" "$APPROVED" "$CAP_INR" <<'PY' || exit 2
-import json, sys
-e = json.load(open(sys.argv[1])); ok_amt, cap = float(sys.argv[2]), float(sys.argv[3])
-if "inr" not in e:
-    sys.exit("refusing: the estimate has no rupee cost (re-run rl_estimate.py with --inr-per-h)")
-if ok_amt > cap:
-    sys.exit(f"refusing: approved Rs {ok_amt:.0f} is above the hard cap Rs {cap:.0f}")
-if e["inr"] > ok_amt:
-    sys.exit(f"refusing: estimate Rs {e['inr']:.0f} is above the approved Rs {ok_amt:.0f}")
-print(f"approved Rs {ok_amt:.0f}; estimate Rs {e['inr']:.0f} ({e['gpu_hours']:.1f} GPU-h at Rs {e['inr_per_h']}/h)")
+STAGE="" MODE="" APPROVED="" SPENT="" TIMESTEPS=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --stage) STAGE=$2; shift 2 ;;
+    --speed-test|--smoke) MODE=speed; shift ;;
+    --full) MODE=full; shift ;;
+    --approved-inr) APPROVED=$2; shift 2 ;;
+    --spent-inr) SPENT=$2; shift 2 ;;
+    --timesteps) TIMESTEPS=$2; shift 2 ;;
+    *) echo "unknown argument $1 (see the header)"; exit 2 ;;
+  esac
+done
+die() { echo "refusing: $*"; exit 2; }
+[ "$STAGE" = 1 ] || [ "$STAGE" = 2 ] || die "give --stage 1 or --stage 2"
+[ -n "$MODE" ] || die "give --speed-test or --full"
+[ -n "$APPROVED" ] || die "no --approved-inr: every paid minute needs the user's OK for a rupee amount"
+[ -n "$SPENT" ] || die "no --spent-inr: say how much of the shared Rs $CAP_INR cap is already spent (0 if nothing)"
+[ -n "${INR_PER_H:-}" ] || die "set INR_PER_H to this pod's current price in rupees per hour"
+python3 - "$APPROVED" "$SPENT" "$CAP_INR" <<'PY' || exit 2
+import sys
+a, s, cap = map(float, sys.argv[1:])
+if a + s > cap:
+    sys.exit(f"refusing: approved Rs {a:.0f} + already spent Rs {s:.0f} > shared cap Rs {cap:.0f}")
 PY
-else
-  echo "usage: $0 --smoke | --approved-inr N   (see the header: paid runs need the user's OK)"; exit 2
-fi
+TRAIN=scripts/rl_train_stage${STAGE}.py
+BASE=${CKPT:-/workspace/rl_runs/stage${STAGE}}
 WORK=/workspace/humanoid
-MAX_RESTARTS=${MAX_RESTARTS:-5}
-mkdir -p "$CKPT"
 [ -d "$WORK/.git" ] || git clone --depth 1 -b "$BRANCH" "$REPO_URL" "$WORK"
 git -C "$WORK" pull --ff-only || true
+[ -f "$WORK/$TRAIN" ] || die "$TRAIN does not exist yet (stage-2 trainer not built)"
+GPU=$(nvidia-smi --query-gpu=name --format=csv,noheader | head -1)
+EXTRA=()
+[ "$STAGE" = 2 ] && EXTRA+=(--warm-start "${WARM_START:-/workspace/rl_runs/stage1}")
+
+if [ "$MODE" = speed ]; then
+  CKPT=${BASE}_speed
+  # the speed test itself: ~15 min training + ~10 min setup -> must fit the approved amount
+  python3 - "$APPROVED" "$INR_PER_H" <<'PY' || exit 2
+import sys
+a, p = map(float, sys.argv[1:])
+need = 0.5 * p                       # 30 min billed, to be safe
+if need > a:
+    sys.exit(f"refusing: a speed test bills ~0.5 h = Rs {need:.0f} at Rs {p:.0f}/h > approved Rs {a:.0f}")
+print(f"speed test: ~0.5 h ~ Rs {need:.0f} (approved Rs {a:.0f})")
+PY
+  ARGS=(--smoke "${EXTRA[@]}")
+  WALL=1500
+else
+  CKPT=$BASE
+  EST=${BASE}_speed/estimate.json
+  [ -n "$TIMESTEPS" ] || die "give --timesteps (from the speed test's sized_runs)"
+  [ -s "$EST" ] || die "no speed-test estimate at $EST (run --speed-test on this GPU type first)"
+  python3 - "$EST" "$GPU" "$TIMESTEPS" "$APPROVED" "$INR_PER_H" <<'PY' || exit 2
+import json, sys
+e = json.load(open(sys.argv[1])); gpu, T, a, p = sys.argv[2], float(sys.argv[3]), float(sys.argv[4]), float(sys.argv[5])
+if e.get("gpu", "").split(",")[0].strip() != gpu.strip():
+    sys.exit(f"refusing: the estimate was measured on {e.get('gpu')!r}, this pod is {gpu!r}")
+h = (T / e["steps_per_s"] + e["compile_s"] + 600.0) / 3600.0
+cost = h * p
+print(f"full run: {T:,.0f} steps at {e['steps_per_s']:,.0f} steps/s = {h:.2f} h = Rs {cost:.0f} (approved Rs {a:.0f})")
+if not 3.0 <= h <= 5.0:
+    sys.exit(f"refusing: {h:.2f} h is outside the agreed 3-5 h window")
+if cost > a:
+    sys.exit(f"refusing: Rs {cost:.0f} > approved Rs {a:.0f}")
+PY
+  ARGS=(--timesteps "$TIMESTEPS" "${EXTRA[@]}")
+  WALL=$((6 * 3600))                  # hard stop at 6 h whatever happens (the pod keeps billing until you stop it)
+fi
+
+mkdir -p "$CKPT"
 git -C "$WORK" rev-parse HEAD > "$CKPT/repo_commit.txt"
+echo "$GPU" > "$CKPT/gpu.txt"
 [ -d /workspace/venv ] || python3 -m venv /workspace/venv
 /workspace/venv/bin/pip install -q -r "$WORK/requirements-train.txt"
 /workspace/venv/bin/pip freeze > "$CKPT/pip_freeze.txt"
-nvidia-smi --query-gpu=name,memory.total --format=csv,noheader | tee "$CKPT/gpu.txt"
-for i in $(seq 1 "$MAX_RESTARTS"); do
-  if [ -f "$CKPT/DONE" ]; then
-    echo "done: $CKPT/DONE"
-    if [ "$MODE" = --smoke ]; then
-      /workspace/venv/bin/python "$WORK/scripts/rl_estimate.py" "$CKPT" --cap-inr "$CAP_INR" \
-        ${INR_PER_H:+--inr-per-h "$INR_PER_H"} | tee "$CKPT/estimate.json"
-      echo "Smoke done. Send estimate.json to the user and WAIT for an OK before any full run. Stop the pod now."
-    fi
-    exit 0
-  fi
+START=$(date +%s)
+for i in 1 2 3; do
+  [ -f "$CKPT/DONE" ] && break
+  LEFT=$((WALL - ($(date +%s) - START)))
+  [ "$LEFT" -gt 60 ] || { echo "wall-clock limit reached"; break; }
   echo "== attempt $i $(date -u +%FT%TZ)" | tee -a "$CKPT/attempts.log"
-  if [ "$MODE" = --smoke ]; then
-    timeout 1500 /workspace/venv/bin/python "$WORK/scripts/rl_train_stage1.py" --ckpt-dir "$CKPT" --smoke 2>&1 | tee -a "$CKPT/train.log"
-  else
-    /workspace/venv/bin/python "$WORK/scripts/rl_train_stage1.py" --ckpt-dir "$CKPT" 2>&1 | tee -a "$CKPT/train.log"
-  fi
+  timeout "$LEFT" /workspace/venv/bin/python "$WORK/$TRAIN" --ckpt-dir "$CKPT" "${ARGS[@]}" 2>&1 | tee -a "$CKPT/train.log"
   sleep 10
 done
-[ -f "$CKPT/DONE" ] || { echo "not done after $MAX_RESTARTS attempts: see $CKPT/train.log"; exit 1; }
+/workspace/venv/bin/python "$WORK/scripts/rl_check_run.py" "$CKPT" || true
+if [ "$MODE" = speed ]; then
+  /workspace/venv/bin/python "$WORK/scripts/rl_estimate.py" "$CKPT" --inr-per-h "$INR_PER_H" --cap-inr "$CAP_INR" \
+    --spent-inr "$SPENT" --hours 3 4 5 | tee "$CKPT/estimate.json"
+  echo ">>> Speed test done. Send estimate.json to the user; WAIT for an OK. STOP THE POD NOW (it bills while idle). <<<"
+else
+  echo ">>> Full run finished or stopped. STOP THE POD NOW. Then check: python scripts/rl_check_run.py $CKPT <<<"
+fi

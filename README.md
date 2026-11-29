@@ -112,8 +112,12 @@ flowchart LR
   - Built: a G1+ MuJoCo model (gravity on, limits = the safety config), a CPU env skeleton, retargeting of public
     mocap (CMU / LAFAN1, kept local), and resumable Colab / RunPod training scripts.
   - Pass thresholds were written before any training.
+  - Stage 1 (legs-only balance + walking, robust to the copied upper body): a Colab T4 smoke run measured 18,951
+    steps/s, so the full run takes about 3.1 h on Colab free. Not trained yet.
+  - Stage 2 (full-body imitation of a CMU motion set, warm-started from stage 1): planned. The held-out split and
+    thresholds are fixed; the env isn't built yet.
   - Phase 2 will run live in MuJoCo. Speed caps are kept and mocap clips are slowed under them.
-  - Cloud budget is about $10. A 15-min smoke run measures throughput before any paid run. See
+  - Cloud cap is ₹1000 total. Paid GPU time only after a measured estimate and the owner's OK. See
     [docs/rl_phase2_plan.md](docs/rl_phase2_plan.md).
 - **The real LLM has run once (text input, mock robot), and no speech-to-text has run yet.** A local Ollama
   model (`qwen2.5:7b`) ran on the 45-case DEV set. That set is not held-out: the rule router was tuned to it.
