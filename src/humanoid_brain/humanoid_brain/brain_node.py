@@ -120,6 +120,7 @@ class BrainNode(Node):
                     meta = self.agent.library.load(name).meta
                     self.get_logger().info(f"teach save diagnostics {name!r}: trimmed {meta.get('trimmed_s')}, first moving "
                                            f"{meta.get('first_moving')}, last moving {meta.get('last_moving')}")
+                    self.get_logger().info(f"teach save timing {name!r} (INC-0040): {json.dumps(self.robot.rec_timing)}")
                 except Exception as e:  # noqa: BLE001
                     self.get_logger().warn(f"teach save diagnostics failed: {e}")
 

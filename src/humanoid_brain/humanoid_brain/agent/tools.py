@@ -137,13 +137,58 @@ def validate_call(call: Any, ctx) -> tuple[dict | None, list[str]]:
     return {"tool": tool, "args": args}, []
 
 
+_EDIT_ARGS = {   # the REAL parameter names of each op (motion/ops.py), with the tool-level bounds (BOUNDS)
+    "speed": {"properties": {"factor": {"type": "number", "minimum": BOUNDS["speed"][0], "maximum": BOUNDS["speed"][1]}},
+              "required": ["factor"]},
+    "amplitude": {"properties": {"factor": {"type": "number", "minimum": BOUNDS["amplitude"][0],
+                                            "maximum": BOUNDS["amplitude"][1]},
+                                 "about": {"type": "string", "enum": ["first", "mean"]}}, "required": ["factor"]},
+    "mask": {"properties": {"keep": {"type": "array", "minItems": 1, "items": {"type": "string", "enum": list(GROUPS)}},
+                            "rest": {"type": "string", "enum": ["first", "zero"]}}, "required": ["keep"]},
+    "loop": {"properties": {"n": {"type": "integer", "minimum": BOUNDS["loop"][0], "maximum": BOUNDS["loop"][1]}},
+             "required": ["n"]},
+    "trim": {"properties": {"t0": {"type": "number", "minimum": 0}, "t1": {"type": "number", "minimum": 0}},
+             "required": ["t0", "t1"]},
+}
+
+
+def _closed(props: dict, required=()) -> dict:
+    o = {"type": "object", "properties": props, "additionalProperties": False}
+    if required:
+        o["required"] = list(required)
+    return o
+
+
+def _model_args(tool: str) -> dict:
+    """Args schema the MODEL is constrained to: standard JSON Schema, every object closed (INC-0041)."""
+    if tool == "play_motion":
+        return {"oneOf": [_closed({"name": _NAME}, ["name"]),
+                          _closed({"description": TOOLS["play_motion"]["parameters"]["properties"]["description"]},
+                                  ["description"])]}
+    if tool == "edit_motion":
+        variants = []
+        for op in EDIT_OPS:
+            spec = _EDIT_ARGS.get(op, {"properties": {}})
+            variants.append(_closed({"op": {"const": op}, "args": _closed(spec["properties"], spec.get("required", ()))},
+                                    ["op", "args"]))
+        return {"oneOf": variants}
+    p = TOOLS[tool]["parameters"]
+    return _closed(dict(p.get("properties", {})), p.get("required", ()))
+
+
+MODEL_TOOLS = [t for t in TOOLS if t != "stop"]   # stop is the guard's job, before the model (INC-0042)
+
+
+def model_tools() -> list[dict]:
+    """Tools offered to the model: every tool except stop, with the exact args schema of intent_schema()."""
+    return [{"name": t, "description": TOOLS[t]["description"], "parameters": _model_args(t)} for t in MODEL_TOOLS]
+
+
 def intent_schema() -> dict:
     """One JSON grammar for every mode (constrained decoding, e.g. Ollama `format`): a plan of <= 4 calls, each exactly
-    one tool with ITS argument schema, or a clarifying reply. The validator (validate_call) still checks every call."""
-    variants = [{"type": "object", "properties": {"tool": {"const": name}, "args": spec["parameters"]},
-                 "required": ["tool", "args"]} for name, spec in TOOLS.items()]
+    one tool (never stop) with its closed args schema, or a clarifying reply. validate_call still checks every call."""
+    variants = [_closed({"tool": {"const": t["name"]}, "args": t["parameters"]}, ["tool", "args"]) for t in model_tools()]
     return {"oneOf": [
-        {"type": "object", "properties": {"calls": {"type": "array", "minItems": 1, "maxItems": 4,
-                                                    "items": {"oneOf": variants}}}, "required": ["calls"]},
-        {"type": "object", "properties": {"reply": {"type": "string"}}, "required": ["reply"]},
+        _closed({"calls": {"type": "array", "minItems": 1, "maxItems": 4, "items": {"oneOf": variants}}}, ["calls"]),
+        _closed({"reply": {"type": "string"}}, ["reply"]),
     ]}

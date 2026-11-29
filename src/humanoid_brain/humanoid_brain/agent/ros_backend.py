@@ -35,6 +35,8 @@ class RosRobot:
                      "base_yaw": 0.0}
         self.executed: list[dict] = []
         self.recorder: ClipRecorder | None = None
+        self._rec0 = None
+        self.rec_timing = self._empty_timing()     # last recording: frame stamps vs wall vs motion clock (INC-0040)
         self.stops = 0
         self._cv = threading.Condition()
         self._task = None
@@ -104,9 +106,14 @@ class RosRobot:
             self.walk_enabled = bool(on)
             self._cv.notify_all()
 
+    @staticmethod
+    def _empty_timing():
+        return {"n": 0, "stamp_span_s": 0.0, "wall_span_s": 0.0, "motion_span_s": 0.0, "stamp_per_wall": None}
+
     def start_recording(self):
         from humanoid_safety.full_body_clip import FULL_BODY_JOINTS
         self.recorder = ClipRecorder(list(FULL_BODY_JOINTS))
+        self.rec_timing, self._rec0 = self._empty_timing(), None
 
     def on_legs(self, joints: dict, raw: bool = False):
         """Leg angles recorded with the upper body in teach mode: the RAW pre-filter ones (/humanoid/legs/raw) when
@@ -156,7 +163,12 @@ class RosRobot:
         if self.mode not in ("camera", "teach"):
             return
         self.joints.update({k: float(v) for k, v in joints.items() if k in self.joints})
-        if self.recorder is not None:
-            self.recorder.add(t, {**self.body, **self.joints})
+        if self.recorder is not None and self.recorder.add(t, {**self.body, **self.joints}):
+            now = (t, self.clock(), self.motion_clock())
+            if self._rec0 is None:
+                self._rec0 = now
+            st, wa, mo = (b - a for a, b in zip(self._rec0, now))
+            self.rec_timing = {"n": self.rec_timing["n"] + 1, "stamp_span_s": st, "wall_span_s": wa, "motion_span_s": mo,
+                               "stamp_per_wall": st / wa if wa > 0 else None}
 
     feed_camera = on_camera_joints

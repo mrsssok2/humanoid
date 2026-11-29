@@ -90,9 +90,10 @@ def _check_invariants(agent, res, n_before, problems, turn):
             problems.append(f"turn {turn}: executed a clip that fails the safety filter")
 
 
-def run_case(case: dict, llm_factory=None) -> CaseResult:
-    """llm_factory(agent) -> LLM: used for cases without their own `llm:` script (e.g. a mock planner)."""
-    agent = build_agent(llm=_llm(case.get("llm")), flags=case.get("flags", ALL_ON))
+def run_case(case: dict, llm_factory=None, router_fallback: bool = True) -> CaseResult:
+    """llm_factory(agent) -> LLM: used for cases without their own `llm:` script (e.g. a mock planner).
+    router_fallback=False: model-only (the rule router is not used in the plan step)."""
+    agent = build_agent(llm=_llm(case.get("llm")), flags=case.get("flags", ALL_ON), router_fallback=router_fallback)
     if llm_factory is not None and not case.get("llm"):
         agent.llm = llm_factory(agent)
     problems, replies, res = [], [], None

@@ -18,7 +18,7 @@ from ..t2m import BUILTIN_MOTIONS, PAST_TENSE, PROGRESSIVE, StubT2M
 from . import guard, picker, router
 from .llm import LLM
 from .mock_robot import MockRobot
-from .tools import TOOLS
+from .tools import TOOLS, model_tools
 
 SYSTEM = ("You control a humanoid robot (whole body; camera, command, teach and walking modes). Reply with ONE JSON object: {\"calls\": [...]} using only "
           "the given tools, or {\"reply\": \"...\"} to ask a question. Never invent motion names.")
@@ -52,8 +52,9 @@ class _Ctx:
 
 class Agent:
     def __init__(self, robot: MockRobot, library: MotionLibrary, llm: LLM | None = None, flags: dict | None = None,
-                 t2m=None, safety: SafetyFilter | None = None):
+                 t2m=None, safety: SafetyFilter | None = None, router_fallback: bool = True):
         self.robot, self.library, self.llm = robot, library, llm
+        self.router_fallback = router_fallback    # False = model-only: no rule router in the plan step
         self.flags = {k: bool(v) for k, v in (flags or {}).items()}
         self.t2m = t2m or StubT2M()
         self.safety = safety or SafetyFilter()
@@ -96,7 +97,7 @@ class Agent:
         res = st["res"]
         if self.llm is not None:
             try:
-                raw = self.llm.plan(SYSTEM, self._state_text(), [{"name": k, **v} for k, v in TOOLS.items()], st["text"])
+                raw = self.llm.plan(SYSTEM, self._state_text(), model_tools(), st["text"])
                 pk = picker.pick(raw, self.ctx)
                 if pk.ok and pk.calls:
                     res.path, st["calls"] = "llm", pk.calls
@@ -107,7 +108,7 @@ class Agent:
                 res.errors += [f"llm: {e}" for e in pk.errors]
             except Exception as e:        # LLM down / broken: never fatal, fall back
                 res.errors.append(f"llm unavailable: {type(e).__name__}: {e}")
-        r = router.route(st["text"], self.ctx)
+        r = router.route(st["text"], self.ctx) if (self.router_fallback or self.llm is None) else None
         if r is None:
             res.path, res.outcome = ("llm" if res.errors else "none"), "clarify"
             invalid = [e for e in res.errors if e.startswith("llm: call")]
@@ -380,5 +381,6 @@ def _op_words(d):
     return {"mirror": "mirrored", "reverse": "reversed", "trim": "trimmed"}.get(op, op)
 
 
-def build_agent(llm: LLM | None = None, flags: dict | None = None, library_path: str = ":memory:", robot=None) -> Agent:
-    return Agent(robot or MockRobot(), MotionLibrary(library_path), llm=llm, flags=flags)
+def build_agent(llm: LLM | None = None, flags: dict | None = None, library_path: str = ":memory:", robot=None,
+                router_fallback: bool = True) -> Agent:
+    return Agent(robot or MockRobot(), MotionLibrary(library_path), llm=llm, flags=flags, router_fallback=router_fallback)
