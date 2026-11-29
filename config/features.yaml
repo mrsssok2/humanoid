@@ -13,6 +13,7 @@ camera_full_body: false     # KINEMATIC full-body emulator: legs retargeted from
 command_mode: false         # voice -> Whisper -> LLM plan -> text-to-motion -> retarget
 teach_mode: false           # record / name / replay moves by voice
 voice_editing: false        # "faster", "only left hand", ...
+llm_ollama: false           # command-mode planner = local Ollama model (constrained JSON; validator + rule-router fallback); off = rule router only
 vision_commands: false      # "point at the red box"
 dance_mode: false           # beat tracking -> motion
 rl_balance_policy: false    # PPO policy instead of fixed-base / standing controller
