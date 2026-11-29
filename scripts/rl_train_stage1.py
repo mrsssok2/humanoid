@@ -45,7 +45,9 @@ def main():
     ap.add_argument("--env", default="G1JoystickFlatTerrain")
     ap.add_argument("--timesteps", type=int, default=None, help="total (default: Playground's tuned value, 200M)")
     ap.add_argument("--num-envs", type=int, default=None)
-    ap.add_argument("--smoke", action="store_true", help="~15 min: 2048 envs, 5M steps, 2 evals")
+    ap.add_argument("--smoke", action="store_true", help="~15 min: 2048 envs, 5M steps, 4 evals (to MEASURE steps/s)")
+    ap.add_argument("--full-envelope", action="store_true",
+                    help="Playground's command ranges (|vx|<=1, |vy|<=0.5, |wz|<=1) instead of ours (0.5 / 0.3 / 0.8)")
     ap.add_argument("--seed", type=int, default=0)
     a = ap.parse_args()
     if a.env.startswith("G1Plus"):
@@ -62,7 +64,7 @@ def main():
     ckpt.mkdir(parents=True, exist_ok=True)
     cfg = locomotion_params.brax_ppo_config(a.env)
     if a.smoke:
-        cfg.num_timesteps, cfg.num_envs, cfg.num_evals = 5_000_000, 2048, 2
+        cfg.num_timesteps, cfg.num_envs, cfg.num_evals = 5_000_000, 2048, 4   # >= 3 intervals: one is JIT compile
     if a.timesteps:
         cfg.num_timesteps = a.timesteps
     if a.num_envs:
@@ -71,14 +73,17 @@ def main():
     done = sum(st for _, st in prev)
     session = ckpt / f"s{len(list(ckpt.glob('s[0-9][0-9][0-9]'))):03d}"
     remaining = cfg.num_timesteps - done
-    meta = {"env": a.env, "total": cfg.num_timesteps, "done_before": done, "devices": [str(d) for d in jax.devices()],
+    meta = {"env": a.env, "total": cfg.num_timesteps, "num_envs": cfg.num_envs, "smoke": a.smoke,
+            "envelope": "playground" if a.full_envelope else "ours", "done_before": done, "devices": [str(d) for d in jax.devices()],
             "started": time.strftime("%Y-%m-%dT%H:%M:%S")}
     print(json.dumps(meta))
     if remaining <= 0:
         print("already complete")
     else:
-        env = registry.load(a.env)
-        eval_env = registry.load(a.env)
+        # MINIMAL stage 1: stand (10 % zero commands, stand_still reward) + walk inside OUR envelope (= the eval's)
+        over = {} if a.full_envelope else {"lin_vel_x": [-0.5, 0.5], "lin_vel_y": [-0.3, 0.3], "ang_vel_yaw": [-0.8, 0.8]}
+        env = registry.load(a.env, config_overrides=over)
+        eval_env = registry.load(a.env, config_overrides=over)
         net = functools.partial(ppo_networks.make_ppo_networks, **cfg.network_factory)
         log = (ckpt / "progress.jsonl").open("a")
         t0 = time.time()

@@ -86,7 +86,10 @@
 - Real LLM (text, mock robot), tight grammar (no stop for the model, name XOR description, real edit args): FAIL for
   qwen2.5:7b (benign 26/32, model-only 29/37) and gemma3:4b (24/32, model-only 25/37); stop never reached a model;
   semantic errors now execute instead of falling back (INC-0044). `llm_ollama` stays off. No speech-to-text yet.
-- RL phase 2: PREP only (MJCF + CPU env + mocap retarget + eval + resumable training scripts); nothing trained. Walking is kinematic.
+  INC-0044 fixed in code (`agent/reconcile.py`); verified by replay only; real-model re-run pending.
+- RL phase 2: PREP only; nothing trained. Decided 2026-11-29: keep safety.yaml speed caps (slow clips), run phase 2 live
+  in MuJoCo (Gazebo = kinematic demo), cloud budget ~$10 total, MEASURE (15-min smoke run + scripts/rl_estimate.py)
+  before any paid run. Walking is kinematic today.
 
 ## Host workflow (no ROS needed)
 ```bash

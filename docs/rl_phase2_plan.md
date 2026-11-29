@@ -7,6 +7,16 @@ trained, and no GPU was used for this prep.
 with a policy that keeps G1+ upright under gravity. It must walk forward, backward and sideways, turn, show hip sway
 and do small hops, following the operator's retargeted motion.
 
+## 0. Decisions (user, 2026-11-29)
+1. **Speed caps stay as they are.** Clips are **slowed** until every joint is under 90 % of its `safety.yaml` cap
+   (`retarget_clip.min_time_scale`). For CMU 08_01 that is ×2.81, and the walk then runs at 0.49 m/s, inside the
+   envelope.
+2. **Phase 2 runs live in MuJoCo** (no sim-to-sim gap). Gazebo stays for the kinematic demo.
+3. **Cloud budget: about $10 in total.** Stage 1 is **minimal**: Playground's stock G1, stand + walk inside our envelope
+   (|vx| ≤ 0.5, |vy| ≤ 0.3, |wz| ≤ 0.8). The first step is a 15-min Colab smoke run to **measure** steps/s
+   (`scripts/rl_estimate.py`). A paid run happens only after the measured estimate fits the budget; the RunPod script
+   refuses a full run without it.
+
 ## 1. What exists now (built and host-tested on CPU)
 
 | Piece | File | Tested how |
@@ -138,9 +148,9 @@ and do small hops, following the operator's retargeted motion.
 - **Limits:** trained inside the same `safety.yaml` limits, so the clamp should be a no-op. The evaluator counts every
   frame where it would act (`targets_in_limits` must be 0).
 - **Speed caps:** trained with a hinge penalty at the caps, and evaluated (`speed_caps` must be 0 frames).
-- **Decision needed, user:** the leg caps (hip 5, knee 6, ankle 6 rad/s) were set for the *kinematic animation*. Dynamic
-  walking at 0.5 m/s may need faster knees. Raising a cap is a deliberate `safety.yaml` change with a reason (rule 2/6).
-  The default is to keep them and train slower gaits.
+- **Decided (§0): keep the caps** (hip 5, knee 6, ankle 6 rad/s; arms 4). Train slower gaits and slow every clip
+  under the caps. Risk: a dynamic walk at 0.5 m/s may need faster knees than 6 rad/s. If the speed-cap check fails at the
+  envelope's edge, the envelope shrinks; the caps don't grow.
 - **Clamping a balancing policy's actions changes the dynamics it learned.** If the gate clamps often, the policy can
   fall. The eval treats any clamp frame as a failure.
 - **Stop:** a balancing robot must not freeze limp or rigid mid-step. `stop` = zero velocity command + stand
@@ -156,7 +166,7 @@ and do small hops, following the operator's retargeted motion.
 The policy trains in MuJoCo, but the live demo runs in Gazebo with ros2_control PD controllers. A MuJoCo → Gazebo
 transfer is a real sim-to-sim gap (contacts, PD implementation, timestep). Options: (a) run MuJoCo as the live simulator
 for phase 2 (simplest, no gap); (b) match Gazebo's PD and contacts and measure the transfer with the same eval.
-**Recommendation: (a) first**, (b) only if Gazebo is required.
+**Decided (§0): (a).** Phase 2 runs live in MuJoCo; Gazebo stays for the kinematic demo (flag off).
 
 ## 9. Runtime and export
 
@@ -167,15 +177,18 @@ for phase 2 (simplest, no gap); (b) match Gazebo's PD and contacts and measure t
   the same idea (dependency-free inference from exported weights).
 - The ONNX file is for tools and other runtimes; ONNX → JSON is provided.
 
-## 10. Stages and GPU hours (ESTIMATES, not measured; refine after the smoke run's `wall_s`)
+## 10. Stages, budget and GPU hours (measure first)
 
-| Stage | What | Where | Estimate |
+| Stage | What | Where | Cost |
 |---|---|---|---|
-| 0 | Smoke: stock G1 joystick, 5M steps | Colab GPU | 0.25 h (by design, 15-min cap) |
-| 1a | Stock G1 full run (200M steps), proves the recipe | A100/4090-class | 1–2 h per run, ×2 |
-| 1b | G1+ variant + port, velocity tracking: tuning runs + DR | A100/4090-class | 10–25 h (8–15 runs) |
-| 2 | Motion imitation (Playground 1.1 tracking, CMU + LAFAN1 local, time-scaled): per-clip checks, then one multi-clip causal tracker | A100/4090-class | 30–80 h |
-| **Total** | | | **about 45–110 GPU-h**. A Colab T4 is likely 3–5× slower than an A100 for MJX: use it only for the smoke run |
+| 0 | **Smoke run, minimal stage 1** (stock G1, our envelope, 5M steps, 4 evals): measures steps/s | Colab free GPU | $0, ~15 min |
+| 1a | Stock G1 full run, our envelope (200M steps; maybe fewer for the small envelope) | the cheapest GPU whose *measured* estimate fits | **from the measurement** (`rl_estimate.py`); must fit the ~$10 |
+| 1b | G1+ port (Playground-compatible variant), velocity tracking | same | only if 1a leaves budget; else after a budget decision |
+| 2 | Motion imitation (tracking), CMU slowed under the caps (+ LAFAN1 locally) | — | **does not fit ~$10** (earlier estimate 30–80 GPU-h); needs a new budget decision |
+
+My earlier figure of "45–110 GPU-h" was an **unmeasured estimate** and is replaced by the measurement. The
+measured smoke-run numbers (GPU type, steps/s, compile time, GPU-h for 200M steps) go here before any paid run.
+A Colab T4 rate does not carry over to a rented A100/4090: measure on the GPU you will pay for (another 15-min smoke run).
 
 ## 11. Risks
 

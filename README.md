@@ -112,12 +112,16 @@ flowchart LR
   - Built: a G1+ MuJoCo model (gravity on, limits = the safety config), a CPU env skeleton, retargeting of public
     mocap (CMU / LAFAN1, kept local), and resumable Colab / RunPod training scripts.
   - Pass thresholds were written before any training.
-  - Estimated 45–110 GPU-hours, not measured. See [docs/rl_phase2_plan.md](docs/rl_phase2_plan.md).
+  - Phase 2 will run live in MuJoCo. Speed caps are kept and mocap clips are slowed under them.
+  - Cloud budget is about $10. A 15-min smoke run measures throughput before any paid run. See
+    [docs/rl_phase2_plan.md](docs/rl_phase2_plan.md).
 - **The real LLM has run once (text input, mock robot), and no speech-to-text has run yet.** A local Ollama
   model (`qwen2.5:7b`) ran on the 45-case DEV set. That set is not held-out: the rule router was tuned to it.
   After the grammar was tightened, both models produce valid plans (55/58, 52/58) but **fail** the accuracy
   thresholds. Model-only, they get 29/37 (qwen2.5:7b) and 25/37 (gemma3:4b). The regex rule router alone still
-  scores best on this (tuned) set, so `llm_ollama` stays off (INC-0044). Speech-to-text (faster-whisper) is still planned, so commands are typed text.
+  scores best on this (tuned) set, so `llm_ollama` stays off (INC-0044).
+  - The INC-0044 fix (reconcile model plans with the router's conventions) has been checked only by **replaying** the
+    recorded outputs: qwen2.5:7b 45/45, gemma3:4b 41/45. That is not a real re-run; the real one is still to do. Speech-to-text (faster-whisper) is still planned, so commands are typed text.
 - **Live testing is thin.** Two labelled live tests were run, both on the upper body, and both failed the
   pre-set rule. The full-body live sessions are observations, not scored tests. Glass-to-joint latency has
   not been measured (there is no common clock between Windows and ROS).

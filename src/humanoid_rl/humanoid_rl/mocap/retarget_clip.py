@@ -134,3 +134,21 @@ def standing_test_skeleton(frames: int = 10) -> Skeleton:
     chans = [["Xposition", "Yposition", "Zposition", "Zrotation", "Xrotation", "Yrotation"]] + [[] for _ in j[1:]]
     frames_ = np.zeros((frames, 6))
     return Skeleton(names, [p for _, p, _ in j], np.array([o for _, _, o in j], float), chans, frames_, 1 / 30)
+
+
+def min_time_scale(clip: Clip, margin: float = 0.9) -> float:
+    """Smallest slow-down (>= 1) that keeps every joint of `clip` under margin x its safety.yaml speed cap
+    (arm/waist/neck caps, legs caps): clips are slowed, never trained above the caps (user decision 2026-11-29)."""
+    import yaml
+    from ..mjcf import SAFETY_YAML
+    d = yaml.safe_load(SAFETY_YAML.read_text())
+
+    def cap(n):
+        groups = d["legs"]["velocity_caps_rad_s"] if any(k in n for k in ("hip", "knee", "ankle")) else d["velocity_caps_rad_s"]
+        return next((float(v) for g, v in groups.items() if g in n), float(d["default_velocity_cap_rad_s"]))
+    idx = [k for k, n in enumerate(clip.joint_names) if not n.startswith("base_")]
+    if len(clip.times) < 2:
+        return 1.0
+    v = np.abs(np.diff(clip.positions[:, idx], axis=0)) / np.diff(clip.times)[:, None]
+    ratio = v.max(axis=0) / np.array([margin * cap(clip.joint_names[k]) for k in idx])
+    return float(max(1.0, ratio.max()))
