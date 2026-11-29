@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from ..motion import ClipExists, EditStack, MotionLibrary, op_from_dict
 from ..safety import SafetyFilter
 from ..t2m import BUILTIN_MOTIONS, PAST_TENSE, PROGRESSIVE, StubT2M
-from . import guard, picker, router
+from . import guard, picker, reconcile, router
 from .llm import LLM
 from .mock_robot import MockRobot
 from .tools import TOOLS, model_tools
@@ -100,8 +100,15 @@ class Agent:
                 raw = self.llm.plan(SYSTEM, self._state_text(), model_tools(), st["text"])
                 pk = picker.pick(raw, self.ctx)
                 if pk.ok and pk.calls:
-                    res.path, st["calls"] = "llm", pk.calls
-                    return "act"
+                    res.path = "llm"
+                    if not self.router_fallback:       # model-only measurement: the model's plan as it is
+                        st["calls"] = pk.calls
+                        return "act"
+                    calls, notes = reconcile.reconcile(st["text"], pk.calls, router.route(st["text"], self.ctx),
+                                                       self.edit is not None)
+                    res.errors += [f"reconciled: {n}" for n in notes]       # INC-0044
+                    st["candidate"] = calls
+                    return "validate"
                 if pk.ok and pk.reply:
                     res.path, res.outcome, res.reply = "llm", "clarify", pk.reply
                     return "end"
