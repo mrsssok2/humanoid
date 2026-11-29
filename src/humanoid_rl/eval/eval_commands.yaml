@@ -1,0 +1,24 @@
+# HELD-OUT eval set for RL phase 2, committed 2026-11-29 BEFORE any training. Never train on anything listed here.
+# Velocity commands: (t_start_s, vx m/s, vy m/s, wz rad/s); held until the next entry. Speeds stay inside the walking
+# envelope we will train (|vx| <= 0.5, |vy| <= 0.3, |wz| <= 0.8) - nothing outside it is claimed.
+velocity:
+  stand:            [[0, 0.0, 0.0, 0.0]]
+  forward_slow:     [[0, 0.0, 0.0, 0.0], [2, 0.3, 0.0, 0.0]]
+  forward_fast:     [[0, 0.0, 0.0, 0.0], [2, 0.5, 0.0, 0.0]]
+  backward:         [[0, 0.0, 0.0, 0.0], [2, -0.3, 0.0, 0.0]]
+  side_left:        [[0, 0.0, 0.0, 0.0], [2, 0.0, 0.2, 0.0]]
+  side_right:       [[0, 0.0, 0.0, 0.0], [2, 0.0, -0.2, 0.0]]
+  turn_left:        [[0, 0.0, 0.0, 0.0], [2, 0.0, 0.0, 0.5]]
+  turn_right:       [[0, 0.0, 0.0, 0.0], [2, 0.0, 0.0, -0.5]]
+  mixed:            [[0, 0.0, 0.0, 0.0], [2, 0.4, 0.0, 0.0], [6, 0.0, 0.2, 0.0], [10, -0.2, 0.0, 0.3], [14, 0.0, 0.0, 0.0]]
+  stop_from_walk:   [[0, 0.5, 0.0, 0.0], [10, 0.0, 0.0, 0.0]]     # stop test: 'stop' sent at t = 10 s
+
+# Motion imitation: whole SUBJECTS are held out (no clip of theirs is trained on).
+mocap:
+  cmu:                          # CMU Graphics Lab Motion Capture Database (BVH conversion); see the licence table in the plan
+    holdout_subjects: ["35", "16"]   # 35: walking / running; 16: walking, turning, jumping
+    holdout_categories: [walk, turn, jump, sway]   # clips of those subjects whose description matches; listed in rl_eval output
+  lafan1:                       # Ubisoft LAFAN1 (CC BY-NC-ND 4.0): local only, never committed
+    holdout_subjects: ["subject5"]    # the dataset's own test split
+  max_clip_s: 20.0
+  hop_height_max_m: 0.10        # "small hops" only: clips with a pelvis rise above this are excluded from the claim

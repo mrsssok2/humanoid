@@ -1,0 +1,42 @@
+# Pre-registered PASS thresholds for RL phase 2 (flag rl_balance_policy), committed 2026-11-29
+# BEFORE any environment code, any training run and any trained policy. Held-out eval set:
+# src/humanoid_rl/eval/eval_commands.yaml. Evaluator: scripts/rl_eval.py (CPU MuJoCo, gravity ON).
+# Change rules (CLAUDE.md rule 2): never edit to make a run pass; a wrong threshold is fixed in its own commit with a
+# reason, before the next evaluation.
+
+sim:
+  physics: mujoco               # evaluated in plain MuJoCo on CPU (not MJX), gravity -9.81, control 50 Hz, sim 500 Hz
+  episodes_per_command: 10      # seeds 0..9
+  episode_s: 20.0
+
+fall:                           # a fall = pelvis height < 0.45 m OR torso tilt > 0.9 rad (~52 deg) OR a non-foot contact with the floor
+  nominal_max_falls: 0          # no domain randomisation, no pushes: 0 falls over every velocity command x every seed
+  randomised_max_fall_rate: 0.05  # DR on (eval ranges below) + pushes: <= 5 % of episodes fall
+
+velocity_tracking:              # steady state = from 2 s after each command change; RMS over the steady segments
+  vx_rms_max_m_s: 0.10
+  vy_rms_max_m_s: 0.08
+  wz_rms_max_rad_s: 0.15
+
+motion_tracking:                # held-out mocap clips, retargeted to G1+ with our retargeting code
+  joint_rms_max_rad: 0.20       # mean over clips of per-clip RMS joint-angle error (all 31 G1+ joints)
+  keypoint_mpjpe_max_m: 0.10    # mean per-frame keypoint position error (pelvis-relative: wrists, elbows, knees, ankles)
+  root_drift_max_m_per_10s: 0.30
+  min_completed_fraction: 0.90  # fraction of held-out clips tracked to the end without a fall
+
+limits:                         # src/humanoid_safety/config/safety.yaml (URDF limits tightened), same file the safety node uses
+  target_outside_limits_frames_max: 0   # policy joint targets after the policy's own action clip
+  measured_outside_limits_tol_rad: 0.02 # measured joint positions may exceed a limit by at most this (contact transients)
+  speed_violation_frame_fraction_max: 0.0  # target speed above the safety.yaml caps (arms/waist/neck and legs groups)
+
+stop:                           # stop on a BALANCING robot = switch to the stand policy / default pose hold, never freeze limp
+  settle_s_max: 1.0             # base speed < 0.05 m/s within this after stop, from 0.5 m/s walking
+  falls_max: 0
+
+eval_domain_randomisation:      # eval-time ranges (training ranges are wider; see docs/rl_phase2_plan.md)
+  friction: [0.5, 1.2]
+  mass_scale: [0.9, 1.1]
+  kp_scale: [0.9, 1.1]
+  action_latency_steps: [0, 1]
+  push_every_s: [5.0, 8.0]
+  push_speed_m_s: 0.4
