@@ -1,14 +1,17 @@
 # RL phase 2 STAGE 1 (legs-only) training: Colab free first; RunPod RTX 3090 only with the user's OK.
 # Exact pins (the same set is installed for the local CPU check of the pipeline); the full resolved set is frozen into
-# <ckpt-dir>/pip_freeze.txt on every run. GPU machines: jax with the CUDA extra (a plain jax/jaxlib pin could replace
-# Colab's CUDA build with a CPU one). The local CPU check installs plain jax==0.12.1 jaxlib==0.12.1 instead.
-# The cuda12 extra exists for jax 0.12.1 (checked in the wheel metadata); cell 4 of the notebook prints jax.devices().
+# <ckpt-dir>/pip_freeze.txt on every run. GPU machines: the four jax pins below (CUDA 12). The local CPU check installs
+# plain jax==0.12.1 jaxlib==0.12.1 instead (no plugin).
+# jax-cuda12-plugin 0.12.1 requires jax-cuda12-pjrt==0.12.1 (checked in its wheel metadata). Notebook cell 4 verifies.
 playground==0.2.0          # MuJoCo Playground, MJX era: G1JoystickFlatTerrain base (1.x moved to Warp + PyTorch)
 brax==0.14.2
 mujoco==4.0.1
 mujoco-mjx==4.0.1
 mujoco-core==4.0.1
-jax[cuda12]==0.12.1
+jax==0.12.1                # ONE matching CUDA-12 set (Colab ships its own jax + a cuda13 plugin: the notebook
+jaxlib==0.12.1             # removes every jax / jaxlib / jax-cuda* package first, then installs exactly these four)
+jax-cuda12-plugin[with-cuda]==0.12.1
+jax-cuda12-pjrt==0.12.1
 flax==0.12.12
 optax==0.2.9
 jaxopt==0.8.5
