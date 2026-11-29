@@ -1,213 +1,194 @@
-# RL phase 2: a physics-based G1+ policy (gravity ON) that balances and tracks retargeted human motion
+# RL phase 2: legs-only balance + walking policy (gravity ON), upper body copied from the webcam
 
-Flag: `rl_balance_policy` (default **off**, `config/features.yaml`). Status 2026-11-29: **prep only**. Nothing has been
-trained, and no GPU was used for this prep.
+Flag: `rl_balance_policy` (default **off**, `config/features.yaml`). Status 2026-11-29: **prep only**. No policy has been
+trained and no GPU has been used. A tiny CPU run of the full training pipeline is the only "training" so far (§9).
 
-**Goal:** replace the kinematic base (today `kinematic_base_node` sets the pelvis pose directly in a zero-gravity world)
-with a policy that keeps G1+ upright under gravity. It must walk forward, backward and sideways, turn, show hip sway
-and do small hops, following the operator's retargeted motion.
+## 0. Design and rules (user, 2026-11-29; supersedes the earlier full-body plan)
 
-## 0. Decisions (user, 2026-11-29)
-1. **Speed caps stay as they are.** Clips are **slowed** until every joint is under 90 % of its `safety.yaml` cap
-   (`retarget_clip.min_time_scale`). For CMU 08_01 that is ×2.81, and the walk then runs at 0.49 m/s, inside the
-   envelope.
-2. **Phase 2 runs live in MuJoCo** (no sim-to-sim gap). Gazebo stays for the kinematic demo.
-3. **Cloud budget: about $10 in total.** Stage 1 is **minimal**: Playground's stock G1, stand + walk inside our envelope
-   (|vx| ≤ 0.5, |vy| ≤ 0.3, |wz| ≤ 0.8). The first step is a 15-min Colab smoke run to **measure** steps/s
-   (`scripts/rl_estimate.py`). A paid run happens only after the measured estimate fits the budget; the RunPod script
-   refuses a full run without it.
+1. **Legs-only policy.** The RL policy controls the **12 leg joints** and keeps the robot balanced under gravity:
+   - It stands, and walks forward, backward and sideways and turns, tracking a velocity command.
+   - **Arms, head and waist stay copied from the webcam** by the existing kinematic retargeting, on top.
+   - **The operator's walking intent (`walk.py`) becomes the policy's velocity command.**
+   - Stage 2 (full-body motion imitation) is **dropped**.
+2. **Legs robust to the upper body.** During training the upper body is driven by a **disturbance process**:
+   - random goals inside our joint ranges, at most our speed caps;
+   - CMU upper-body clips, slowed under the caps.
 
-## 1. What exists now (built and host-tested on CPU)
+   The legs learn to balance whatever the operator does with arms and waist. Held-out checks for this were committed
+   **before** any training (§7).
+3. **Live in MuJoCo** (no sim-to-sim gap). Gazebo stays for the kinematic demo.
+4. **Speed caps stay.** Every motion source is slowed under `safety.yaml`, never the reverse.
+5. **Budget: cloud hard cap ₹1000 (about $11); prefer ₹0.**
+   - Debug and train on **Colab free** first (auto-resume, checkpoints on Drive).
+   - **RunPod RTX 3090 Community** is only for the final run, only if Colab is too slow, and only after
+     `rl_estimate.py` shows it fits the cap.
+   - The expected **rupee** cost is reported first, and nothing paid starts without the user's explicit OK.
+   - `scripts/runpod_train.sh` refuses a full run without `--approved-inr N` (N ≤ 1000, and N ≥ the measured
+     estimate).
 
-| Piece | File | Tested how |
-|---|---|---|
-| G1+ MJCF (31 DoF, floating base, gravity on, limits = `safety.yaml`) | `scripts/gen_mjcf.py` → `src/humanoid_description/mjcf/g1_plus.xml` (generated; never hand-edit) | `test_rl_skeleton.py`: in sync with the generator; loads; 31 actuators; every joint range and actuator ctrlrange = the safety-tightened limits; unactuated robot falls |
-| CPU env skeleton (obs, action, rewards, falls) | `src/humanoid_rl/humanoid_rl/env.py` | random-policy rollout runs (about 1,540 control steps/s on one laptop CPU core); targets clipped to limits |
-| BVH reader + mocap → G1+ clip with **our** retargeting code | `mocap/bvh.py`, `mocap/retarget_clip.py` | synthetic BVH (FK known answer); synthetic standing skeleton → straight legs; **one real CMU clip (08_01 walk) run locally, results in §5** |
-| Numpy-free policy runtime | `runtime/mlp.py` | equals a numpy reference; imports no numpy, torch or jax |
-| Export: Brax params → JSON (runtime) and ONNX | `export.py` | JSON runtime and onnxruntime agree to 1e-4 on synthetic Brax-shaped params |
-| Held-out evaluator | `scripts/rl_eval.py` | baseline "hold the stand pose": **falls 20/20** (no balance; expected). Limits and speed checks run |
-| Stage-1 training, resumable | `scripts/rl_train_stage1.py`, `notebooks/rl_phase2_colab.ipynb`, `scripts/runpod_train.sh`, `requirements-train.txt` | resume bookkeeping unit-checked only. **Not run on a GPU** |
-| Pre-registered thresholds + held-out eval set | `docs/rl_phase2_thresholds.yaml`, `src/humanoid_rl/eval/eval_commands.yaml` | committed before any env code or training (61ed54d) |
+## 1. Architecture (live, phase 2)
 
-## 2. Framework: MuJoCo Playground, two versions (found during prep)
+```
+webcam -> MediaPipe -> retarget (arms, waist, head: kinematic, unchanged) ----------------------> upper-body targets
+                    -> walk.py intent (vx, vy, wz) -> base gate (safety.yaml walk caps) -> policy command
+policy (50 Hz, 12 leg targets) <- obs: gyro, gravity, command, leg q/qd, UPPER-BODY q/qd, last action, phase
+all targets (legs + upper body) -> safety node (limits, speed caps, stop) -> MuJoCo PD actuators (gravity on)
+```
 
-- **Playground ≤ 0.2.0 = MJX/JAX + Brax PPO.** It contains the G1 locomotion example (`G1JoystickFlatTerrain`, velocity
-  tracking, 29-DoF menagerie G1, tuned config: 200M steps, 8192 envs, policy MLP 512-256-128). **Stage 1 uses this,
-  pinned at `playground==0.2.0`, `brax==0.14.2`.**
-- **Playground 1.1.0 (current) moved to MuJoCo Warp + PyTorch (rsl_rl).** The G1 joystick env is gone; it now has
-  `G1WholeBodyTracking` (BeyondMimic-style motion tracking). **Stage 2 (motion imitation) starts from this.**
-- **Risk:** two stacks (JAX for stage 1, PyTorch for stage 2), so two training paths. Both export the same plain MLP
-  to ONNX / JSON, so deployment is shared. Alternative: write the velocity task on 1.1.0 too and use one stack.
-  Decide after the stage-1 smoke run.
+- The policy *sees* the upper body (it is measured live) but can't command it.
+- The upper-body targets go through the safety node exactly as today.
 
-## 3. Model: G1+ URDF → MJCF
+## 2. Framework
 
-- Built with MuJoCo's own URDF importer from the **unmodified** upstream `g1_pl.urdf` (Unitree, BSD-3).
-- Generator changes:
-  - freejoint on the pelvis;
-  - floor and gravity −9.81, timestep 2 ms;
-  - one position actuator per joint (kp/kv per group in `mjcf.py`, starting values to tune);
-  - force range = URDF effort;
-  - `stand` keyframe.
-- **Limits = `safety.yaml`.** Joint ranges and ctrlranges are the URDF limits tightened by
-  `joint_limit_overrides` + `legs.joint_limit_overrides` (the safety node's own file). The policy learns inside the
-  envelope the safety node enforces. Exact values are written (MuJoCo's XML writer rounds to about 6 digits; the
-  generator puts the exact numbers back).
-- **Contacts:**
-  - the URDF's foot spheres collide with the floor;
-  - every other collision mesh collides with the floor only, to detect falls;
-  - no mesh–mesh self-collision (MJX cost). Self-collision of *targets* is still checked by the safety filter's
-    capsules at run time.
-- **Stage 1b (not built): a Playground-compatible G1+ variant.** Playground's G1 env expects:
-  - named geoms `left_foot`/`right_foot`, shins, thighs and `*_hand_collision`;
-  - sites `left_foot`/`right_foot`/`*_palm`;
-  - sensors `gyro`, `upvector`, `local_linvel`, `global_linvel`, `global_angvel`, `accelerometer`;
-  - keyframe `knees_bent`;
-  - 29 joints, while G1+ has 31 (+ `neck_yaw`, `neck_pitch`).
+- **Stage 1 uses MuJoCo Playground 0.2.0** (MJX / JAX, Brax PPO), starting from its stock **G1 joystick** example
+  (29 DoF, menagerie model).
+- Our env is `humanoid_rl/train/g1_legs_env.py`, `G1LegsJoystick`, a subclass with these changes:
+  - **action = 12 leg joints**; upper-body actuators get the disturbance targets;
+  - pose, stand-still and action-rate costs on the legs only;
+  - everything else is Playground's tuned G1 recipe: rewards, pushes, domain randomisation, PPO config, policy MLP
+    512-256-128.
+- **Command range = our envelope:** |vx| ≤ 0.5, |vy| ≤ 0.3, |wz| ≤ 0.8. 10 % of commands are zero, which teaches
+  standing.
+- Playground 1.1.0 moved to Warp + PyTorch and has no G1 joystick. It isn't needed now that stage 2 is dropped.
 
-  Plan: generate this variant from the same generator (primitive foot boxes instead of spheres, the sensors and sites),
-  then subclass `Joystick` with the G1+ XML. The neck joints are held at 0 by PD and excluded from the action, or kept
-  as 2 extra actions.
+## 3. Models
 
-## 4. Observation, action, rewards (stage 1; CPU reference = `env.py`)
+- **Stage 1a: stock G1 (Playground).** Proves the recipe on the free tier.
+- **Stage 1b: G1+ (31 DoF, our MJCF).** `src/humanoid_description/mjcf/g1_plus.xml` is generated from the unmodified
+  Unitree URDF, with joint limits = `safety.yaml`.
+  - It needs a Playground-compatible variant: named foot/shin/thigh geoms, IMU sensors, a `knees_bent` key.
+  - The legs-only design makes the port small. The 12 leg joints are identical; G1+ only adds 2 neck joints to the
+    upper body, which the disturbance process drives like the rest.
+  - Port after 1a passes.
+- The live robot is G1+, so **1b must pass the same held-out checks** before anything is wired live.
 
-- **obs (104):**
-  - base angular velocity (body frame);
-  - projected gravity;
-  - command (vx, vy, wz);
-  - joint position − stand pose (31);
-  - joint velocity (31);
-  - last action (31);
-  - gait phase sin/cos.
+## 4. Observation, action, rewards
 
-  The critic additionally gets privileged state (Playground's `privileged_state`: true base velocity, contacts,
-  friction, pushes).
-- **action (31):** joint position target = stand pose + 0.25·a (Playground uses 0.5), clipped to the safety limits.
-  PD runs in the sim at 500 Hz; the policy runs at 50 Hz.
-- **Rewards, stage 1 (velocity tracking):**
-  - Kept from Playground's tuned G1 set: `tracking_lin_vel` 1.0, `tracking_ang_vel` 0.75, `feet_air_time` 2.0,
-    `feet_phase` 1.0, `orientation` −2.0, `ang_vel_xy` −0.15, `feet_slip` −0.25, `stand_still` −1.0,
-    `termination` −100, `dof_pos_limits` −1.0, `pose` −0.1, `joint_deviation_hip/knee`.
-  - **Added: a speed-cap penalty**, hinge loss on |Δtarget|/dt above the `safety.yaml` caps (§7).
-  - Command envelope = the eval envelope: |vx| ≤ 0.5, |vy| ≤ 0.3, |wz| ≤ 0.8. Hip sway and small hops come in stage 2.
-- **Rewards, stage 2 (motion imitation, BeyondMimic-style in Playground 1.1):**
-  - tracking of joint positions and velocities, key-body positions and orientations, and root velocity of the
-    reference clip;
-  - plus the stage-1 regularisers and the speed-cap penalty.
-  - **Live use needs a causal variant.** BeyondMimic sees future reference frames; our live reference only has the
-    present (plus the walk intent). We train with 0 and with a few frames of lookahead, then measure the difference
-    on held-out clips.
+- **Stage-1 policy observation** (Playground G1 `state`):
+  - gyro;
+  - gravity;
+  - command;
+  - all joint angles and velocities (legs **and** upper body, since the upper body is measured live);
+  - last leg action;
+  - gait phase.
 
-## 5. Motion data: public mocap only (no self-recorded clips)
+  The critic additionally gets privileged state.
+- **Action:** 12 leg position targets around the default pose (Playground action scale).
+- **Rewards:** Playground's tuned G1 set:
+  - velocity tracking (lin 1.0, ang 0.75);
+  - feet air time / phase / slip;
+  - orientation;
+  - termination;
+  - joint limits;
+  - hip/knee deviation;
+  - pose and stand-still, on the **legs only**;
+  - action rate, on the **legs only**.
 
-| Source | Licence (as checked 2026-11-29) | Commercial use | Redistribute raw | Share derived (retargeted clips, trained weights) | What we commit |
-|---|---|---|---|---|---|
-| **CMU Graphics Lab Motion Capture Database**, BVH via the cgspeed conversion (GitHub mirror `una-dinosauria/cmu-mocap`) | "free for use in research and commercial projects worldwide"; acknowledgement requested: "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217." cgspeed: "no additional restrictions". **Caveat:** quoted from the 2010 README in the mirror. The live mocap.cs.cmu.edu page failed to load (TLS error) and was **not verified**. Check it in a browser before any commercial use. | yes (per the quote) | not stated explicitly | not restricted (per the quote) | **nothing** (data stays in `data/mocap/`, git-ignored). Retargeted CMU clips / weights *could* be committed after the live terms are verified; until then they are not. |
-| **Ubisoft LAFAN1** (`ubisoft/ubisoft-laforge-animation-dataset`, `lafan1.zip`, BVH, 77 sequences, about 4.6 h, 30 fps) | **CC BY-NC-ND 4.0** (repo `license.txt`, verified) | **no** | non-commercial only, with attribution | **no**: "You do not have permission under this Public License to Share Adapted Material." Retargeted clips and policies trained on them are kept **local only** | **nothing**, ever: no data, no retargeted clips, no weights trained on it |
-| AMASS / HumanML3D (and models trained on them) | research / non-commercial (CLAUDE.md rule 7) | no | no | no | not used |
-| Unitree G1 description | BSD-3 | yes | yes (keep LICENSE) | yes | URDF (already), generated MJCF |
+  To add if the held-out speed check fails: a hinge penalty on leg target speed above the `safety.yaml` leg caps.
+- **CPU mirror for G1+ and the live path:** `humanoid_rl/env.py`, the same design in plain MuJoCo. Its observation
+  has 85 entries; the action has 12.
+
+## 5. Upper-body disturbance process (`humanoid_rl/disturbance.py`)
+
+- One speed- and range-limited `step()` is shared by numpy (host, eval) and jax.numpy (training).
+- **Training modes, per episode:**
+
+  | Mode | Share | Behaviour |
+  |---|---|---|
+  | hold (default pose) | 20 % | upper body still |
+  | random goals | 60 % | per joint: goal uniform in the joint range; speed 20–100 % of the cap; re-sampled about every 0.5–2 s |
+  | CMU clip | 20 % | upper-body channels of retargeted **training-subject** CMU clips, slowed under the caps (`build_clip_bank.py`; falls back to random goals without a bank) |
+
+- **Ranges:** our safety-tightened limits (waist yaw ±0.8, roll ±0.35, pitch −0.3..0.5, straight-arm elbow cap …),
+  intersected with the model's.
+- **Speeds:** at most the `safety.yaml` caps (arms 4, wrists 5, waist 1.5, neck 2.5 rad/s). That is what the webcam
+  copy can produce through the safety node.
+- **Held out from training:** seeds ≥ 1000 and CMU subjects 35 and 16 (enforced in code: `Generator(split=...)`,
+  `build_clip_bank.py`).
+
+## 6. Motion data and licences (only what the licences allow is committed: nothing)
+
+| Source | Licence (checked 2026-11-29) | Used for | Committed |
+|---|---|---|---|
+| **CMU Graphics Lab Motion Capture Database** (BVH via cgspeed, mirror `una-dinosauria/cmu-mocap`) | "free for use in research and commercial projects worldwide"; acknowledgement requested ("The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217."). **Quoted from the 2010 README in the mirror; the live mocap.cs.cmu.edu page failed to load (TLS) and is not verified.** | upper-body disturbance clips (training subjects); held-out subjects 35 and 16 for eval | **nothing**: data, clip banks and derived files stay in `data/` (git-ignored) or on Drive |
+| **Ubisoft LAFAN1** | **CC BY-NC-ND 4.0** (repo `license.txt`, verified): non-commercial; adapted material may not be shared | not needed by the legs-only design (could add locomotion-style upper-body clips later, **local only**) | **nothing, ever**; `fetch_mocap.sh lafan1` requires `--accept-cc-by-nc-nd` |
+| AMASS / HumanML3D | research / non-commercial (CLAUDE.md rule 7) | not used | — |
+| Unitree G1 (URDF; Playground's menagerie G1) | BSD-3 | models | URDF + our generated MJCF; menagerie is downloaded by Playground, not committed |
 
 - **Enforcement:**
-  - `data/`, `rl_runs/` and `*.onnx` are git-ignored;
-  - `test_no_mocap_data_committed` fails if any `.bvh/.c3d/.fbx/.amc/.asf/.npz` or LAFAN1 data file is tracked;
-  - `scripts/fetch_mocap.sh lafan1` refuses to run without `--accept-cc-by-nc-nd`;
-  - policies trained with any LAFAN1 clip are marked `nc_nd: true` in their export metadata and never pushed.
-- **Not used:** the Hugging Face "LAFAN1 Retargeting Dataset for G1" that Playground 1.1's docs point to is a shared
-  adaptation of LAFAN1, which LAFAN1's own licence doesn't permit. We retarget LAFAN1 ourselves, locally.
-- **Held-out split (pre-registered):** CMU subjects 35 and 16; LAFAN1 subject5 (the dataset's own test split).
-- **First real clip, CMU 08_01 "walk" (2.3 s), measured on CPU:**
-  - The cgspeed **frame 0 is an added T-pose**. Keeping it gives a fake 44.5 rad/s shoulder jump, so
-    `MocapConfig(drop_first_frame=True)` is set for CMU.
-  - Without it, natural walking peaks at **10.0 rad/s at the knee (`safety.yaml` leg cap 6) and 10.1 rad/s shoulder
-    yaw (arm cap 4)**.
-  - At G1 scale the base moves 3.16 m in 2.3 s (**1.37 m/s**, nearly 3× our 0.5 m/s envelope). Clips will be slowed
-    (`time_scale` about 2) or filtered, never trained above the caps.
-  - Right hip roll and right ankle pitch sit at their safety limits in more than 5 % of frames. Retargeting quality on
-    real clips needs a look (the straight hanging arm comes out about 11° short of straight).
+  - `data/`, `rl_runs/`, `*.onnx` and `.venv-train/` are git-ignored;
+  - `test_no_mocap_data_committed` fails if a mocap data file is tracked.
+- **CMU findings (08_01 walk, local):**
+  - the cgspeed frame 0 is an added T-pose (dropped);
+  - natural speed is 10 rad/s knees and 10.1 rad/s shoulder yaw, above the caps;
+  - `min_time_scale` slows it ×2.81 to fit under them.
 
-## 6. Domain randomisation (training ranges; eval uses narrower ones, pre-registered)
+## 7. Held-out evaluation (pre-registered: committed before any training)
 
-| Item | Range |
-|---|---|
-| Floor friction | 0.4–1.25 |
-| Link masses | ±10 %, torso +0–3 kg |
-| CoM offset | ±2 cm |
-| kp/kd | ±10 % |
-| Joint zero offsets | ±0.02 rad |
-| Armature | ±20 % |
-| Action latency | 0–2 steps |
-| Observation noise | Playground's G1 scales |
-| Pushes | every 5–10 s, up to 1.0 m/s |
-| Terrain | flat first, rough terrain after the flat policy passes |
+- **Thresholds:** `docs/rl_phase2_thresholds.yaml` (`fall`, `velocity_tracking`, `limits`, `stop`,
+  **`upper_body_disturbance`**).
+- **Eval set:** `src/humanoid_rl/eval/eval_commands.yaml`. It has 10 velocity schedules, and **8 upper-body profiles**:
+  - none;
+  - random goals (seeds 1000–1004);
+  - arms overhead fast;
+  - arms forward hold;
+  - waist yaw sweep;
+  - bow;
+  - one-arm wave;
+  - CMU held-out subjects.
+- **Upper-body checks:**
 
-## 7. How the safety node still gates it
+  | Check | Threshold |
+  |---|---|
+  | Falls, nominal, upper body moving | 0 |
+  | Falls with DR + pushes | ≤ 5 % |
+  | Velocity RMS while the upper body moves | vx 0.12, vy 0.10, wz 0.20 |
+  | Stand drift | ≤ 0.30 m in 20 s |
+  | Upper-body copy tracking under gravity | RMS ≤ 0.10 rad |
+  | The policy never drives an upper-body actuator | checked, not trusted |
 
-- The policy is a new motion source like any other (CLAUDE.md rule 6). Its 50 Hz joint targets go to the safety node,
-  never straight to controllers. The safety node stays the only publisher to the controllers.
-- **Limits:** trained inside the same `safety.yaml` limits, so the clamp should be a no-op. The evaluator counts every
-  frame where it would act (`targets_in_limits` must be 0).
-- **Speed caps:** trained with a hinge penalty at the caps, and evaluated (`speed_caps` must be 0 frames).
-- **Decided (§0): keep the caps** (hip 5, knee 6, ankle 6 rad/s; arms 4). Train slower gaits and slow every clip
-  under the caps. Risk: a dynamic walk at 0.5 m/s may need faster knees than 6 rad/s. If the speed-cap check fails at the
-  envelope's edge, the envelope shrinks; the caps don't grow.
-- **Clamping a balancing policy's actions changes the dynamics it learned.** If the gate clamps often, the policy can
-  fall. The eval treats any clamp frame as a failure.
-- **Stop:** a balancing robot must not freeze limp or rigid mid-step. `stop` = zero velocity command + stand
-  behaviour from the same policy (trained with zero commands and `stand_still`). Freezing at the measured pose stays
-  the fallback when the policy is not running or the robot has fallen. `stop` still never goes through an LLM.
-  Pre-registered: settle < 1 s from 0.5 m/s with 0 falls.
-- **The base:** with physics on, nothing sets the pelvis pose. `kinematic_base_node`, `base_pose_gate` and the foot lock
-  stay for the kinematic mode (flag off → unchanged behaviour). With `rl_balance_policy` on, the walk intent / retargeted
-  reference becomes the policy's command, and the base gate limits the commanded velocities.
+- **Evaluators:**
+  - `scripts/rl_eval_stage1.py`: the stage-1 env, batched with vmap + scan; CPU or GPU.
+  - `scripts/rl_eval.py`: the G1+ CPU env, after the port.
+- **Not implemented yet, reported NOT RUN, never PASS:** DR + push episodes, the stop test, and the CMU held-out profile
+  (needs the local clips).
 
-## 8. Simulator for deployment (decision)
+## 8. Safety node gating (unchanged principle: the safety node is the only publisher to actuators)
 
-The policy trains in MuJoCo, but the live demo runs in Gazebo with ros2_control PD controllers. A MuJoCo → Gazebo
-transfer is a real sim-to-sim gap (contacts, PD implementation, timestep). Options: (a) run MuJoCo as the live simulator
-for phase 2 (simplest, no gap); (b) match Gazebo's PD and contacts and measure the transfer with the same eval.
-**Decided (§0): (a).** Phase 2 runs live in MuJoCo; Gazebo stays for the kinematic demo (flag off).
+- **Limits:** the policy's leg targets are inside the `safety.yaml` limits by construction; the evaluator counts
+  violations.
+- **Speed caps:** kept (decision 4). If the policy's leg targets need faster knees than 6 rad/s at the envelope's edge,
+  the **envelope shrinks**; the caps don't grow.
+- **Stop:** a balancing robot must not go limp or rigid mid-step.
+  - `stop` = command (0, 0, 0) + stand (trained: 10 % zero commands + `stand_still`);
+  - the upper-body copy freezes as today;
+  - freezing the legs at the measured pose is the fallback only when the policy is off or the robot has fallen;
+  - `stop` never goes through an LLM.
+- **Base:** with physics on, nothing sets the pelvis pose. `kinematic_base_node` and the foot-lock base stay for the
+  kinematic mode (flag off, unchanged).
 
-## 9. Runtime and export
+## 9. Compute plan and costs (measure first)
 
-- Training exports the actor MLP to ONNX (`policy.onnx`) and to JSON (`policy.json`).
-- The robot-side runtime is `runtime/mlp.py`, pure CPython: no numpy, torch or jax. It is about 60k multiply-adds per
-  step for 104-256-128-31; it must be measured at 50 Hz on the target.
-- I did **not** look at Gurdy 4.0's runtime (CLAUDE.md rule 1: work only inside this project). This one is written from
-  the same idea (dependency-free inference from exported weights).
-- The ONNX file is for tools and other runtimes; ONNX → JSON is provided.
-
-## 10. Stages, budget and GPU hours (measure first)
-
-| Stage | What | Where | Cost |
+| Step | Where | Cost | Status |
 |---|---|---|---|
-| 0 | **Smoke run, minimal stage 1** (stock G1, our envelope, 5M steps, 4 evals): measures steps/s | Colab free GPU | $0, ~15 min |
-| 1a | Stock G1 full run, our envelope (200M steps; maybe fewer for the small envelope) | the cheapest GPU whose *measured* estimate fits | **from the measurement** (`rl_estimate.py`); must fit the ~$10 |
-| 1b | G1+ port (Playground-compatible variant), velocity tracking | same | only if 1a leaves budget; else after a budget decision |
-| 2 | Motion imitation (tracking), CMU slowed under the caps (+ LAFAN1 locally) | — | **does not fit ~$10** (earlier estimate 30–80 GPU-h); needs a new budget decision |
+| CPU pipeline check: legs env tests + tiny train → checkpoint → resume → export → eval | laptop CPU (`.venv-train`, `JAX_PLATFORMS=cpu`) | ₹0 | see §9.1 |
+| Smoke run, 5M steps, 4 evals: **measures steps/s** | **Colab free** T4 | ₹0 | not run (needs Colab + Drive) |
+| Full run (Playground G1: 200M steps; our smaller envelope may need fewer) | **Colab free**, resumed across sessions | ₹0 | after the smoke estimate |
+| Final run, only if Colab is too slow | RunPod RTX 3090 Community | **reported in ₹ from a measured 3090 smoke run + the current price; user OK first** | not planned unless needed |
 
-My earlier figure of "45–110 GPU-h" was an **unmeasured estimate** and is replaced by the measurement. The
-measured smoke-run numbers (GPU type, steps/s, compile time, GPU-h for 200M steps) go here before any paid run.
-A Colab T4 rate does not carry over to a rented A100/4090: measure on the GPU you will pay for (another 15-min smoke run).
+- My earlier GPU-hour guesses (45–110 h, full-body) are **withdrawn**: that was stage 2, which is dropped.
+- No new guess is given; the smoke run measures throughput.
 
-## 11. Risks
+### 9.1 CPU pipeline check (measured, laptop CPU, no GPU)
+(filled in below by the run of 2026-11-29)
 
-1. **Two framework stacks** (MJX/Brax vs Warp/PyTorch), §2.
-2. **Speed caps vs dynamic walking** (§5 numbers; §7 decision).
-3. **The causal tracking gap** (no future reference live), §4.
-4. **MuJoCo → Gazebo transfer**, §8.
-5. **Licences:** CMU live terms not verified; LAFAN1 non-commercial and no derivatives (§5). Any public demo of a
-   LAFAN1-trained policy is a *share of adapted material* question. Keep LAFAN1 policies local or train public ones
-   on CMU only.
-6. **Retargeting quality on real mocap:** our retargeter was built for MediaPipe, and the BVH → landmark mapping
-   is new (§5 findings).
-7. **The shared 6 GB laptop GPU** is never used for training (rule 4). Training is Colab/RunPod only; evaluation is CPU.
-8. **Untested pins:** `jax[cuda12]` is resolved by pip and frozen after the first smoke run, not before.
-9. **The repo must be reachable from Colab/RunPod** (public, or a token).
+## 10. Risks
 
-## 12. Held-out evaluation (pre-registered, committed before training)
-
-- Commands: `scripts/rl_eval.py OUT --policy policy.json` (CPU).
-- Thresholds: `docs/rl_phase2_thresholds.yaml`. Eval set: `src/humanoid_rl/eval/eval_commands.yaml`.
-- Implemented today: nominal falls, velocity RMS, target and measured limits, speed caps.
-- Reported as NOT RUN until built: randomised falls with pushes, the stop test, motion tracking.
+1. **Colab free limits.** Session length, GPU availability, idle disconnects. Mitigation: checkpoints on Drive and
+   auto-resume (each restart is a new session dir; steps are summed).
+2. **Speed caps vs dynamic walking** (knee 6 rad/s). Mitigation: shrink the envelope; never raise caps.
+3. **Port to G1+** (stage 1b): new XML variant and named geoms; the leg chain is the same.
+4. **Policy sees upper-body state it never controls.** Out-of-distribution upper-body poses live could still upset it.
+   That's why the disturbance ranges = our retargeting ranges and the held-out scripted worst cases exist.
+5. **Licences:** CMU live terms not verified (nothing committed); LAFAN1 not used.
+6. **The repo must be reachable from Colab** (public, or a token).

@@ -18,3 +18,4 @@ data/
 # RL checkpoints / exported policies (may derive from non-commercial data)
 rl_runs/
 *.onnx
+.venv-train/

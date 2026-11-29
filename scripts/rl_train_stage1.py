@@ -7,9 +7,10 @@ continues from the newest checkpoint in --ckpt-dir (Brax/orbax checkpoints, one 
     python scripts/rl_train_stage1.py --ckpt-dir /content/drive/MyDrive/humanoid_rl/stage1 --smoke   # ~15 min check
     python scripts/rl_train_stage1.py --ckpt-dir /workspace/ckpt/stage1                              # full run
 
---env G1JoystickFlatTerrain = Playground's STOCK G1 (29 DoF, menagerie model): proves the pipeline (install, GPU,
-checkpoint, resume, export). G1+ (31 DoF, our MJCF) needs the Playground-compatible variant described in
-docs/rl_phase2_plan.md (named foot/shin geoms, sensors, 'knees_bent' key); it is NOT built yet and --env G1Plus... fails.
+--env G1LegsFlat (default) = the design of 2026-11-29: STOCK G1 (29 DoF), LEGS-ONLY policy (12 actions), upper body
+driven by the disturbance process (humanoid_rl/train/g1_legs_env.py). --env G1JoystickFlatTerrain = Playground's stock
+29-action env (reference only). G1+ (31 DoF) needs the Playground-compatible variant (plan, stage 1b): not built yet.
+--cpu-tiny: toy sizes (8 envs, a few thousand steps) to check train -> checkpoint -> resume -> export on a laptop CPU.
 NOT RUN by me: no GPU training has been run for this project yet.
 """
 import argparse
@@ -42,7 +43,9 @@ def sessions(ckpt_dir: Path):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--ckpt-dir", required=True)
-    ap.add_argument("--env", default="G1JoystickFlatTerrain")
+    ap.add_argument("--env", default="G1LegsFlat", choices=["G1LegsFlat", "G1JoystickFlatTerrain"])
+    ap.add_argument("--cpu-tiny", action="store_true", help="toy run on CPU: pipeline check only, no learning claimed")
+    ap.add_argument("--clip-bank", default=None, help="npz (K, T, 17) of slowed training upper-body clips (optional)")
     ap.add_argument("--timesteps", type=int, default=None, help="total (default: Playground's tuned value, 200M)")
     ap.add_argument("--num-envs", type=int, default=None)
     ap.add_argument("--smoke", action="store_true", help="~15 min: 2048 envs, 5M steps, 4 evals (to MEASURE steps/s)")
@@ -50,8 +53,6 @@ def main():
                     help="Playground's command ranges (|vx|<=1, |vy|<=0.5, |wz|<=1) instead of ours (0.5 / 0.3 / 0.8)")
     ap.add_argument("--seed", type=int, default=0)
     a = ap.parse_args()
-    if a.env.startswith("G1Plus"):
-        sys.exit("G1+ Playground env not built yet (see docs/rl_phase2_plan.md, stage 1b)")
 
     os.environ.setdefault("XLA_PYTHON_CLIENT_PREALLOCATE", "false")
     import jax
@@ -62,9 +63,15 @@ def main():
 
     ckpt = Path(a.ckpt_dir)
     ckpt.mkdir(parents=True, exist_ok=True)
-    cfg = locomotion_params.brax_ppo_config(a.env)
+    sys.path[:0] = [str(ROOT / f"src/{p}") for p in ("humanoid_rl", "humanoid_common", "humanoid_safety")]
+    base_env = "G1JoystickFlatTerrain"
+    cfg = locomotion_params.brax_ppo_config(base_env)
     if a.smoke:
         cfg.num_timesteps, cfg.num_envs, cfg.num_evals = 5_000_000, 2048, 4   # >= 3 intervals: one is JIT compile
+    if a.cpu_tiny:
+        cfg.num_timesteps, cfg.num_envs, cfg.num_evals = 3_200, 8, 3
+        cfg.batch_size, cfg.num_minibatches, cfg.unroll_length, cfg.episode_length = 8, 2, 10, 100
+        cfg.num_eval_envs = 8
     if a.timesteps:
         cfg.num_timesteps = a.timesteps
     if a.num_envs:
@@ -82,8 +89,16 @@ def main():
     else:
         # MINIMAL stage 1: stand (10 % zero commands, stand_still reward) + walk inside OUR envelope (= the eval's)
         over = {} if a.full_envelope else {"lin_vel_x": [-0.5, 0.5], "lin_vel_y": [-0.3, 0.3], "ang_vel_yaw": [-0.8, 0.8]}
-        env = registry.load(a.env, config_overrides=over)
-        eval_env = registry.load(a.env, config_overrides=over)
+        if a.env == "G1LegsFlat":
+            import numpy as np
+
+            from humanoid_rl.train.g1_legs_env import G1LegsJoystick
+            bank = np.load(a.clip_bank)["upper_body"] if a.clip_bank else None
+            env = G1LegsJoystick(config_overrides=over, clip_bank=bank)
+            eval_env = G1LegsJoystick(config_overrides=over, clip_bank=bank)
+        else:
+            env = registry.load(a.env, config_overrides=over)
+            eval_env = registry.load(a.env, config_overrides=over)
         net = functools.partial(ppo_networks.make_ppo_networks, **cfg.network_factory)
         log = (ckpt / "progress.jsonl").open("a")
         t0 = time.time()
@@ -100,14 +115,13 @@ def main():
         restore = f"{prev[-1][0]}/{prev[-1][1]:012d}" if prev else None
         make_policy, trained, metrics = ppo.train(
             environment=env, eval_env=eval_env, network_factory=net, seed=a.seed + done, progress_fn=progress,
-            wrap_env_fn=wrapper.wrap_for_brax_training, randomization_fn=registry.get_domain_randomizer(a.env),
+            wrap_env_fn=wrapper.wrap_for_brax_training, randomization_fn=registry.get_domain_randomizer(base_env),
             save_checkpoint_path=str(session), restore_checkpoint_path=restore, **params)
         export(trained, env.action_size, ckpt, cfg)
         (ckpt / "DONE").write_text(json.dumps({**meta, "finished": time.strftime("%Y-%m-%dT%H:%M:%S")}))
 
 
 def export(params, n_act, ckpt: Path, cfg):
-    sys.path[:0] = [str(ROOT / "src/humanoid_rl"), str(ROOT / "src/humanoid_common")]
     import numpy as np
 
     from humanoid_rl.export import actor_from_brax, to_json, to_onnx

@@ -1,11 +1,19 @@
-# RL phase 2 STAGE 1 training (GPU: Colab / RunPod). Pinned top-level versions; transitive versions are frozen into
-# <ckpt-dir>/pip_freeze.txt on every run (the notebook / RunPod script do it). NOT yet installed or run by me.
-playground==0.2.0          # MuJoCo Playground, MJX era: G1JoystickFlatTerrain (1.x moved to Warp + PyTorch, see plan)
+# RL phase 2 STAGE 1 (legs-only) training: Colab free first; RunPod RTX 3090 only with the user's OK.
+# Exact pins (the same set is installed for the local CPU check of the pipeline); the full resolved set is frozen into
+# <ckpt-dir>/pip_freeze.txt on every run. GPU machines: jax with the CUDA extra (a plain jax/jaxlib pin could replace
+# Colab's CUDA build with a CPU one). The local CPU check installs plain jax==0.12.1 jaxlib==0.12.1 instead.
+# The cuda12 extra exists for jax 0.12.1 (checked in the wheel metadata); cell 4 of the notebook prints jax.devices().
+playground==0.2.0          # MuJoCo Playground, MJX era: G1JoystickFlatTerrain base (1.x moved to Warp + PyTorch)
 brax==0.14.2
 mujoco==4.0.1
 mujoco-mjx==4.0.1
-jax[cuda12]                # version resolved by pip against brax 0.14.2; frozen after the first successful smoke run
+mujoco-core==4.0.1
+jax[cuda12]==0.12.1
+flax==0.12.12
+optax==0.2.9
+jaxopt==0.8.5
 orbax-checkpoint==0.12.12
+warp-lang==1.19.0
 onnx==1.23.2
-numpy
 pyyaml
+pytest

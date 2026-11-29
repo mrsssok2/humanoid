@@ -23,7 +23,8 @@ def test_needs_three_rows():
         est.throughput([{"step": 0, "wall_s": 0}, {"step": 1, "wall_s": 1}])
 
 
-def test_estimate_cost_and_budget():
-    e = est.estimate(20_000, 300, 200e6, usd_per_h=1.0, budget=10, overhead_s=600)
+def test_estimate_cost_and_cap_in_rupees():
+    e = est.estimate(20_000, 300, 200e6, inr_per_h=100.0, cap_inr=1000, overhead_s=600)
     assert e["gpu_hours"] == pytest.approx((10_000 + 900) / 3600)
-    assert e["fits_budget"] and e["runs_in_budget"] == 3
+    assert e["inr"] == pytest.approx(e["gpu_hours"] * 100) and e["fits_cap"] and e["runs_in_cap"] == 3
+    assert not est.estimate(200, 0, 200e6, inr_per_h=100.0, cap_inr=1000)["fits_cap"]

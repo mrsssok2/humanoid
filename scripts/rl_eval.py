@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""RL phase 2 held-out evaluation (CPU MuJoCo, gravity ON) against docs/rl_phase2_thresholds.yaml.
+"""RL phase 2 held-out evaluation on the G1+ MuJoCo CPU env (gravity ON; legs-only, 12 actions) against
+docs/rl_phase2_thresholds.yaml. For STAGE-1 policies trained on the stock G1 use scripts/rl_eval_stage1.py.
 
     .venv/bin/python scripts/rl_eval.py OUT_DIR --policy policy.json      # exported actor (numpy-free runtime)
     .venv/bin/python scripts/rl_eval.py OUT_DIR --baseline stand           # zero action = hold the stand pose
@@ -94,7 +95,7 @@ def main():
         net = MLP.from_json(a.policy)
         policy = lambda o: np.tanh(np.array(net(o.tolist())))  # noqa: E731
     else:
-        policy = lambda o: np.zeros(31)  # noqa: E731
+        policy = lambda o: np.zeros(12)  # noqa: E731  (legs-only design)
     eps = {c: [run_episode(env, policy, CMDS["velocity"][c], s, a.episode_s) for s in range(a.episodes)]
            for c in a.commands.split(",")}
     allep = [e for v in eps.values() for e in v]
@@ -115,7 +116,7 @@ def main():
         "speed_caps": (sum(e["speed_violation_frames"] for e in allep) / max(frames, 1) <= li["speed_violation_frame_fraction_max"],
                        sum(e["speed_violation_frames"] for e in allep) / max(frames, 1)),
     }
-    not_run = ["randomised_falls (DR + pushes)", "stop", "motion_tracking (held-out mocap)"]
+    not_run = ["randomised_falls (DR + pushes)", "stop", "upper-body profiles (G1+: after the port; stock G1: rl_eval_stage1.py)"]
     partial = a.episodes < TH["sim"]["episodes_per_command"] or a.episode_s < TH["sim"]["episode_s"] \
         or set(a.commands.split(",")) != set(CMDS["velocity"])
     verdict = "FAIL" if not all(v[0] for v in checks.values()) else ("PARTIAL-PASS (not the full eval)" if partial
