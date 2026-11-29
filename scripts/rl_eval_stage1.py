@@ -20,7 +20,8 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / f"src/{p}") for p in ("humanoid_rl", "humanoid_common", "humanoid_safety", "humanoid_teleop")]
 TH = yaml.safe_load(open(ROOT / "docs/rl_phase2_thresholds.yaml"))
-EV = yaml.safe_load(open(ROOT / "src/humanoid_rl/eval/eval_commands.yaml"))
+DEV = "--dev" in sys.argv                          # DEV set (tunable) instead of the held-out set
+EV = yaml.safe_load(open(ROOT / ("src/humanoid_rl/eval/dev_stage1.yaml" if DEV else "src/humanoid_rl/eval/eval_commands.yaml")))
 
 
 def schedule_array(rows, T, dt):
@@ -52,6 +53,8 @@ def main():
     ap.add_argument("--episode-s", type=float, default=TH["sim"]["episode_s"])
     ap.add_argument("--profiles", default=",".join(k for k, v in EV["upper_body"].items() if v["kind"] != "clips"))
     ap.add_argument("--commands", default=",".join(EV["velocity"]))
+    ap.add_argument("--dev", action="store_true", help="DEV set (src/humanoid_rl/eval/dev_stage1.yaml), not held-out")
+    ap.add_argument("--variant", default="v1", choices=["v1", "v2"], help="the env variant the policy was trained on")
     a = ap.parse_args()
 
     import jax
@@ -60,7 +63,7 @@ def main():
     from humanoid_rl.disturbance import Generator
     from humanoid_rl.train.g1_legs_env import G1LegsJoystick, default_config
 
-    cfg = default_config()
+    cfg = default_config(a.variant)
     cfg.upper_body["external"] = True
     cfg.push_config.enable = False
     env = G1LegsJoystick(config=cfg)
@@ -81,10 +84,10 @@ def main():
     cases, ub, cmd, steady = [], [], [], []
     for p in a.profiles.split(","):
         spec = dict(EV["upper_body"][p])
-        seeds = spec.pop("seeds", None) or [1000 + i for i in range(a.episodes)]
+        seeds = spec.pop("seeds", None) or [(500 if a.dev else 1000) + i for i in range(a.episodes)]
         for c in a.commands.split(","):
             for s in seeds[:a.episodes]:
-                g = Generator(env.up_names, seed=s, split="eval", **spec)
+                g = Generator(env.up_names, seed=s, split=None if a.dev else "eval", **spec)
                 cases.append((p, c, s))
                 ub.append(g.sequence(T, dt))
                 cmd.append(schedule_array(EV["velocity"][c], T, dt))
@@ -128,11 +131,11 @@ def main():
                     "ub_rms": float(np.sqrt(np.mean(out["ub_err"][i][:end] ** 2))),
                     "policy_never_drove_upper_body": bool(out["up_tgt_ok"][i][:end].all())})
     th = TH["upper_body_disturbance"]
-    moving = [r for r in res if r["command"] not in ("stand",) and r["n"] > 0]
+    moving = [r for r in res if r["command"] not in ("stand", "dev_stand") and r["n"] > 0]
     n = sum(r["n"] for r in moving)
     rms = np.sqrt(np.sum([r["sq_err"] for r in moving], 0) / max(n, 1)) if moving else [None] * 3
     falls = sum(r["fell"] for r in res)
-    stand = [r for r in res if r["command"] == "stand"]
+    stand = [r for r in res if r["command"] in ("stand", "dev_stand")]
     checks = {
         "nominal_falls_upper_body_moving": (falls <= th["nominal_max_falls"], f"{falls}/{len(res)}"),
         "vx_rms": (rms[0] is not None and rms[0] <= th["vx_rms_max_m_s"], rms[0]),
@@ -155,6 +158,20 @@ def main():
     for k, v in checks.items():
         print(f"{'PASS' if v[0] else 'FAIL'} {k}: {v[1]}")
     print("NOT RUN:", "; ".join(not_run))
+    if a.dev:
+        verdict = "DEV " + verdict + " (DEV set: tuning only, never a result)"
+    by = {}
+    for r in res:                                   # where the failures come from (profile / command breakdown)
+        k = (r["profile"], r["command"])
+        by.setdefault(k, []).append(r)
+    rows = []
+    for (p, c), rs in sorted(by.items()):
+        n = sum(r["n"] for r in rs)
+        sq = np.sum([r["sq_err"] for r in rs], 0) / max(n, 1) if n else [float("nan")] * 3
+        rows.append({"profile": p, "command": c, "falls": sum(r["fell"] for r in rs), "n": len(rs),
+                     "rms": np.sqrt(sq).round(3).tolist(), "drift_max": round(max(r["drift_m"] for r in rs), 3),
+                     "ub_rms_max": round(max(r["ub_rms"] for r in rs), 3)})
+    json.dump(rows, open(Path(a.out) / "breakdown.json", "w"), indent=1)
     print(f"rl_eval_stage1 ({verdict})")
     return 0 if ok else 1
 

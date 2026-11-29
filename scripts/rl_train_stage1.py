@@ -63,6 +63,8 @@ def main():
     ap.add_argument("--env", default="G1LegsFlat", choices=["G1LegsFlat", "G1JoystickFlatTerrain"])
     ap.add_argument("--cpu-tiny", action="store_true", help="toy run on CPU: pipeline check only, no learning claimed")
     ap.add_argument("--clip-bank", default=None, help="npz (K, T, 17) of slowed training upper-body clips (optional)")
+    ap.add_argument("--variant", default="v1", choices=["v1", "v2"], help="env / reward variant (g1_legs_env.py)")
+    ap.add_argument("--init-from", default=None, help="fine-tune: start from the newest checkpoint of this run dir")
     ap.add_argument("--timesteps", type=int, default=None, help="total (default: Playground's tuned value, 200M)")
     ap.add_argument("--num-envs", type=int, default=None)
     ap.add_argument("--smoke", action="store_true", help="~15 min: 2048 envs, 5M steps, 4 evals (to MEASURE steps/s)")
@@ -98,7 +100,8 @@ def main():
     done = sum(st for _, st in prev)
     session = ckpt / f"s{len(list(ckpt.glob('s[0-9][0-9][0-9]'))):03d}"
     remaining = cfg.num_timesteps - done
-    meta = {"env": a.env, "total": cfg.num_timesteps, "num_envs": cfg.num_envs, "smoke": a.smoke,
+    meta = {"env": a.env, "variant": a.variant, "init_from": a.init_from, "total": cfg.num_timesteps,
+            "num_envs": cfg.num_envs, "smoke": a.smoke,
             "envelope": "playground" if a.full_envelope else "ours", "done_before": done, "devices": [str(d) for d in jax.devices()],
             "started": time.strftime("%Y-%m-%dT%H:%M:%S")}
     print(json.dumps(meta))
@@ -110,10 +113,10 @@ def main():
         if a.env == "G1LegsFlat":
             import numpy as np
 
-            from humanoid_rl.train.g1_legs_env import G1LegsJoystick
+            from humanoid_rl.train.g1_legs_env import G1LegsJoystick, default_config
             bank = np.load(a.clip_bank)["upper_body"] if a.clip_bank else None
-            env = G1LegsJoystick(config_overrides=over, clip_bank=bank)
-            eval_env = G1LegsJoystick(config_overrides=over, clip_bank=bank)
+            env = G1LegsJoystick(config=default_config(a.variant), config_overrides=over, clip_bank=bank)
+            eval_env = G1LegsJoystick(config=default_config(a.variant), config_overrides=over, clip_bank=bank)
         else:
             env = registry.load(a.env, config_overrides=over)
             eval_env = registry.load(a.env, config_overrides=over)
@@ -131,10 +134,19 @@ def main():
         params = {k: v for k, v in cfg.to_dict().items() if k != "network_factory"}
         params.update(num_timesteps=remaining, num_evals=max(1, round(cfg.num_evals * remaining / cfg.num_timesteps)))
         restore = f"{prev[-1][0]}/{prev[-1][1]:012d}" if prev else None
+        init_params = None
+        if not prev and a.init_from:                       # fine-tune from another run (same observation / action)
+            from brax.training import checkpoint
+            src = sessions(Path(a.init_from))
+            if not src:
+                sys.exit(f"--init-from: no checkpoint under {a.init_from}")
+            init_params = checkpoint.load(f"{src[-1][0]}/{src[-1][1]:012d}")[:3]
+            meta["init_checkpoint"] = f"{src[-1][0]}/{src[-1][1]:012d}"
+            print(json.dumps({"init_from": meta["init_checkpoint"]}))
         make_policy, trained, metrics = ppo.train(
             environment=env, eval_env=eval_env, network_factory=net, seed=a.seed + done, progress_fn=progress,
             wrap_env_fn=wrapper.wrap_for_brax_training, randomization_fn=registry.get_domain_randomizer(base_env),
-            save_checkpoint_path=str(session), restore_checkpoint_path=restore, **params)
+            save_checkpoint_path=str(session), restore_checkpoint_path=restore, restore_params=init_params, **params)
         export(trained, env.action_size, ckpt, cfg)
         (ckpt / "DONE").write_text(json.dumps({**meta, "finished": time.strftime("%Y-%m-%dT%H:%M:%S")}))
 

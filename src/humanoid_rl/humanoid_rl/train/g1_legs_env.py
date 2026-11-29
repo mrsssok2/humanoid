@@ -16,6 +16,7 @@ from __future__ import annotations
 import jax
 import jax.numpy as jp
 import numpy as np
+from mujoco import mjx
 from mujoco_playground._src import mjx_env
 from mujoco_playground._src.locomotion.g1 import joystick as g1j
 
@@ -23,10 +24,31 @@ from .. import disturbance as dist
 from ..mjcf import expected_limits
 
 
-def default_config():
+def default_config(variant: str = "v1"):
     cfg = g1j.default_config()
     cfg.upper_body = dict(mode_probs=[0.2, 0.6, 0.2], hold_s=[0.5, 2.0], speed_fraction=[0.2, 1.0],
                           external=False)   # external=True (eval): info["ub_target"] is set by the caller each step
+    # stage-1 v2 switches (INC-0047 / INC-0048); v1 = all off = the policy trained on Colab 2026-11-29
+    cfg.v2 = dict(wrist_kp=None, freeze_phase_at_zero_cmd=False, phase_reward_command_only=False, zero_cmd_prob=0.1)
+    cfg.reward_config.scales["stand_vel"] = 0.0
+    if variant == "v2":
+        apply_v2(cfg)
+    elif variant != "v1":
+        raise ValueError(f"unknown variant {variant!r}")
+    return cfg
+
+
+def apply_v2(cfg):
+    """Stage-1 v2 (DEV-tested before the held-out eval). Thresholds / held-out set unchanged."""
+    cfg.v2 = dict(wrist_kp=20.0,                     # INC-0047 (confirmed): stock wrist kp 2.0 -> copy error
+                  freeze_phase_at_zero_cmd=True,     # INC-0048 (a): no stepping clock while told to stand
+                  phase_reward_command_only=True,    # INC-0048 (a): no drift -> stepping-reward feedback loop
+                  zero_cmd_prob=0.25)                # INC-0048 (a): standing is 25 % of the commands, not 10 %
+    cfg.reward_config.scales["stand_vel"] = -1.0     # INC-0048 (a): base speed while told to stand
+    cfg.reward_config.tracking_sigma = 0.15          # INC-0048 (b): sharper velocity tracking (was 0.25)
+    cfg.reward_config.scales["action_rate"] = -0.05  # INC-0050 (2): action chatter (Playground G1: 0.0)
+    cfg.upper_body["mode_probs"] = [0.15, 0.45, 0.2, 0.2]   # INC-0050 (3): + mode 3 = symmetric two-arm goals
+    cfg.reward_config.scales["tracking_ang_vel"] = 1.0   # INC-0048 (b): yaw tracking weight (was 0.75)
     return cfg
 
 
@@ -34,6 +56,16 @@ class G1LegsJoystick(g1j.Joystick):
     def __init__(self, task: str = "flat_terrain", config=None, config_overrides=None, clip_bank: np.ndarray | None = None):
         mjx_env.ensure_menagerie_exists()     # G1 meshes (MuJoCo Menagerie, pinned commit); registry.load does this too
         super().__init__(task=task, config=config or default_config(), config_overrides=config_overrides)
+        v2 = dict(self._config.v2) if "v2" in self._config else {}
+        self._v2 = v2
+        if v2.get("wrist_kp"):                # stronger wrist position gains (INC-0047), then rebuild the MJX model
+            kp = float(v2["wrist_kp"])
+            for i in range(self._mj_model.nu):
+                jn = self._mj_model.joint(self._mj_model.actuator_trnid[i, 0]).name
+                if "wrist" in jn:
+                    self._mj_model.actuator_gainprm[i, 0] = kp
+                    self._mj_model.actuator_biasprm[i, 1] = -kp
+            self._mjx_model = mjx.put_model(self._mj_model, impl=self._config.impl)
         names = [self._mj_model.joint(i).name for i in range(1, self._mj_model.njnt)]       # qpos[7:] order
         self._joint_names = names
         self._leg_idx = jp.array([names.index(n) for n in dist.LEGS])
@@ -47,7 +79,20 @@ class G1LegsJoystick(g1j.Joystick):
         self._up_caps = jp.array([dist.speed_cap(n) for n in self.up_names])
         self._up_default = jp.clip(self._default_pose[self._up_idx], self._up_lo, self._up_hi)
         ub = self._config.upper_body
-        self._mode_p = jp.array(ub["mode_probs"], dtype=jp.float32)
+        mp = list(ub["mode_probs"]) + [0.0] * (4 - len(ub["mode_probs"]))      # v1: 3 modes, v2: 4
+        self._mode_p = jp.array(mp, dtype=jp.float32)
+        # mode 3 (v2): both arms get MIRRORED goals (pitch / elbow / wrist pitch equal, roll / yaw / wrist roll+yaw
+        # negated) - coordinated CoM-shifting moves (both arms up / forward) that independent goals rarely produce
+        L = [i for i, n in enumerate(self.up_names) if n.startswith("left_")]
+        self._mirror_src = np.arange(len(self.up_names))
+        self._mirror_sign = np.ones(len(self.up_names))
+        for i in L:
+            rn = "right_" + self.up_names[i][len("left_"):]
+            j = self.up_names.index(rn)
+            self._mirror_src[j] = i
+            if any(k in rn for k in ("roll", "yaw")):
+                self._mirror_sign[j] = -1.0
+        self._mirror_src, self._mirror_sign = jp.asarray(self._mirror_src), jp.asarray(self._mirror_sign)
         self._hold_s, self._speed_frac = ub["hold_s"], ub["speed_fraction"]
         self._external = bool(ub.get("external", False))
         if clip_bank is not None:
@@ -70,7 +115,7 @@ class G1LegsJoystick(g1j.Joystick):
 
     def _ub_init(self, info, rng, qpos_joints):
         k1, k2, k3 = jax.random.split(rng, 3)
-        mode = jax.random.choice(k1, 3, p=self._mode_p)
+        mode = jax.random.choice(k1, 4, p=self._mode_p)
         if self._bank is None:
             mode = jp.where(mode == 2, 1, mode)
         goal, speed = self._new_goals(k2)
@@ -94,8 +139,9 @@ class G1LegsJoystick(g1j.Joystick):
         else:
             clip_goal = goal
         mode = info["ub_mode"]
-        g = jp.where(mode == 0, self._up_default, jp.where(mode == 1, goal, clip_goal))
-        s = jp.where(mode == 1, speed, self._up_caps)
+        mirrored = jp.clip(goal[self._mirror_src] * self._mirror_sign, self._up_lo, self._up_hi)
+        g = jp.where(mode == 0, self._up_default, jp.where(mode == 1, goal, jp.where(mode == 2, clip_goal, mirrored)))
+        s = jp.where(mode == 1, speed, jp.where(mode == 3, speed[self._mirror_src], self._up_caps))   # mode 3: equal arm speeds
         info["ub_target"] = dist.step(jp, info["ub_target"], g, s, self.dt, self._up_lo, self._up_hi)
         info["ub_goal"], info["ub_speed"], info["ub_t"] = goal, speed, info["ub_t"] + 1
         return info
@@ -127,7 +173,31 @@ class G1LegsJoystick(g1j.Joystick):
         state = super().step(state.replace(info=info), self.full_action(action, info["ub_target"]))
         info = dict(state.info)
         info["last_last_act"], info["last_act"] = prev, action              # leg actions only
+        if self._v2.get("freeze_phase_at_zero_cmd"):                       # Playground's own (commented) fix
+            still = jp.linalg.norm(info["command"]) < 0.01
+            info["phase"] = jp.where(still, jp.ones(2) * jp.pi, info["phase"])
         return state.replace(info=info)
+
+    # ------------------------------------------------------------------ v2 reward / command changes
+    def sample_command(self, rng):
+        p0 = float(self._v2.get("zero_cmd_prob", 0.1)) if hasattr(self, "_v2") else 0.1
+        k1, k2 = jax.random.split(rng)
+        cmd = super().sample_command(k1)                       # (has its own 10 % zero draw)
+        extra = jp.maximum(0.0, (p0 - 0.1) / 0.9)               # top up to p0 in total
+        return jp.where(jax.random.bernoulli(k2, extra), jp.zeros(3), cmd)
+
+    def _reward_feet_phase(self, data, phase, foot_height, command):
+        r = super()._reward_feet_phase(data, phase, foot_height, command)
+        if self._v2.get("phase_reward_command_only"):
+            return r * (jp.linalg.norm(command) > 0.01)        # no reward for stepping because of drift
+        return r
+
+    def _get_reward(self, data, action, info, metrics, done, first_contact, contact):
+        r = super()._get_reward(data, action, info, metrics, done, first_contact, contact)
+        still = jp.linalg.norm(info["command"]) < 0.01
+        v = self.get_local_linvel(data, "pelvis")[:2]
+        r["stand_vel"] = (jp.linalg.norm(v) + jp.abs(self.get_gyro(data, "pelvis")[2])) * still
+        return r
 
     # ------------------------------------------------------------------ leg-only regularisers
     def _cost_pose(self, qpos):

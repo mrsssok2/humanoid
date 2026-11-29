@@ -1,0 +1,27 @@
+# DEV evaluation set for stage-1 tuning (NOT held-out: fixes may be tuned against it). Same structure as the held-out
+# eval_commands.yaml, but different seeds (500-599, inside the training split, never the held-out >= 1000), different
+# command magnitudes and different upper-body moves. A stage-1 v2 candidate must improve here BEFORE it is judged once
+# on the held-out set (rl_eval_stage1.py without --dev). Added 2026-11-29 after the stage-1 held-out FAIL (INC-0047..).
+velocity:
+  dev_stand:       [[0, 0.0, 0.0, 0.0]]
+  dev_fwd:         [[0, 0.0, 0.0, 0.0], [2, 0.4, 0.0, 0.0]]
+  dev_back:        [[0, 0.0, 0.0, 0.0], [2, -0.25, 0.0, 0.0]]
+  dev_side:        [[0, 0.0, 0.0, 0.0], [2, 0.0, 0.15, 0.0]]
+  dev_turn:        [[0, 0.0, 0.0, 0.0], [2, 0.0, 0.0, 0.4]]
+  dev_turn_walk:   [[0, 0.0, 0.0, 0.0], [2, 0.3, 0.0, -0.3]]
+  dev_walk_stop:   [[0, 0.3, 0.0, 0.0], [8, 0.0, 0.0, 0.0]]
+upper_body:
+  dev_none: {kind: hold_default}
+  dev_random: {kind: random_goals, seeds: [500, 501, 502], max_speed_fraction: 1.0}
+  dev_reach_up:              # one arm up fast and back
+    kind: scripted
+    keys: [[0, {}], [1.5, {left_shoulder_pitch_joint: lo}], [4, {}]]
+  dev_arms_side_hold:        # both arms out to the sides, held
+    kind: scripted
+    keys: [[0, {}], [2, {left_shoulder_roll_joint: hi, right_shoulder_roll_joint: lo}]]
+  dev_waist_twist:           # waist yaw half range, back and forth
+    kind: scripted
+    keys: [[0, {}], [1, {waist_yaw_joint: 0.4}], [3, {waist_yaw_joint: -0.4}], [5, {waist_yaw_joint: 0.4}], [7, {}]]
+  dev_lean_back:             # waist pitch to its lower limit
+    kind: scripted
+    keys: [[0, {}], [2, {waist_pitch_joint: lo}], [7, {}]]

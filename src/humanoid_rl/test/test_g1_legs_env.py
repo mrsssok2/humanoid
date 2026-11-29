@@ -47,3 +47,35 @@ def test_upper_body_in_range_and_under_caps(env):
             assert np.all(np.abs(cur - prev) <= caps * env.dt + 1e-5)
             prev = cur
         assert np.all(np.isfinite(np.asarray(st.data.qpos)))
+
+
+# ---------------------------------------------------------------- stage-1 v2 switches (unit tests, with the code)
+@pytest.fixture(scope="module")
+def env_v2():
+    from humanoid_rl.train.g1_legs_env import G1LegsJoystick, default_config
+    return G1LegsJoystick(config=default_config("v2"))
+
+
+def test_v2_wrist_gain_phase_freeze_and_mirror(env_v2):
+    import jax.numpy as jnp
+    m = env_v2._mj_model
+    wr = [i for i in range(m.nu) if "wrist" in m.joint(m.actuator_trnid[i, 0]).name]
+    assert wr and all(abs(m.actuator_gainprm[i, 0] - 20.0) < 1e-9 for i in wr)
+    st = jax.jit(env_v2.reset)(jax.random.PRNGKey(0))
+    info = dict(st.info)
+    info["command"] = jnp.zeros(3)
+    st = jax.jit(env_v2.step)(st.replace(info=info), jnp.zeros(12))
+    assert np.allclose(np.asarray(st.info["phase"]), np.pi)              # gait clock frozen at zero command
+    src, sign = np.asarray(env_v2._mirror_src), np.asarray(env_v2._mirror_sign)
+    names = env_v2.up_names
+    j = names.index("right_shoulder_roll_joint")
+    assert names[src[j]] == "left_shoulder_roll_joint" and sign[j] == -1.0
+    k = names.index("right_shoulder_pitch_joint")
+    assert names[src[k]] == "left_shoulder_pitch_joint" and sign[k] == 1.0
+
+
+def test_v1_default_unchanged():
+    from humanoid_rl.train.g1_legs_env import default_config
+    c = default_config()
+    assert c.v2["wrist_kp"] is None and c.reward_config.scales["stand_vel"] == 0.0
+    assert c.reward_config.tracking_sigma == 0.25 and c.reward_config.scales["action_rate"] == 0.0
