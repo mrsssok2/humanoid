@@ -172,15 +172,27 @@ all targets (legs + upper body) -> safety node (limits, speed caps, stop) -> MuJ
 | Step | Where | Cost | Status |
 |---|---|---|---|
 | CPU pipeline check: legs env tests + tiny train → checkpoint → resume → export → eval | laptop CPU (`.venv-train`, `JAX_PLATFORMS=cpu`) | ₹0 | see §9.1 |
-| Smoke run, 5M steps, 4 evals: **measures steps/s** | **Colab free** T4 | ₹0 | not run (needs Colab + Drive) |
-| Full run (Playground G1: 200M steps; our smaller envelope may need fewer) | **Colab free**, resumed across sessions | ₹0 | after the smoke estimate |
+| Smoke run, 5M steps, 4 evals: **measures steps/s** | **Colab free** T4 | ₹0 | **done: 18,951 steps/s (§9.2)** |
+| Full run (200M steps, 2048 envs) | **Colab free**, resumed across sessions | ₹0 (≈ 3.1 GPU-h measured) | next |
 | Final run, only if Colab is too slow | RunPod RTX 3090 Community | **reported in ₹ from a measured 3090 smoke run + the current price; user OK first** | not planned unless needed |
 
 - My earlier GPU-hour guesses (45–110 h, full-body) are **withdrawn**: that was stage 2, which is dropped.
 - No new guess is given; the smoke run measures throughput.
 
-### 9.1 CPU pipeline check (measured, laptop CPU, no GPU)
-(filled in below by the run of 2026-11-29)
+### 9.1 CPU pipeline check (measured 2026-11-29, laptop CPU, no GPU; toy sizes, no learning claimed)
+- Legs-only env tests on the real Playground env: 3/3 pass (12 actions; the policy never reaches an upper-body actuator;
+  upper-body targets in range and under the caps).
+- Tiny train (8 envs, 3,200 steps): 2 checkpoints, DONE, export 86 → 512-256-128 → **12**. It found that Brax 0.14.2
+  needs `jax.device_put_replicated`, which was removed in JAX 0.10 (compat shim in the trainer).
+- Resume from a real checkpoint: a new session `s001`, `done_before` 3,200, total 6,400, re-exported.
+- `rl_eval_stage1.py` end to end (2 profiles × 2 commands × 1 seed × 3 s): every check computes. The toy policy FAILs,
+  as expected.
+
+### 9.2 Colab smoke run (measured by the user, 2026-11-29)
+- Tesla T4 (15,360 MiB), 2048 envs: **18,951 env steps/s**, compile 153.9 s.
+- So **200M steps ≈ 3.14 GPU-h on Colab free = ₹0**. RunPod is not needed for stage 1.
+- The full run uses the same 2048 envs so the estimate holds (Playground's default is 8192). A checkpoint is saved
+  about every 10M steps (about 9 min).
 
 ## 10. Risks
 
