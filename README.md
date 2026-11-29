@@ -108,8 +108,11 @@ flowchart LR
 - **Walking is kinematic.** The base pose is set in Gazebo (zero-gravity world) from the operator's feet.
   The legs are animated. **Nothing balances.** No dynamics or contact forces are involved, so this is not a
   walking controller.
-- **RL balance and locomotion is phase 2, planned and not started.** It would mean a learned policy that
-  tracks the retargeted motion with physics on.
+- **RL balance and locomotion (phase 2) is in PREP, with nothing trained.**
+  - Built: a G1+ MuJoCo model (gravity on, limits = the safety config), a CPU env skeleton, retargeting of public
+    mocap (CMU / LAFAN1, kept local), and resumable Colab / RunPod training scripts.
+  - Pass thresholds were written before any training.
+  - Estimated 45–110 GPU-hours, not measured. See [docs/rl_phase2_plan.md](docs/rl_phase2_plan.md).
 - **The real LLM has run once (text input, mock robot), and no speech-to-text has run yet.** A local Ollama
   model (`qwen2.5:7b`) ran on the 45-case DEV set. That set is not held-out: the rule router was tuned to it.
   After the grammar was tightened, both models produce valid plans (55/58, 52/58) but **fail** the accuracy

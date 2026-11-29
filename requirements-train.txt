@@ -1,0 +1,11 @@
+# RL phase 2 STAGE 1 training (GPU: Colab / RunPod). Pinned top-level versions; transitive versions are frozen into
+# <ckpt-dir>/pip_freeze.txt on every run (the notebook / RunPod script do it). NOT yet installed or run by me.
+playground==0.2.0          # MuJoCo Playground, MJX era: G1JoystickFlatTerrain (1.x moved to Warp + PyTorch, see plan)
+brax==0.14.2
+mujoco==4.0.1
+mujoco-mjx==4.0.1
+jax[cuda12]                # version resolved by pip against brax 0.14.2; frozen after the first successful smoke run
+orbax-checkpoint==0.12.12
+onnx==1.23.2
+numpy
+pyyaml

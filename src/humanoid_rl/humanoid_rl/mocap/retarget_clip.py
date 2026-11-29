@@ -35,6 +35,8 @@ NAMES = {
 @dataclass
 class MocapConfig:
     fps: float = 30.0              # output rate (resampled by frame skipping from the BVH rate)
+    drop_first_frame: bool = False # True for the CMU cgspeed BVH: frame 0 is an added T-pose (READMEFIRST.txt)
+    time_scale: float = 1.0        # > 1 slows the clip down (natural human walking exceeds the safety.yaml caps)
 
 
 def _find(names, key):
@@ -90,7 +92,7 @@ def to_robot_landmarks(P_bvh: np.ndarray, names: list) -> tuple[np.ndarray, np.n
 def bvh_to_clip(skel: Skeleton, cfg: MocapConfig | None = None) -> Clip:
     cfg = cfg or MocapConfig()
     step = max(1, int(round(1.0 / (cfg.fps * skel.frame_time))))
-    P = fk(skel)[::step]
+    P = fk(skel)[(1 if cfg.drop_first_frame else 0)::step]
     lm, hipc = to_robot_landmarks(P, skel.names)
     leg = np.linalg.norm(lm[0, 23] - lm[0, 25]) + np.linalg.norm(lm[0, 25] - lm[0, 27])
     scale = G1_LEG_M / max(leg, 1e-9)
@@ -99,7 +101,7 @@ def bvh_to_clip(skel: Skeleton, cfg: MocapConfig | None = None) -> Clip:
     names = sorted(lim)
     base = ["base_x", "base_y", "base_z", "base_roll", "base_yaw"]
     rows, R0 = [], None
-    dt = step * skel.frame_time
+    dt = step * skel.frame_time * cfg.time_scale
     for t in range(lm.shape[0]):
         Rp = operator_pelvis_frame(lm[t])
         if R0 is None:

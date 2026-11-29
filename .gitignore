@@ -13,3 +13,8 @@ src/humanoid_description/meshes/*
 *.mcap
 recordings/
 models/
+# public mocap (CMU, LAFAN1, ...): local only, never committed (licences: docs/rl_phase2_plan.md)
+data/
+# RL checkpoints / exported policies (may derive from non-commercial data)
+rl_runs/
+*.onnx
