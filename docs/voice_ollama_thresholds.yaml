@@ -29,3 +29,6 @@ latency_p95_max_s: 5.0
 # Each model runs the suite twice: with router fallback (judged, as run 1) and model-only (router_fallback=False;
 # guard + teach 'done' rule still before the model). Model-only accuracy is REPORTED ONLY (no threshold, first
 # measurement), as is the fraction of model plans accepted by the validator.
+# Addendum 2 (2026-11-29, BEFORE the small-model run): `ollama pull qwen2.5:3b` stalled twice at 1929.9 MB (Windows
+# Ollama server never finalised the blob; not restarted: shared app). Small model substituted: gemma3:4b (already
+# installed, 3.3 GB, expected to fit the 6 GB GPU). Same thresholds, same suite, same two passes.
