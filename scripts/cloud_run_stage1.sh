@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Stage-1 run on a rented GPU box (after scripts/cloud_setup.sh). The box bills from the moment it starts:
-#   bash ~/humanoid/scripts/cloud_run_stage1.sh --price-per-h PRICE [--currency INR|USD] [--usd-inr 85]
+#   bash ~/humanoid/scripts/cloud_run_stage1.sh --price-per-h PRICE [--currency INR|USD] [--usd-inr 93]
 #        [--variant v3] [--init-from DIR] [--target-steps 120e6] [--num-envs 4096] [--spent-inr 0] [--yes] [--heldout]
 #  0. PRE-FLIGHT (seconds, before any training): --init-from resolves to a checkpoint (a run folder -> its newest
 #     checkpoint, OR one checkpoint folder such as an uploaded 000121405440/), it LOADS, and its observation size
@@ -13,13 +13,13 @@
 #     pass (default: DEV only - the held-out set is used once, after the DEV result has been reviewed).
 # Cost guard: projected cost is converted to INR (--usd-inr) and compared with the SHARED cap Rs 1000 - --spent-inr;
 # over the cap the script stops (no flag overrides it: change the plan, not the guard).
-#  5. ~/runs/stage1_<variant>.tar.gz to download (scp / the provider's file browser). STOP THE INSTANCE afterwards.
+#  5. ~/runs/stage1_<variant>.tar.gz to download (scp / the provider's file browser). then DESTROY THE INSTANCE (Vast.ai: a stopped instance still bills for its disk).
 # --init-from DIR: fine-tune from a previous stage-1 run folder uploaded to the box (e.g. the v1 Colab run: stage1/).
 set -uo pipefail
 WORK=${WORK:-$HOME/humanoid}
 VENV=${VENV:-$HOME/humanoid-venv}
 PY="$VENV/bin/python"
-VARIANT=v3 PRICE="" CURRENCY=INR USD_INR=85 INIT="" TARGET=120e6 NENV=4096 YES=0 HELDOUT=0 SPENT_INR=0 CAP_INR=1000
+VARIANT=v3 PRICE="" CURRENCY=INR USD_INR=93 INIT="" TARGET=120e6 NENV=4096 YES=0 HELDOUT=0 SPENT_INR=0 CAP_INR=1000
 while [ $# -gt 0 ]; do
   case "$1" in
     --variant) VARIANT=$2; shift 2 ;;
@@ -90,14 +90,14 @@ inr = cost * (usd_inr if cur.upper() == "USD" else 1.0)
 print(f"\nMEASURED on {e['gpu']}: {e['steps_per_s']:,.0f} env steps/s (compile {e['compile_s']:.0f} s)")
 print(f"PROJECTED full run: {target:,.0f} steps = {h:.2f} h (incl. ~10 min setup/compile) + {eval_h} h DEV eval allowance")
 print(f"PROJECTED cost: {cost:,.2f} {cur} = Rs {inr:,.0f} at {price:g} {cur}/h"
-      + (f" (1 USD = Rs {usd_inr:g})" if cur.upper() == "USD" else "") + "  (+ the time already used for setup and this test)")
+      + (f" (1 USD = Rs {usd_inr:g}; default 93 = rate on 2026-11-30, pass --usd-inr for today)" if cur.upper() == "USD" else "") + "  (+ the time already used for setup and this test)")
 print(f"Shared cloud cap: Rs {cap:,.0f} - Rs {spent:,.0f} spent = Rs {cap - spent:,.0f} left")
 if inr > cap - spent:
-    sys.exit(">>> OVER THE SHARED CAP: not starting. Fewer --target-steps, a cheaper GPU, or ask first. STOP THE INSTANCE. <<<")
+    sys.exit(">>> OVER THE SHARED CAP: not starting. Fewer --target-steps, a cheaper GPU, or ask first. DESTROY THE INSTANCE if you are done. <<<")
 PY
   if [ "$YES" != 1 ]; then
     read -r -p "Start the full run now? [y/N] " ans
-    [ "$ans" = y ] || [ "$ans" = Y ] || { echo "not started. STOP THE INSTANCE if you are done."; exit 0; }
+    [ "$ans" = y ] || [ "$ans" = Y ] || { echo "not started. DESTROY THE INSTANCE if you are done (stopped instances still bill for disk)."; exit 0; }
   fi
 fi
 
@@ -117,4 +117,4 @@ else
   echo ">>> held-out eval NOT run (DEV only unless --heldout and DEV passes): send the DEV result for review first <<<"
 fi
 tar -czf "$RUN.tar.gz" -C "$(dirname "$RUN")" "$(basename "$RUN")" "$(basename "$SPEED")"
-echo ">>> download $RUN.tar.gz, then STOP THE INSTANCE (it bills until stopped) <<<"
+echo ">>> download $RUN.tar.gz, check it opens locally, then DESTROY THE INSTANCE (stopped still bills for disk; destroy deletes everything on it) <<<"

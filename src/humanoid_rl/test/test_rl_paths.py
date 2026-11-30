@@ -97,3 +97,9 @@ def test_eval_stand_start_definition():
     ev = (ROOT / "scripts/rl_eval_stage1.py").read_text()
     assert '"--stand-start", default="rest", choices=["rest", "random"]' in ev
     assert "reset_from_rest" in ev and "key_index" in ev
+
+
+def test_cloud_run_says_destroy_and_todays_rate():
+    cloud = (ROOT / "scripts/cloud_run_stage1.sh").read_text()
+    assert "DESTROY THE INSTANCE" in cloud and "STOP THE INSTANCE" not in cloud
+    assert "USD_INR=93" in cloud
