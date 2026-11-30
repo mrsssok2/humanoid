@@ -61,22 +61,33 @@ def suite_cases(name):
         for wz in (0.2, 0.4, 0.6, 0.8, 1.0):
             out.append((f"sweep wz={wz:+.1f}", hold, [[0, 0, 0, 0], [2, 0.0, 0.0, wz]], 500, 14.0))
     elif name == "devstand":
-        return dev_cases(stand_only=True)
+        return dev_cases(commands=("dev_stand",))
+    elif name == "devturn":                       # the DEV eval's turn episodes, exactly (key index, from-rest rule)
+        return dev_cases(commands=("dev_turn", "dev_turn_walk"))
+    elif name == "devall":                        # the WHOLE DEV eval (same batch as rl_eval_stage1 --dev): falls + turn + stand
+        return dev_cases()
+    elif name == "devfalls":                      # the (profile, command) blocks where v3 fell on DEV (INC-0057)
+        return dev_cases(blocks=(("dev_random", "dev_turn_walk"), ("dev_reach_up", "dev_side")))
     else:
         raise SystemExit(f"unknown suite {name}")
     return out
 
 
-def dev_cases(stand_only=False):
-    """The DEV eval's cases in ITS order (profiles x commands x seeds) with their index into the eval's key split."""
+def dev_cases(stand_only=False, commands=None, blocks=None):
+    """The DEV eval's cases in ITS order (profiles x commands x seeds) with their index into the eval's key split and
+    the eval's start rule (INC-0056: stand episodes from rest). Tags: 'devstand <profile>' (stand only) or
+    'dev <profile> <command>'."""
+    if stand_only:
+        commands = ("dev_stand",)
     out, k = [], 0
     for p, spec in DEVSET["upper_body"].items():
         spec = dict(spec)
         seeds = spec.pop("seeds", None) or [500 + i for i in range(5)]
         for c, rows in DEVSET["velocity"].items():
             for s in seeds[:5]:
-                if not stand_only or c == "dev_stand":
-                    out.append((f"devstand {p}", spec, rows, s, 20.0, k))
+                if (commands is None or c in commands) and (blocks is None or (p, c) in blocks):
+                    tag = f"devstand {p}" if commands == ("dev_stand",) else f"dev {p} {c}"
+                    out.append((tag, spec, rows, s, 20.0, k, c == "dev_stand"))
                 k += 1
     return out, k
 
@@ -90,9 +101,7 @@ def run(policy_path, variant, cases):
 
     from humanoid_rl.disturbance import Generator
     from humanoid_rl.train.g1_legs_env import G1LegsJoystick, default_config
-    spec = importlib.util.spec_from_file_location("ev", ROOT / "scripts/rl_eval_stage1.py")
-    ev = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(ev)
+    from humanoid_rl import eval_stage1_core as ev       # schedule_array (moved from rl_eval_stage1.py, 2026-11-30)
 
     cfg = default_config(variant)
     cfg.upper_body["external"] = True
@@ -121,10 +130,13 @@ def run(policy_path, variant, cases):
     ub, cmd = jp.array(np.stack(ub), jp.float32), jp.array(np.stack(cmd))
     feet, mjm = env._feet_site_id, env._mj_model
     cs = [mjm.sensor_adr[s] for s in env._feet_floor_found_sensor]
+    # Playground's contact terminations (G1 joystick _get_termination): foot-foot, left foot-right shin, right foot-left shin
+    ts = [mjm.sensor_adr[s] for s in (env._right_foot_left_foot_found_sensor, env._left_foot_right_shin_found_sensor,
+                                      env._right_foot_left_shin_found_sensor)]
     rkeys = sorted(cfg.reward_config.scales.keys()) + (["stand_vel"] if "stand_vel" not in cfg.reward_config.scales else [])
 
-    def episode(key, ub_seq, cmd_seq):
-        st = env.reset(key)
+    def episode(key, ub_seq, cmd_seq, from_rest):
+        st = env.reset_from_rest(key, from_rest)            # False -> exactly reset(key)
 
         def body(st, x):
             u, c = x
@@ -139,7 +151,10 @@ def run(policy_path, variant, cases):
             return st, dict(done=st.done, xy=d.qpos[0:2], yaw=yaw, lin=env.get_local_linvel(d, "pelvis"),
                             wz=env.get_gyro(d, "pelvis")[2], feet=d.site_xpos[feet],
                             contact=jp.array([d.sensordata[a] > 0 for a in cs]), com=d.subtree_com[0],
-                            act=act, ub_err=d.qpos[7:][env._up_idx] - u,
+                            act=act, ub_err=d.qpos[7:][env._up_idx] - u, z=d.qpos[2],
+                            up_z=1 - 2 * (q[1] ** 2 + q[2] ** 2),        # pelvis z-axis . world z (1 = upright)
+                            qvel6=d.qvel[0:6], term=jp.array([d.sensordata[a] > 0 for a in ts]),
+                            torso_gz=env.get_gravity(d, "torso")[-1], feet_y=d.site_xpos[feet][:, :2],
                             rew=jp.stack([st.metrics[f"reward/{k}"] for k in rkeys]))
         _, out = jax.lax.scan(body, st, (ub_seq, cmd_seq))
         return out
@@ -147,7 +162,8 @@ def run(policy_path, variant, cases):
     keys = jax.random.split(jax.random.PRNGKey(1000), n_keys or len(cases))   # = rl_eval_stage1's key split
     if n_keys:
         keys = keys[np.array([c[5] for c in cases])]
-    out = jax.jit(jax.vmap(episode))(keys, ub, cmd)
+    fr = jp.array([bool(c[6]) if len(c) > 6 else False for c in cases])
+    out = jax.jit(jax.vmap(episode))(keys, ub, cmd, fr)
     out = {k: np.asarray(v) for k, v in out.items()}
     out["cmd"], out["dt"] = np.asarray(cmd), np.array(dt)
     out["tags"] = np.array([c[0] for c in cases])
@@ -252,16 +268,68 @@ def analyse_stand(d):
     return res
 
 
+def subset(d, idx):
+    per_case = {"done", "xy", "yaw", "lin", "wz", "feet", "contact", "com", "act", "ub_err", "z", "up_z", "qvel6", "term",
+                "torso_gz", "feet_y", "rew", "cmd", "tags", "seeds", "T_case"}
+    return {k: (v[idx] if k in per_case else v) for k, v in d.items()}
+
+
+def analyse_devall(d):
+    """The whole DEV batch: every fall (analyse_falls), the turn episodes (analyse_turn on dev_turn / dev_turn_walk, by
+    command and profile) and the stand episodes (analyse_stand)."""
+    tags = [str(t) for t in d["tags"]]
+    done_any = np.array([(d["done"][i][:int(d["T_case"][i])] > 0).any() for i in range(len(tags))])
+    turn = [i for i, t in enumerate(tags) if t.split()[2] in ("dev_turn", "dev_turn_walk")]
+    stand = [i for i, t in enumerate(tags) if t.split()[2] == "dev_stand"]
+    return {"falls": analyse_falls(subset(d, np.where(done_any)[0])) if done_any.any() else {},
+            "turn": analyse_turn(subset(d, np.array(turn))), "stand": analyse_stand(subset(d, np.array(stand)))}
+
+
+def analyse_falls(d):
+    """Every episode of the replayed blocks; for a fall: when, how (height / tilt / feet before it), what the upper
+    body and the command did, the reset's initial base velocity, and action saturation."""
+    dt = float(d["dt"])
+    res = {}
+    for i, tag in enumerate(d["tags"]):
+        T = int(d["T_case"][i])
+        done = d["done"][i][:T] > 0
+        end = int(np.argmax(done)) if done.any() else T
+        r = dict(seed=int(d["seeds"][i]), fell=bool(done.any()), t_end=end * dt,
+                 v0_lin=d["qvel6"][i][0, 0:3].round(3).tolist(), v0_ang=d["qvel6"][i][0, 3:6].round(3).tolist(),
+                 z_min=float(d["z"][i][:end].min()), up_z_min=float(d["up_z"][i][:end].min()))
+        if done.any():
+            w = slice(max(0, end - int(1.0 / dt)), end)                # the last second before the fall
+            k = np.arange(max(0, end - int(1.0 / dt)), end, max(1, int(0.1 / dt)))
+            r.update(cmd_at_fall=d["cmd"][i][end - 1].round(2).tolist(),
+                     z_last_s=d["z"][i][k].round(3).tolist(), up_z_last_s=d["up_z"][i][k].round(3).tolist(),
+                     contacts_last_s=d["contact"][i][k].astype(int).tolist(),
+                     wz_last_s=d["wz"][i][k].round(2).tolist(), lin_last_s=d["lin"][i][k].round(2).tolist(),
+                     ub_err_max_last_s=float(np.abs(d["ub_err"][i][w]).max()),
+                     act_sat_last_s=float(np.mean(np.abs(d["act"][i][w]) > 0.95)),
+                     touchdowns_last_s=int(np.sum(d["contact"][i][w][1:] & ~d["contact"][i][w][:-1])),
+                     # which termination fired at the last step: torso upside down, or a leg-leg contact
+                     term_at_end=dict(torso_gravity_z=float(d["torso_gz"][i][end]),
+                                      foot_foot=bool(d["term"][i][end][0]), lfoot_rshin=bool(d["term"][i][end][1]),
+                                      rfoot_lshin=bool(d["term"][i][end][2])),
+                     feet_dist_min_last_s=float(np.linalg.norm(d["feet_y"][i][w][:, 0] - d["feet_y"][i][w][:, 1], axis=1).min()))
+        res.setdefault(str(tag), []).append(r)
+    return res
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("out")
     ap.add_argument("--policy", required=True)
     ap.add_argument("--variant", default="v2", choices=VARIANTS)
-    ap.add_argument("--suite", default="turn", choices=["turn", "stand", "devstand", "sweep"])
+    ap.add_argument("--suite", default="turn", choices=["turn", "stand", "devstand", "sweep", "devturn", "devfalls", "devall"])
     a = ap.parse_args()
     d = run(a.policy, a.variant, suite_cases(a.suite))
     np.savez_compressed(a.out, **d)
-    res = analyse_turn(d) if a.suite in ("turn", "sweep") else analyse_stand(d)
+    if a.suite == "devall":
+        res = analyse_devall(d)
+    else:
+        res = analyse_turn(d) if a.suite in ("turn", "sweep", "devturn") else \
+            analyse_falls(d) if a.suite == "devfalls" else analyse_stand(d)
     if a.suite == "sweep":
         res = {"tracking": res, "reward_terms_steady_mean": reward_terms(d)}
     Path(a.out).with_suffix(".json").write_text(json.dumps(res, indent=1))

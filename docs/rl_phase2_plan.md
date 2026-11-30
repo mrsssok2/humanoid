@@ -574,3 +574,67 @@ Fixed for this run:
   "already complete" and never exported. Test: tiny CPU train, export deleted, re-run.
 - The progress filter in W2 and the cloud script matched `"step"`, but the trainer prints `{'step': ...}`, so no progress
   lines were shown.
+
+## 18. Stage-1 v3 DEV result, causes, v4 pilot sweep (2026-11-30)
+
+**v3 DEV (from-rest stand definition; Colab T4, 121.4M steps, ~24,000 steps/s):** FAIL.
+
+| check (limit) | v2 | v3 |
+|---|---|---|
+| falls (0) | 0/196 | **2/196** |
+| vx (0.12) | 0.089 | 0.088 |
+| vy (0.10) | 0.089 | 0.090 |
+| wz (0.20) | 0.263 | **0.237** |
+| stand drift (0.30 m) | 0.676 | **0.471** |
+| upper-body copy (0.10) | 0.056 | 0.062 |
+
+Training reward stopped improving after ~25M steps (then noisy between 3.3 and 6.7). That is the reason for 20M-step
+pilots.
+
+**Causes** (CPU replay of the whole DEV batch, `rl_diag_stage1.py --suite devall`, plus `--suite devfalls`):
+- **Falls (INC-0057):**
+  - Fall 1 is Playground's foot-foot contact termination, not a tip-over. It happened at 0.5 s, with zero command,
+    while recovering from the reset velocity: upright, feet 0.10 m apart, 5 touchdowns in 0.5 s.
+  - Fall 2 does not reproduce on CPU (the eval ran on a GPU). Its cause is unknown.
+- **In-place turn (INC-0058):** a steady offset of -0.25 rad/s (about 70 % of the error), unchanged from v2.
+  - The v3 heading reward was saturated: 0.072 during turns, because the error sits at its 0.5 rad clip and
+    exp(-0.25/0.1) ≈ 0.08 gives almost no gradient.
+  - The offset is roughly constant across command sizes, the pattern of an L1 cost opposing a smooth tracking
+    reward. The policy moves its hip yaw less when turning than when walking. This corrects INC-0052, which wrongly
+    called that hypothesis refuted. It is now a hypothesis for a pilot to test.
+- **Walking-turn and straight-walking wobble (INC-0059):** about 0.24 rad/s, mostly above 3.2 Hz. The v3
+  `yaw_rate_change` cost was negligible: 1-3 % of the tracking terms.
+- **Stand drift (INC-0060):** only `dev_random` (fast random arm goals) is over the limit. The robot keeps stepping
+  (28 touchdowns) and its feet slide 0.73 m while in contact. Playground's `feet_slip` penalises pelvis speed, not
+  foot sliding.
+
+**Comparison with published G1 reward recipes** (sources read 2026-11-30: unitree_rl_gym `g1_config.py` / `g1_env.py`,
+humanoid-gym `humanoid_config.py` / `humanoid_env.py`):
+
+| topic | ours (v3, Playground G1 base) | unitree_rl_gym G1 | humanoid-gym (XBot) | v4 |
+|---|---|---|---|---|
+| yaw tracking | exp(-e²/0.15) × 1.0 + heading 0.5 (saturated) | exp(-e²/0.25) × 0.5 | exp(-5e²) × 1.1 + track_vel_hard: exp(-10\|e\|) - 0.2\|e\| (lin+ang) × 0.5 | v4a: + exp(-10\|e\|) - 0.2\|e\| (ang) × 0.5; heading σ 1.0 |
+| hip roll/yaw | L1 × -0.25 (Playground) | squared hip_pos × -1.0 | exp deadzone 0.1 rad (default_joint_pos 0.5) | v4b: squared × -1.0 |
+| foot sliding | pelvis speed × contacts (-0.25) | contact_no_vel: Σ foot vel² in contact × -0.2 | foot_slip: √\|v_foot\| in contact × -0.05 | v4c: foot vel² in contact × -0.2 |
+| feet apart | none | none (contact termination on pelvis only) | feet_distance / knee_distance 0.2 (min 0.2 m) | v4a: max(0, 0.15 - d) × -20 |
+| smoothness | action_rate -0.05, yaw_rate_change -0.5 | action_rate -0.01, ang_vel_xy -0.05 | action_smoothness -0.002, base_acc 0.2 | v4c: yaw_rate_change × 10 |
+| commands | ±0.5 / ±0.3 / ±0.8, 15 % in-place turns | ±1 / ±1 / ±1, heading command | -0.3..0.6 / ±0.3 / ±0.3 | unchanged |
+| pushes | Playground: 0.1-2.0 every 5-10 s | 1.5 m/s every 5 s | 0.2 m/s every 4 s | unchanged |
+
+**v4 ladder** (all warm-start from v3; the observation is unchanged; tests in `test_g1_legs_env.py`):
+- **v4a** = v3 + feet distance + heading σ 0.1 → 1.0 + hard yaw-rate term.
+- **v4b** = v4a + hip L1 replaced by squared.
+- **v4c** = v4b + `yaw_rate_change` × 10 + real foot-slip cost + stand anchor × 3.
+
+Each step adds one hypothesis, so the pilot ranking says which ones help. The weights are first guesses for the pilots.
+
+**Faster iteration** (commit 05a3cdf):
+- **Quick DEV probe:** 24 DEV episodes at every checkpoint. Early stop after 3 consecutive probes worse than the best
+  (falls, wz + 0.02, drift + 0.05); the best probed checkpoint is exported.
+- **Pilot sweep** (`scripts/rl_sweep_stage1.py`): each variant gets a 20M-step pilot and the full DEV eval; only the
+  best gets the 120M full run.
+- **Where it runs:** Colab cells X1-X4, or `cloud_run_stage1.sh --variants`.
+- **Estimated time on a T4 at the measured v3 speed (≈24,000 steps/s):** 3 pilots ≈ 3 × 14 min + 3 DEV evals, then the
+  full run ≈ 85 min. The DEV eval time on a T4 has not been measured.
+
+DEV only; no held-out eval; thresholds unchanged.

@@ -98,8 +98,10 @@
   demo. Walking is kinematic today.
   Stage-1 v1 held-out FAIL (INC-0047/0050); v2 (Colab, fine-tuned) DEV 4/6: wz 0.263 + stand drift 0.74 still FAIL.
   Causes (INC-0052..0054): steady under-turn + gait yaw wobble; reset-shove recovery + slow walk-off. Stand drift now scored from rest (INC-0056,
-  user decision; plan section 15 re-scores v1/v2 under both definitions: verdicts unchanged). v3 (`--variant
-  v3`) prepared, DEV only; cloud: scripts/cloud_run_stage1.sh (pre-flight, measured cost vs cap, DEV only by default).
+  user decision; plan section 15 re-scores v1/v2 under both definitions: verdicts unchanged). v3 (Colab) DEV FAIL: falls 2/196, wz 0.237,
+  drift 0.471 (INC-0057..0060: foot-foot contact termination, saturated heading reward + L1 hip cost hypothesis, wobble
+  cost negligible, foot sliding). v4a/b/c ladder + pilot sweep / quick DEV probe / early stop (plan section 18);
+  DEV only; cloud: scripts/cloud_run_stage1.sh (pre-flight, measured cost vs cap, DEV only by default).
 
 ## Host workflow (no ROS needed)
 ```bash

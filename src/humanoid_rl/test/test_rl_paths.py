@@ -85,8 +85,14 @@ def test_diag_dev_keys_match_the_dev_eval_order():
                 order.append((p, c, s))
     cases, n = d.dev_cases(stand_only=True)
     assert n == len(order)
-    for tag, _, rows, s, _, k in cases:
-        assert order[k] == (tag.split()[1], "dev_stand", s) and rows == dev["velocity"]["dev_stand"]
+    for tag, _, rows, s, _, k, from_rest in cases:
+        assert order[k] == (tag.split()[1], "dev_stand", s) and rows == dev["velocity"]["dev_stand"] and from_rest
+    for suite in ("devturn", "devfalls"):                   # the v3 replays (INC-0057 / 0058): same keys, random start
+        cases, _ = d.suite_cases(suite)
+        assert cases
+        for tag, _, rows, s, _, k, from_rest in cases:
+            _, p, c = tag.split()
+            assert order[k] == (p, c, s) and rows == dev["velocity"][c] and not from_rest
 
 
 def test_cloud_run_guards():
@@ -255,6 +261,19 @@ def test_sweep_ranking_and_guards(tmp_path):
     assert r.returncode != 0 and "belongs to another sweep" in (r.stdout + r.stderr)
     src = (ROOT / "scripts/rl_sweep_stage1.py").read_text()
     assert "eval_heldout" not in src and '"--dev"' in src and '"--stand-start", "rest"' in src
+
+
+def test_colab_sweep_cells_x1_to_x4():
+    nb = json.loads((ROOT / "notebooks/rl_phase2_colab.ipynb").read_text(encoding="utf-8"))
+    x = {"".join(c["source"])[2:4]: "".join(c["source"]) for c in nb["cells"]
+         if c["cell_type"] == "code" and "".join(c["source"]).startswith("# X") and "".join(c["source"])[4] == "."}
+    assert sorted(x) == ["X1", "X2", "X3", "X4"]
+    assert "humanoid_rl/stage1_v3'" in x["X1"] and "'JAX_PLATFORMS': 'cpu'" in x["X1"] and "RUN == 'sweep_v4'" in x["X1"]
+    assert "rl_sweep_stage1.py" in x["X2"] and "--stage pilots" in x["X2"] and "--stage full" in x["X3"]
+    assert "eval_heldout" not in x["X2"] + x["X3"] and "HELDOUT_APPROVED = False" in x["X4"]
+    v = _load_variants()
+    for name in x["X1"].split("VARIANTS = '")[1].split("'")[0].split(","):
+        assert name in v.VARIANTS, name                              # every sweep variant exists
 
 
 def _load_variants():

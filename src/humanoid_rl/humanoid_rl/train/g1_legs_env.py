@@ -36,12 +36,15 @@ def default_config(variant: str = "v1"):
                   anchor_clip_m=1.0)
     for k in ("tracking_heading", "stand_anchor", "yaw_rate_change"):
         cfg.reward_config.scales[k] = 0.0
-    if variant == "v2":
-        apply_v2(cfg)
-    elif variant == "v3":
-        apply_v3(cfg)
-    elif variant != "v1":
+    # stage-1 v4 terms (INC-0057..0060); 0 for v1-v3. None touches the observation (v3 -> v4 warm start)
+    cfg.v4 = dict(feet_min_dist=0.15, ang_hard_k=10.0, ang_hard_lin=0.2)
+    for k in ("feet_distance", "tracking_ang_vel_hard", "hip_pos_sq", "foot_contact_vel"):
+        cfg.reward_config.scales[k] = 0.0
+    apply = {"v1": None, "v2": apply_v2, "v3": apply_v3, "v4a": apply_v4a, "v4b": apply_v4b, "v4c": apply_v4c}
+    if variant not in apply:
         raise ValueError(f"unknown variant {variant!r}")
+    if apply[variant]:
+        apply[variant](cfg)
     return cfg
 
 
@@ -57,6 +60,37 @@ def apply_v2(cfg):
     cfg.upper_body["mode_probs"] = [0.15, 0.45, 0.2, 0.2]   # INC-0050 (3): + mode 3 = symmetric two-arm goals
     cfg.reward_config.scales["tracking_ang_vel"] = 1.0   # INC-0048 (b): yaw tracking weight (was 0.75)
     return cfg
+
+
+def apply_v4a(cfg):
+    """v4a = v3 + (INC-0057) feet-distance cost against the foot-foot contact termination (humanoid-gym feet_distance
+    idea; 0 at normal stance: 0.1st percentile of v3's DEV foot spacing is 0.15-0.17 m, the termination came at 0.10 m)
+    + (INC-0058) the v3 heading reward un-saturated (sigma 0.1 -> 1.0: at the 0.5 rad clip it gave exp(-2.5) = 0.08,
+    no gradient during in-place turns) + a hard wz tracking term exp(-k|e|) - lin|e| (humanoid-gym track_vel_hard,
+    angular part), whose gradient does not vanish at small errors against a constant (L1-like) opposing cost."""
+    apply_v3(cfg)
+    cfg.v3["heading_sigma"] = 1.0
+    cfg.reward_config.scales["feet_distance"] = -20.0
+    cfg.reward_config.scales["tracking_ang_vel_hard"] = 0.5
+
+
+def apply_v4b(cfg):
+    """v4b = v4a + (INC-0058) Playground's L1 hip roll / yaw deviation cost (-0.25, constant gradient -> constant
+    under-turn offset) replaced by a squared one (unitree_rl_gym G1 hip_pos, -1.0)."""
+    apply_v4a(cfg)
+    cfg.reward_config.scales["joint_deviation_hip"] = 0.0
+    cfg.reward_config.scales["hip_pos_sq"] = -1.0
+
+
+def apply_v4c(cfg):
+    """v4c = v4b + (INC-0059) yaw-rate-change cost x10 (v3's was 1-3 % of the tracking terms) + (INC-0060) a real
+    foot-slip cost: squared foot velocity while in contact (unitree_rl_gym contact_no_vel, -0.2; Playground's feet_slip
+    penalises the PELVIS speed) + the stand anchor x3."""
+    apply_v4b(cfg)
+    s = cfg.reward_config.scales
+    s["yaw_rate_change"] = 10 * s["yaw_rate_change"]
+    s["foot_contact_vel"] = -0.2
+    s["stand_anchor"] = 3 * s["stand_anchor"]
 
 
 def apply_v3(cfg):
@@ -266,6 +300,16 @@ class G1LegsJoystick(g1j.Joystick):
         r["stand_anchor"] = jp.minimum(jp.linalg.norm(data.qpos[0:2] - info["stand_anchor"]),
                                        float(self._v3.get("anchor_clip_m", 1.0))) * still
         r["yaw_rate_change"] = jp.square(wz - info["last_wz"])
+        # v4 (scaled 0 before v4)
+        v4 = self._config.v4
+        feet = data.site_xpos[self._feet_site_id]
+        r["feet_distance"] = jp.maximum(0.0, v4["feet_min_dist"] - jp.linalg.norm(feet[0, :2] - feet[1, :2]))
+        e = jp.abs(info["command"][2] - wz)
+        r["tracking_ang_vel_hard"] = jp.exp(-v4["ang_hard_k"] * e) - v4["ang_hard_lin"] * e
+        q = data.qpos[7:]
+        r["hip_pos_sq"] = jp.sum(jp.square(q[self._hip_indices] - self._default_pose[self._hip_indices]))
+        fv = data.sensordata[self._foot_linvel_sensor_adr].reshape(2, 3)
+        r["foot_contact_vel"] = jp.sum(jp.sum(jp.square(fv), axis=-1) * contact)
         return r
 
     # ------------------------------------------------------------------ leg-only regularisers

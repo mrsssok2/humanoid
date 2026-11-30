@@ -292,3 +292,78 @@ def test_sweep_end_to_end_tiny(tmp_path):
     assert not (tmp_path / f"sw/full_{'v3' if w == 'v2' else 'v2'}").exists()     # only the winner gets the full run
     r2 = sweep()
     assert "$ " not in r2.stdout and json.loads((tmp_path / "sw/sweep.json").read_text())["winner"] == w
+
+
+# ---------------------------------------------------------------- stage-1 v4 (INC-0057..0060; ladder v4a < v4b < v4c)
+@pytest.fixture(scope="module")
+def env_v4c():
+    from humanoid_rl.train.g1_legs_env import G1LegsJoystick, default_config
+    return G1LegsJoystick(config=default_config("v4c"))
+
+
+def test_v4_ladder_configs():
+    """v4a = v3 + feet distance (INC-0057) + unsaturated heading + hard wz tracking (INC-0058); v4b = v4a + squared hip
+    cost instead of Playground's L1 (INC-0058); v4c = v4b + 10x yaw-rate-change, real foot-slip, stronger anchor
+    (INC-0059 / 0060). Older variants keep every new term at 0. Observation unchanged (v3 -> v4 warm start)."""
+    from humanoid_rl.train.g1_legs_env import default_config
+    from humanoid_rl.train.variants import VARIANTS
+    assert {"v4a", "v4b", "v4c"} <= set(VARIANTS)
+    c3, a, b, c = (default_config(v) for v in ("v3", "v4a", "v4b", "v4c"))
+    new = ("feet_distance", "tracking_ang_vel_hard", "hip_pos_sq", "foot_contact_vel")
+    for old in ("v1", "v2", "v3"):
+        assert all(default_config(old).reward_config.scales[k] == 0.0 for k in new)
+    for k in ("pure_turn_prob", "long_hold_prob", "anchor_clip_m"):
+        assert a.v3[k] == c3.v3[k]                                         # v4 keeps v3's command / hold changes
+    sa, sb, sc, s3 = (x.reward_config.scales for x in (a, b, c, c3))
+    assert sa["feet_distance"] < 0 and sa["tracking_ang_vel_hard"] > 0 and a.v3["heading_sigma"] > c3.v3["heading_sigma"]
+    assert sa["joint_deviation_hip"] == s3["joint_deviation_hip"] and sa["hip_pos_sq"] == 0.0
+    assert sb["joint_deviation_hip"] == 0.0 and sb["hip_pos_sq"] < 0                      # L1 -> squared
+    assert all(sb[k] == sa[k] for k in ("feet_distance", "tracking_ang_vel_hard")) and b.v3["heading_sigma"] == a.v3["heading_sigma"]
+    assert sc["yaw_rate_change"] == 10 * s3["yaw_rate_change"] and sc["foot_contact_vel"] < 0
+    assert sc["stand_anchor"] < s3["stand_anchor"] and sc["hip_pos_sq"] == sb["hip_pos_sq"]
+
+
+def test_v4_reward_terms(env_v4c):
+    """The new terms compute what the plan says (values checked against hand formulas on a real state)."""
+    import jax.numpy as jnp
+    e = env_v4c
+    reset, step = jax.jit(e.reset), jax.jit(e.step)
+    st = step(reset(jax.random.PRNGKey(6)), jnp.zeros(12))
+    R = lambda data, info, contact=jnp.ones(2, bool): e._get_reward(data, jnp.zeros(12), info, st.metrics, jnp.zeros(()),
+                                                                     jnp.zeros(2, bool), contact)
+    cfg = e._config.v4
+    # feet distance: 0 at the normal stance, max(0, min_dist - d) when the feet come close
+    feet = np.asarray(st.data.site_xpos[e._feet_site_id])
+    d = float(np.linalg.norm(feet[0, :2] - feet[1, :2]))
+    r = R(st.data, st.info)
+    assert abs(float(r["feet_distance"]) - max(0.0, cfg["feet_min_dist"] - d)) < 1e-5
+    # hard wz tracking: exp(-k |e|) - lin |e| with e = cmd_wz - gyro_z
+    info = dict(st.info)
+    info["command"] = jnp.array([0.0, 0.0, 0.4])
+    r = R(st.data, info)
+    err = abs(0.4 - float(e.get_gyro(st.data, "pelvis")[2]))
+    assert abs(float(r["tracking_ang_vel_hard"]) - (np.exp(-cfg["ang_hard_k"] * err) - cfg["ang_hard_lin"] * err)) < 1e-4
+    # squared hip roll / yaw deviation (Playground's hip indices)
+    q = np.asarray(st.data.qpos[7:])
+    dev = q[np.asarray(e._hip_indices)] - np.asarray(e._default_pose)[np.asarray(e._hip_indices)]
+    assert abs(float(r["hip_pos_sq"]) - float(np.sum(dev ** 2))) < 1e-5
+    # foot velocity while in contact: sum of squared foot linear velocity, only for feet in contact
+    fv = np.asarray(st.data.sensordata[e._foot_linvel_sensor_adr]).reshape(2, 3)
+    r1 = R(st.data, st.info, jnp.array([True, False]))
+    assert abs(float(r1["foot_contact_vel"]) - float(np.sum(fv[0] ** 2))) < 1e-5
+    assert float(R(st.data, st.info, jnp.zeros(2, bool))["foot_contact_vel"]) == 0.0
+
+
+def test_v4c_runs_inside_the_brax_training_wrapper(env_v4c):
+    import jax.numpy as jnp
+    from mujoco_playground import registry, wrapper
+    rand = registry.get_domain_randomizer("G1JoystickFlatTerrain")
+    w = wrapper.wrap_for_brax_training(env_v4c, episode_length=20, action_repeat=1,
+                                       randomization_fn=lambda m: rand(m, jax.random.split(jax.random.PRNGKey(0), 4)))
+    st = jax.jit(w.reset)(jax.random.split(jax.random.PRNGKey(1), 4))
+    step = jax.jit(w.step)
+    for _ in range(25):                                   # crosses one autoreset (episode_length 20)
+        st = step(st, jnp.zeros((4, 12)))
+    for k in ("feet_distance", "tracking_ang_vel_hard", "hip_pos_sq", "foot_contact_vel"):
+        assert np.all(np.isfinite(np.asarray(st.metrics[f"reward/{k}"])))
+    assert np.all(np.isfinite(np.asarray(st.reward)))
