@@ -1,7 +1,13 @@
 #!/usr/bin/env bash
 # Stage-1 run on a rented GPU box (after scripts/cloud_setup.sh). The box bills from the moment it starts:
 #   bash ~/humanoid/scripts/cloud_run_stage1.sh --price-per-h PRICE [--currency INR|USD] [--usd-inr 93]
-#        [--variant v3] [--init-from DIR] [--target-steps 120e6] [--num-envs 4096] [--spent-inr 0] [--yes] [--heldout]
+#        [--variant v3 | --variants v4a,v4b,v4c [--pilot-steps 20e6]] [--init-from DIR] [--target-steps 120e6]
+#        [--num-envs 4096] [--spent-inr 0] [--yes] [--heldout]
+# --variants LIST = PILOT SWEEP (scripts/rl_sweep_stage1.py): every variant trained --pilot-steps, DEV eval of each,
+#     only the best gets the full --target-steps run (warm-started from its best pilot checkpoint), then its DEV eval.
+#     Cost projection = (N x pilot + full) steps at the measured speed (an upper bound: early stop can only shorten it).
+# Every training run has the QUICK DEV PROBE (24 DEV episodes per checkpoint -> probe.jsonl) and EARLY STOP (falls /
+#     wz / stand drift worse for 3 probes in a row -> stop, export the best probed checkpoint).
 #  0. PRE-FLIGHT (seconds, before any training): --init-from resolves to a checkpoint (a run folder -> its newest
 #     checkpoint, OR one checkpoint folder such as an uploaded 000121405440/), it LOADS, and its observation size
 #     matches the env of --variant. A bad upload fails here, not after hours.
@@ -27,10 +33,12 @@ VENV=${VENV:-$BASE/humanoid-venv}
 # the environment cloud_setup.sh verified the GPU with (LD_LIBRARY_PATH, no user site, no PYTHONPATH)
 if [ -f "$VENV/humanoid_env.sh" ]; then . "$VENV/humanoid_env.sh"; fi
 PY="$VENV/bin/python"
-VARIANT=v3 PRICE="" CURRENCY=INR USD_INR=93 INIT="" TARGET=120e6 NENV=4096 YES=0 HELDOUT=0 SPENT_INR=0 CAP_INR=1000
+VARIANT=v3 VARIANTS="" PILOT=20e6 PRICE="" CURRENCY=INR USD_INR=93 INIT="" TARGET=120e6 NENV=4096 YES=0 HELDOUT=0 SPENT_INR=0 CAP_INR=1000
 while [ $# -gt 0 ]; do
   case "$1" in
     --variant) VARIANT=$2; shift 2 ;;
+    --variants) VARIANTS=$2; shift 2 ;;
+    --pilot-steps) PILOT=$2; shift 2 ;;
     --price-per-h) PRICE=$2; shift 2 ;;
     --currency) CURRENCY=$2; shift 2 ;;
     --init-from) INIT=$2; shift 2 ;;
@@ -47,6 +55,17 @@ done
 [ -n "$PRICE" ] || { echo "give --price-per-h (this instance's current price) - needed to project the cost"; exit 2; }
 RUN=$BASE/runs/stage1_$VARIANT
 SPEED=$BASE/runs/stage1_${VARIANT}_speedtest
+CHECK_VARIANTS=$VARIANT
+COST_STEPS=$TARGET
+if [ -n "$VARIANTS" ]; then                   # pilot sweep: speed test + pre-flight with each variant, cost for all
+  VARIANT=${VARIANTS%%,*}
+  CHECK_VARIANTS=${VARIANTS//,/ }
+  RUN=$BASE/runs/sweep_${VARIANTS//,/_}
+  SPEED=$BASE/runs/sweep_${VARIANTS//,/_}_speedtest
+  COST_STEPS=$("$PY" -c "import sys; n = len(sys.argv[1].split(',')); print(int(n * float(sys.argv[2]) + float(sys.argv[3])))" \
+    "$VARIANTS" "$PILOT" "$TARGET")
+  echo "PILOT SWEEP: $VARIANTS x $PILOT steps, then the best x $TARGET steps = $COST_STEPS steps at most"
+fi
 case "$(echo "$CURRENCY" | tr a-z A-Z)" in INR|USD) ;; *) echo "--currency must be INR or USD"; exit 2 ;; esac
 INIT_ARG=()
 if [ -n "$INIT" ]; then                       # absolute (orbax refuses relative checkpoint paths: INC-0051)
@@ -55,9 +74,9 @@ if [ -n "$INIT" ]; then                       # absolute (orbax refuses relative
 fi
 # 0. pre-flight: the warm-start checkpoint resolves, loads, and fits this variant's observation (seconds; nothing trained)
 if [ -n "$INIT" ]; then
-  "$PY" - "$WORK" "$INIT" "$VARIANT" <<'PY' || { echo ">>> PRE-FLIGHT FAILED: fix --init-from before renting more time <<<"; exit 2; }
+  "$PY" - "$WORK" "$INIT" $CHECK_VARIANTS <<'PY' || { echo ">>> PRE-FLIGHT FAILED: fix --init-from before renting more time <<<"; exit 2; }
 import importlib.util, sys
-work, init, variant = sys.argv[1:4]
+work, init, variants = sys.argv[1], sys.argv[2], sys.argv[3:]
 spec = importlib.util.spec_from_file_location("t", f"{work}/scripts/rl_train_stage1.py")
 t = importlib.util.module_from_spec(spec); spec.loader.exec_module(t)
 t.jax_compat()
@@ -70,26 +89,27 @@ mean = norm.mean["state"] if isinstance(norm.mean, dict) else norm.mean
 sys.path[:0] = [f"{work}/src/{p}" for p in ("humanoid_rl", "humanoid_common", "humanoid_safety")]
 from humanoid_rl.train.g1_legs_env import G1LegsJoystick, default_config
 import jax
-n_env = G1LegsJoystick(config=default_config(variant)).reset(jax.random.PRNGKey(0)).obs["state"].shape[-1]
-print(f"pre-flight OK: {ck} loads, obs {mean.shape[-1]} = env {n_env} ({variant})")
-if mean.shape[-1] != n_env:
-    sys.exit(f"observation size {mean.shape[-1]} != {n_env}: this checkpoint cannot warm-start --variant {variant}")
+for variant in variants:
+    n_env = G1LegsJoystick(config=default_config(variant)).reset(jax.random.PRNGKey(0)).obs["state"].shape[-1]
+    print(f"pre-flight OK: {ck} loads, obs {mean.shape[-1]} = env {n_env} ({variant})")
+    if mean.shape[-1] != n_env:
+        sys.exit(f"observation size {mean.shape[-1]} != {n_env}: this checkpoint cannot warm-start --variant {variant}")
 PY
 fi
 mkdir -p "$RUN" "$SPEED"
 { git -C "$WORK" rev-parse HEAD 2>/dev/null || cat "$WORK/REPO_FROM_TARBALL"; } | tee "$RUN/repo_commit.txt" > "$SPEED/repo_commit.txt"
 nvidia-smi --query-gpu=name,memory.total --format=csv,noheader | tee "$RUN/gpu.txt" > "$SPEED/gpu.txt"
 
-# 1. speed test (skipped when the full run already started: resume)
-if [ ! -d "$RUN/s000" ]; then
+# 1. speed test (skipped when the run / sweep already started: resume)
+if [ ! -d "$RUN/s000" ] && [ ! -f "$RUN/sweep.json" ] && [ ! -d "$RUN/pilot_$VARIANT" ]; then
   echo "== speed test: ~2 min of training at $NENV envs (plus JIT compile) =="
   rm -rf "$SPEED"/s0* "$SPEED/progress.jsonl" "$SPEED/DONE"
   timeout 1200 "$PY" "$WORK/scripts/rl_train_stage1.py" --ckpt-dir "$SPEED" --smoke --timesteps 3000000 \
     --num-envs "$NENV" --variant "$VARIANT" 2>&1 | tee "$SPEED/train.log" | grep -E '^\{"env"|step.: [0-9]' | cut -c1-160
-  "$PY" "$WORK/scripts/rl_estimate.py" "$SPEED" --target "$TARGET" > "$SPEED/estimate.json" \
+  "$PY" "$WORK/scripts/rl_estimate.py" "$SPEED" --target "$COST_STEPS" > "$SPEED/estimate.json" \
     || { echo ">>> speed test did not produce >= 3 evaluations: see $SPEED/train.log <<<"; exit 1; }
   "$PY" "$WORK/scripts/cloud_cost.py" "$SPEED/estimate.json" --price-per-h "$PRICE" --currency "$CURRENCY" \
-    --target "$TARGET" --usd-inr "$USD_INR" --cap-inr "$CAP_INR" --spent-inr "$SPENT_INR" | tee "$SPEED/cost.txt"
+    --target "$COST_STEPS" --usd-inr "$USD_INR" --cap-inr "$CAP_INR" --spent-inr "$SPENT_INR" | tee "$SPEED/cost.txt"
   [ "${PIPESTATUS[0]}" = 0 ] || exit 1
   if [ "$YES" != 1 ]; then
     read -r -p "Start the full run now? [y/N] " ans
@@ -97,9 +117,20 @@ if [ ! -d "$RUN/s000" ]; then
   fi
 fi
 
-# 2. full run (resumable)
+if [ -n "$VARIANTS" ]; then                   # 2'. PILOT SWEEP (resumable): pilots, DEV evals, ranking, winner's full run
+  [ -n "$INIT" ] || { echo "--variants needs --init-from (every pilot warm-starts from it)"; exit 2; }
+  "$PY" "$WORK/scripts/rl_sweep_stage1.py" --root "$RUN" --variants "$VARIANTS" --init-from "$INIT" \
+    --pilot-steps "$PILOT" --full-steps "$TARGET" --num-envs "$NENV" 2>&1 | tee -a "$RUN.log" | cut -c1-200
+  [ -f "$RUN/sweep.json" ] && grep -q '"full"' "$RUN/sweep.json" || { echo ">>> sweep not finished: re-run this script to resume <<<"; exit 1; }
+  echo ">>> held-out eval NOT run (sweeps are DEV only): send sweep.json + the DEV results for review first <<<"
+  tar -czf "$RUN.tar.gz" -C "$(dirname "$RUN")" "$(basename "$RUN")" "$(basename "$SPEED")"
+  echo ">>> download $RUN.tar.gz, check it opens locally, then DESTROY / DELETE THE INSTANCE (stopped still bills for disk; delete removes everything on it) <<<"
+  exit 0
+fi
+
+# 2. full run (resumable), quick DEV probe on every checkpoint + early stop
 "$PY" "$WORK/scripts/rl_train_stage1.py" --ckpt-dir "$RUN" --num-envs "$NENV" --timesteps "${TARGET%.*}" \
-  --variant "$VARIANT" "${INIT_ARG[@]}" 2>&1 | tee -a "$RUN/train.log" | grep -E '^\{"env"|step.: [0-9]|exported|Error' | cut -c1-160
+  --variant "$VARIANT" --probe --early-stop "${INIT_ARG[@]}" 2>&1 | tee -a "$RUN/train.log" | grep -E '^\{"env"|step.: [0-9]|probe|early_stop|exported|Error' | cut -c1-160
 "$PY" "$WORK/scripts/rl_check_run.py" "$RUN" | tee "$RUN/check.txt"
 [ -f "$RUN/DONE" ] || { echo ">>> not finished: re-run this script to resume <<<"; exit 1; }
 

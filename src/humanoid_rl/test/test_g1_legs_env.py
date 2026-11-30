@@ -237,3 +237,58 @@ def test_trainer_exports_when_colab_died_after_the_last_checkpoint(tmp_path):
     assert done["exported_from"].startswith(str(tmp_path / "run/s000/"))
     assert len(pol["obs_mean"]) == 86 and len(pol["biases"][-1]) == 12
     assert "already complete" in run().stdout                     # a third run changes nothing
+
+
+def test_trainer_probe_and_early_stop(tmp_path):
+    """--probe: one quick-DEV probe per checkpoint (+ step 0) in probe.jsonl, each pointing at a checkpoint that exists;
+    --early-stop: the run stops, exports the BEST probed checkpoint and records why (forced here: tiny runs are noise)."""
+    import json
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[3]
+    run = lambda d, *x, env=None: subprocess.run(
+        [sys.executable, str(root / "scripts/rl_train_stage1.py"), "--ckpt-dir", str(tmp_path / d), "--cpu-tiny",
+         "--variant", "v3", "--probe", "--probe-episode-s", "0.5", *x], capture_output=True, text=True, timeout=1500,
+        env={**os.environ, **(env or {})})
+    r = run("a")
+    rows = [json.loads(l) for l in (tmp_path / "a/probe.jsonl").read_text().splitlines()]
+    assert len(rows) >= 3 and rows[0]["step"] == 0 and rows[0]["ckpt"] is None, r.stderr[-3000:]
+    assert all(Path(x["ckpt"]).is_dir() for x in rows[1:]) and {"falls", "wz", "drift", "n_fail"} <= set(rows[1])
+    done = json.loads((tmp_path / "a/DONE").read_text())
+    assert done["best_probe"]["ckpt"] in [x["ckpt"] for x in rows[1:]]
+    r = run("b", "--early-stop", env={"HUMANOID_TEST_FORCE_EARLY_STOP": "1"})
+    done = json.loads((tmp_path / "b/DONE").read_text())
+    assert done["early_stop"] == "forced by test" and Path(done["exported_from"]).is_dir(), r.stdout[-2000:] + r.stderr[-2000:]
+    assert (tmp_path / "b/export/policy.json").exists()
+
+
+def test_sweep_end_to_end_tiny(tmp_path):
+    """rl_sweep_stage1 on CPU with toy sizes: two pilots (probe + early-stop flags on), DEV eval of each, ranking,
+    the winner's full run warm-started from its best pilot checkpoint, DEV eval; a re-run changes nothing."""
+    import json
+    import subprocess
+    import sys
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[3]
+    # warm start: a tiny v3 run
+    r = subprocess.run([sys.executable, str(root / "scripts/rl_train_stage1.py"), "--ckpt-dir", str(tmp_path / "base"),
+                        "--cpu-tiny", "--variant", "v3"], capture_output=True, text=True, timeout=1200)
+    assert (tmp_path / "base/DONE").exists(), r.stderr[-2000:]
+    sweep = lambda: subprocess.run([sys.executable, str(root / "scripts/rl_sweep_stage1.py"), "--root",
+                                    str(tmp_path / "sw"), "--variants", "v2,v3", "--init-from", str(tmp_path / "base"),
+                                    "--pilot-steps", "3200", "--full-steps", "3200", "--num-envs", "8", "--test-tiny"],
+                                   capture_output=True, text=True, timeout=3600)
+    r = sweep()
+    s = json.loads((tmp_path / "sw/sweep.json").read_text())
+    assert s["winner"] in ("v2", "v3") and sorted(s["ranking"]) == ["v2", "v3"], r.stdout[-3000:] + r.stderr[-3000:]
+    w = s["winner"]
+    for v in ("v2", "v3"):
+        assert (tmp_path / f"sw/pilot_{v}/eval_dev/result.json").exists() and (tmp_path / f"sw/pilot_{v}/probe.jsonl").exists()
+    full = tmp_path / f"sw/full_{w}"
+    assert json.loads((full / "DONE").read_text())["init_from"] == s["pilots"][w]["ckpt"]
+    assert (full / "eval_dev/result.json").exists() and s["full"]["variant"] == w
+    assert not (tmp_path / f"sw/full_{'v3' if w == 'v2' else 'v2'}").exists()     # only the winner gets the full run
+    r2 = sweep()
+    assert "$ " not in r2.stdout and json.loads((tmp_path / "sw/sweep.json").read_text())["winner"] == w

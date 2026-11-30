@@ -27,6 +27,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / f"src/{p}") for p in ("humanoid_rl", "humanoid_common", "humanoid_safety", "humanoid_teleop")]
+from humanoid_rl.train.variants import VARIANTS  # noqa: E402
 DEVSET = yaml.safe_load(open(ROOT / "src/humanoid_rl/eval/dev_stage1.yaml"))
 WZ_SWEEP = [-1.0, -0.8, -0.6, -0.4, -0.2, 0.2, 0.4, 0.6, 0.8, 1.0]
 SETTLE_S = 2.0                     # as rl_eval_stage1 / the thresholds: steady = from 2 s after a command change
@@ -255,7 +256,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("out")
     ap.add_argument("--policy", required=True)
-    ap.add_argument("--variant", default="v2", choices=["v1", "v2", "v3"])
+    ap.add_argument("--variant", default="v2", choices=VARIANTS)
     ap.add_argument("--suite", default="turn", choices=["turn", "stand", "devstand", "sweep"])
     a = ap.parse_args()
     d = run(a.policy, a.variant, suite_cases(a.suite))

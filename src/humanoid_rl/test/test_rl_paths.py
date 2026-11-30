@@ -61,8 +61,13 @@ def test_init_from_accepts_a_single_checkpoint_folder(tmp_path, monkeypatch):
 
 
 def test_variant_v3_wired_everywhere():
-    for f in ("scripts/rl_train_stage1.py", "scripts/rl_eval_stage1.py"):
-        assert '"v3"' in (ROOT / f).read_text(), f
+    """Variant names live in ONE jax-free list (train/variants.py, 2026-11-30); every script takes its choices from it."""
+    spec = importlib.util.spec_from_file_location("variants", ROOT / "src/humanoid_rl/humanoid_rl/train/variants.py")
+    v = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(v)
+    assert v.VARIANTS[:3] == ("v1", "v2", "v3")
+    for f in ("scripts/rl_train_stage1.py", "scripts/rl_eval_stage1.py", "scripts/rl_diag_stage1.py"):
+        assert "choices=VARIANTS" in (ROOT / f).read_text(), f
     cloud = (ROOT / "scripts/cloud_run_stage1.sh").read_text()
     assert "VARIANT=v3" in cloud                                 # the cloud default is the newest candidate
 
@@ -183,3 +188,92 @@ def test_colab_v3_cells_w1_to_w4():
     assert "--dev --variant v3 --stand-start rest" in w["W3"] and "eval_heldout" not in w["W3"]
     assert "HELDOUT_APPROVED = False" in w["W4"] and "DEV PASS" in w["W4"]
     assert "step.: [0-9]" in (ROOT / "scripts/cloud_run_stage1.sh").read_text()
+
+
+def _core():
+    spec = importlib.util.spec_from_file_location("core", ROOT / "src/humanoid_rl/humanoid_rl/eval_stage1_core.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+def _p(falls=0, wz=0.25, drift=0.5, vx=0.09, vy=0.09, ub=0.06, n_fail=2):
+    return dict(falls=falls, vx=vx, vy=vy, wz=wz, drift=drift, ub=ub, n_fail=n_fail)
+
+
+def test_probe_early_stop_rule():
+    """Early stop (2026-11-30): stop after `patience` consecutive probes that are WORSE than the best so far
+    (more falls, or wz > best + 0.02 rad/s, or drift > best + 0.05 m); small noise does not stop a run."""
+    c = _core()
+    good = [_p(), _p(wz=0.24), _p(wz=0.23, drift=0.45)]
+    assert c.early_stop(good, patience=3) == (False, "")
+    noisy = good + [_p(wz=0.245, drift=0.48)] * 3                   # within the tolerances
+    assert not c.early_stop(noisy, patience=3)[0]
+    falls = good + [_p(falls=1, wz=0.23, drift=0.45)] * 3
+    stop, why = c.early_stop(falls, patience=3)
+    assert stop and "falls 1 > 0" in why
+    worse = good + [_p(wz=0.30)] * 2 + [_p(wz=0.23, drift=0.6)]      # wz worse twice, then drift worse
+    assert c.early_stop(worse, patience=3)[0]
+    assert not c.early_stop(good + [_p(wz=0.30)] * 2 + [_p(wz=0.23, drift=0.45)], patience=3)[0]   # recovered
+    assert not c.early_stop([_p(falls=3)] * 3, patience=3)[0]       # too short to judge
+
+
+def test_rank_key_orders_failed_checks_then_falls_then_margins():
+    c = _core()
+    th = c.load_sets(True)[0]
+    a, b = _p(n_fail=1, falls=1), _p(n_fail=2, falls=0)
+    assert c.rank_key(a, th) < c.rank_key(b, th)
+    assert c.rank_key(_p(falls=0), th) < c.rank_key(_p(falls=1), th)
+    assert c.rank_key(_p(wz=0.21), th) < c.rank_key(_p(wz=0.25), th)
+    assert c.rank_key(_p(wz=None), th) > c.rank_key(_p(wz=0.5), th)    # a missing number never wins
+
+
+def test_probe_subset_is_dev_only_and_inside_the_dev_set():
+    c = _core()
+    th, ev = c.load_sets(True)
+    assert set(c.PROBE["profiles"]) <= set(ev["upper_body"]) and set(c.PROBE["commands"]) <= set(ev["velocity"])
+    src = (ROOT / "scripts/rl_train_stage1.py").read_text()
+    assert "core.load_sets(True)" in src and "load_sets(False)" not in src      # the probe never touches held-out
+
+
+def test_sweep_ranking_and_guards(tmp_path):
+    """Pilot sweep (2026-11-30): the winner is the pilot with the fewest failed DEV checks, then falls, then margins;
+    unknown variants and a --root that belongs to another sweep are refused; no held-out path anywhere."""
+    import subprocess
+    sw = _load("rl_sweep_stage1")
+    th = _core().load_sets(True)[0]
+    pilots = {"v2": _p(n_fail=2, wz=0.26, drift=0.68), "v3": _p(n_fail=2, falls=2, wz=0.237, drift=0.47),
+              "v1": _p(n_fail=5, falls=1, wz=0.31, drift=1.6), "v4x": None}
+    assert sw.rank(pilots, th) == ["v2", "v3", "v1"]                 # v3 has falls -> behind v2; unevaluated dropped
+    run = lambda *x: subprocess.run([sys.executable, str(ROOT / "scripts/rl_sweep_stage1.py"), "--root",
+                                     str(tmp_path / "s"), "--init-from", "/nowhere", *x], capture_output=True, text=True)
+    r = run("--variants", "v2,v9")
+    assert r.returncode != 0 and "unknown" in (r.stdout + r.stderr)
+    (tmp_path / "s").mkdir()
+    (tmp_path / "s/sweep.json").write_text(json.dumps({"variants": ["v1"], "init_from": "/other"}))
+    r = run("--variants", "v2,v3", "--stage", "full")
+    assert r.returncode != 0 and "belongs to another sweep" in (r.stdout + r.stderr)
+    src = (ROOT / "scripts/rl_sweep_stage1.py").read_text()
+    assert "eval_heldout" not in src and '"--dev"' in src and '"--stand-start", "rest"' in src
+
+
+def _load_variants():
+    spec = importlib.util.spec_from_file_location("variants", ROOT / "src/humanoid_rl/humanoid_rl/train/variants.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+def test_cloud_run_supports_a_variant_list():
+    import subprocess
+    cloud = (ROOT / "scripts/cloud_run_stage1.sh").read_text()
+    assert "--variants) VARIANTS=$2" in cloud and "--pilot-steps) PILOT=$2" in cloud and "rl_sweep_stage1.py" in cloud
+    assert '--target "$COST_STEPS"' in cloud and "--probe --early-stop" in cloud
+    assert 'CHECK_VARIANTS <<' in cloud.replace('$CHECK_VARIANTS <<', 'CHECK_VARIANTS <<')   # pre-flight every variant
+    # the cost covers every pilot + the full run (the same one-liner the script runs)
+    line = [l for l in cloud.splitlines() if 'COST_STEPS=$("$PY" -c' in l][0]
+    code = line.split('-c "')[1].rsplit('"', 1)[0]
+    out = subprocess.run([sys.executable, "-c", code, "v4a,v4b,v4c", "20e6", "120e6"], capture_output=True, text=True)
+    assert out.stdout.strip() == "180000000"
+    sweep_part = cloud[cloud.index('if [ -n "$VARIANTS" ]; then                   # 2\''):]
+    assert "eval_heldout" not in sweep_part.split("exit 0")[0]                                   # sweeps: DEV only

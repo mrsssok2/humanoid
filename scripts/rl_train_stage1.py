@@ -23,6 +23,8 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT / f"src/{p}") for p in ("humanoid_rl", "humanoid_common", "humanoid_safety")]
+from humanoid_rl.train.variants import VARIANTS  # noqa: E402  (jax-free)
 
 
 def abs_path(p) -> Path:
@@ -77,7 +79,7 @@ def main():
     ap.add_argument("--env", default="G1LegsFlat", choices=["G1LegsFlat", "G1JoystickFlatTerrain"])
     ap.add_argument("--cpu-tiny", action="store_true", help="toy run on CPU: pipeline check only, no learning claimed")
     ap.add_argument("--clip-bank", default=None, help="npz (K, T, 17) of slowed training upper-body clips (optional)")
-    ap.add_argument("--variant", default="v1", choices=["v1", "v2", "v3"], help="env / reward variant (g1_legs_env.py)")
+    ap.add_argument("--variant", default="v1", choices=VARIANTS, help="env / reward variant (g1_legs_env.py)")
     ap.add_argument("--init-from", default=None, help="fine-tune: start from the newest checkpoint of this run dir")
     ap.add_argument("--timesteps", type=int, default=None, help="total (default: Playground's tuned value, 200M)")
     ap.add_argument("--num-envs", type=int, default=None)
@@ -85,7 +87,15 @@ def main():
     ap.add_argument("--full-envelope", action="store_true",
                     help="Playground's command ranges (|vx|<=1, |vy|<=0.5, |wz|<=1) instead of ours (0.5 / 0.3 / 0.8)")
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--probe", action="store_true",
+                    help="quick DEV probe (24 DEV episodes, eval_stage1_core.PROBE) on every checkpoint -> probe.jsonl")
+    ap.add_argument("--early-stop", action="store_true", help="with --probe: stop when probes get worse (falls / wz / "
+                    "drift, eval_stage1_core.early_stop) and export the BEST probed checkpoint")
+    ap.add_argument("--probe-patience", type=int, default=3)
+    ap.add_argument("--probe-episode-s", type=float, default=None, help="probe episode length (default: the eval's)")
     a = ap.parse_args()
+    if a.early_stop and not a.probe:
+        ap.error("--early-stop needs --probe")
 
     os.environ.setdefault("XLA_PYTHON_CLIENT_PREALLOCATE", "false")
     import jax
@@ -150,6 +160,8 @@ def main():
         params = {k: v for k, v in cfg.to_dict().items() if k != "network_factory"}
         params.update(num_timesteps=remaining, num_evals=max(1, round(cfg.num_evals * remaining / cfg.num_timesteps)))
         restore = newest_checkpoint(ckpt) if prev else None
+        start_ckpt = restore or (str(abs_path(newest_checkpoint(a.init_from))) if a.init_from else None)
+        probe = Probe(ckpt, a, done, session, start_ckpt) if a.probe else None
         init_params = None
         if not prev and a.init_from:                       # fine-tune from another run (same observation / action)
             from brax.training import checkpoint
@@ -159,12 +171,83 @@ def main():
             init_params = checkpoint.load(src)[:3]
             meta["init_checkpoint"] = src
             print(json.dumps({"init_from": meta["init_checkpoint"]}))
-        make_policy, trained, metrics = ppo.train(
-            environment=env, eval_env=eval_env, network_factory=net, seed=a.seed + done, progress_fn=progress,
-            wrap_env_fn=wrapper.wrap_for_brax_training, randomization_fn=registry.get_domain_randomizer(base_env),
-            save_checkpoint_path=str(session), restore_checkpoint_path=restore, restore_params=init_params, **params)
+        def progress_and_stop(step, metrics):
+            progress(step, metrics)
+            if probe is not None and a.early_stop:      # called AFTER the checkpoint of this step was saved
+                probe.check_stop()
+
+        try:
+            make_policy, trained, metrics = ppo.train(
+                environment=env, eval_env=eval_env, network_factory=net, seed=a.seed + done,
+                progress_fn=progress_and_stop, policy_params_fn=probe.run if probe else (lambda *x: None),
+                wrap_env_fn=wrapper.wrap_for_brax_training, randomization_fn=registry.get_domain_randomizer(base_env),
+                save_checkpoint_path=str(session), restore_checkpoint_path=restore, restore_params=init_params, **params)
+        except EarlyStop as e:
+            from brax.training import checkpoint
+            best = probe.best()
+            print(json.dumps({"early_stop": str(e), "best": best}))
+            export(checkpoint.load(best["ckpt"]), env.action_size, ckpt, cfg)
+            (ckpt / "DONE").write_text(json.dumps({**meta, "early_stop": str(e), "exported_from": best["ckpt"],
+                                                   "best_probe": best, "finished": time.strftime("%Y-%m-%dT%H:%M:%S")}))
+            return
         export(trained, env.action_size, ckpt, cfg)
-        (ckpt / "DONE").write_text(json.dumps({**meta, "finished": time.strftime("%Y-%m-%dT%H:%M:%S")}))
+        (ckpt / "DONE").write_text(json.dumps({**meta, "best_probe": probe.best() if probe else None,
+                                               "finished": time.strftime("%Y-%m-%dT%H:%M:%S")}))
+
+
+class EarlyStop(Exception):
+    pass
+
+
+class Probe:
+    """Quick DEV probe on every checkpoint (Brax policy_params_fn: called with the params of step N just BEFORE the
+    step-N checkpoint is saved, and once at step 0 = the warm start / restored params). Appends to probe.jsonl
+    (global step, checkpoint path, summary); the history survives resumes. Early stop: eval_stage1_core.early_stop."""
+
+    def __init__(self, ckpt: Path, a, done: int, session: Path, start_ckpt):
+        import jax
+        from humanoid_rl import eval_stage1_core as core
+        self.core, self.ckpt, self.a, self.done, self.session, self.start_ckpt = core, ckpt, a, done, session, start_ckpt
+        self.th, ev = core.load_sets(True)
+        self.env = core.eval_env(a.variant)
+        P = core.PROBE
+        ep_s = a.probe_episode_s or self.th["sim"]["episode_s"]
+        self.b = core.build_cases(self.env, ev, True, P["episodes"], ep_s, P["profiles"], P["commands"], "rest")
+        self.log = ckpt / "probe.jsonl"
+        self.hist = [json.loads(l) for l in self.log.read_text().splitlines()] if self.log.exists() else []
+        env = self.env
+
+        def rollout(make_policy, params, keys, ub, cmd, fr):
+            pol = make_policy(params, deterministic=True)
+            act = lambda obs: pol(obs, jax.random.PRNGKey(0))[0]
+            return jax.vmap(core.make_episode(env, act))(keys, ub, cmd, fr)
+        self.rollout = jax.jit(rollout, static_argnums=0)
+
+    def run(self, step, make_policy, params):
+        g = int(step) + self.done
+        if any(h["step"] == g for h in self.hist):      # a resumed session re-probes its restored checkpoint: skip
+            return
+        b = self.b
+        t0 = time.time()
+        out = self.rollout(make_policy, params, b["keys"], b["ub"], b["cmd"], b["from_rest"])
+        _, checks = self.core.score(out, b, self.th)
+        ck = str(self.session / f"{int(step):012d}") if int(step) > 0 else self.start_ckpt
+        row = {"step": g, "ckpt": ck, **self.core.summary(checks), "probe_s": round(time.time() - t0, 1)}
+        self.hist.append(row)
+        with self.log.open("a") as f:
+            f.write(json.dumps(row) + "\n")
+        print({"probe": row})
+
+    def best(self):
+        ok = [h for h in self.hist if h["ckpt"]]
+        return min(ok, key=lambda h: self.core.rank_key(h, self.th)) if ok else None
+
+    def check_stop(self):
+        stop, why = self.core.early_stop(self.hist, patience=self.a.probe_patience)
+        if os.environ.get("HUMANOID_TEST_FORCE_EARLY_STOP") == "1" and len(self.hist) >= 2:   # tests only
+            stop, why = True, "forced by test"
+        if stop:
+            raise EarlyStop(why)
 
 
 def finish_from_checkpoint(ckpt: Path, meta, n_act, cfg):
