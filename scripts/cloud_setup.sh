@@ -57,4 +57,4 @@ PY
   || die "MuJoCo Menagerie download failed"
 "$VENV/bin/python" -m pip freeze > "$WORK/pip_freeze_cloud.txt" 2>/dev/null || uv pip freeze --python "$VENV/bin/python" > "$WORK/pip_freeze_cloud.txt"
 echo
-echo ">>> SETUP OK. Next: bash $WORK/scripts/cloud_run_stage1.sh --variant v2 --price-per-h PRICE [--init-from DIR] <<<"
+echo ">>> SETUP OK. Next: bash $WORK/scripts/cloud_run_stage1.sh --price-per-h PRICE [--currency USD] --init-from ~/v2_ckpt/000121405440 <<<"

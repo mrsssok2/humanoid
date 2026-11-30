@@ -442,3 +442,67 @@ fine-tune from the real v1 checkpoint (with relative paths, after the INC-0051 f
 - The script makes a 2-min speed test first and prints the **measured** steps/s and the projected hours and cost.
 - It asks before the full run, then runs DEV → held-out (held-out only if DEV passes) and packs a `.tar.gz`.
 - No cost is claimed before that measurement exists.
+
+## 14. Stage-1 v2 DEV result, root causes, v3 (2026-11-30)
+
+**v2** (Colab T4, 121.4M steps fine-tuned from v1, 1.4 h; run check OK). DEV only, so the held-out set is unused:
+
+| DEV check (threshold) | v1 | v2 |
+|---|---|---|
+| Falls (0) | 1/196 | **0/196** |
+| vx RMS (≤ 0.12) | 0.092 | 0.089 |
+| vy RMS (≤ 0.10) | 0.111 | **0.089** |
+| wz RMS (≤ 0.20) | 0.313 | 0.263 (FAIL) |
+| Stand drift (≤ 0.30 m) | 1.04 | 0.74 (FAIL) |
+| Upper-body copy (≤ 0.10) | 0.123 | **0.058** (mostly the wrist-gain fix) |
+
+**Turn tracking (INC-0052),** measured with `scripts/rl_diag_stage1.py` (CPU):
+- **Steady under-turn.** Achieved ≈ command − 0.25…0.30 rad/s at every size (v2 heading rate: 0.2 → 0.03, 0.4 → 0.12,
+  0.6 → 0.30, 0.8 → 0.50, 1.0 → 0.75). That is 2/3 of the dev_turn error.
+  - Not physical: the policy turns at 0.75 rad/s when commanded 1.0. Our safety cap is 0.5.
+  - Not the arms: the bias is the same with the upper body held.
+  - Not a cost equilibrium: the turn costs rise ~0.1 for a possible +0.3 of tracking reward.
+  - What happens instead: the instantaneous yaw-rate reward is ~0.5 for *every* command, because the gait wobble masks
+    the bias.
+  - In-place turns are only ~6.7 % of Playground's command box, and have the largest bias.
+- **Pelvis yaw wobble.** 0.19–0.21 rad/s RMS even walking straight; 55–79 % of its power is above 3.2 Hz.
+  - It peaks near touchdowns and is only weakly tied to action changes, so it comes from the stepping itself.
+  - Random arm goals raise it to 0.36.
+- **Reference Playground G1 policy:** NOT tested. No pretrained weights ship with Playground 0.2.0, and training one
+  needs a GPU. The closest proxy is v1 with the arms held (Playground's recipe), which under-turns the same way.
+
+**Stand drift (INC-0053, INC-0054),** from an exact replay of the 28 DEV stand episodes (same keys):
+- **Reset recovery.** 4 of the 6 failures happen mostly in the first 2 s, before any arm moves. Playground's `reset` gives
+  each episode a random ±0.5 m/s base velocity, which the "nominal" eval inherits (INC-0054; evaluator unchanged, a
+  decision for the user).
+- **Slow walk-off.** The rest is a stepping walk-off while a pose is held (arms-wide: 0.08 m/s mean, 1.03 m in 20 s).
+  - The CoM stays inside the support (2–4 cm ahead).
+  - A velocity-only stand penalty barely sees 0.08 m/s.
+  - Training never held a pose longer than ~2 s.
+
+**v3 = v2 +** (`--variant v3`; no observation change, so it warm-starts directly from v2):
+- an integrated heading-error reward (0.5, error clipped at 0.5 rad, reset on command change);
+- 15 % pure in-place turn commands;
+- a yaw-rate-change cost (−0.5);
+- a stand position-anchor cost (−1.0 × distance, clipped at 1 m);
+- 30 % of episodes with ~8 s upper-body holds.
+
+The weights are first guesses for DEV to settle.
+
+**Tests:** 6 v3 env tests. Five pass on CPU. The 6th, the Brax-wrapper step test, timed out at 280 s, niced behind
+Gurdy 3.0's run (INC-0055); it is NOT yet passed. The cloud speed test runs v3 end to end before the cost prompt.
+
+**Run v3** (DEV only; the held-out eval waits for review). Upload one 1.8 MB checkpoint folder; 120M steps.
+- Colab: cells W1–W3.
+- Vast.ai RTX 4090:
+  ```bash
+  bash cloud_setup.sh                       # repo, Python 3.12 venv, pinned JAX CUDA-12 set, GPU check
+  mkdir -p ~/v2_ckpt && tar -xzf v2_ckpt_000121405440.tar.gz -C ~/v2_ckpt
+  bash ~/humanoid/scripts/cloud_run_stage1.sh --init-from ~/v2_ckpt/000121405440 --price-per-h <USD/h> --currency USD
+  ```
+- What the cloud script does:
+  1. a pre-flight (the checkpoint loads; obs 86 = env);
+  2. a 2-min speed test, then the measured steps/s, hours and ₹ cost against the shared ₹1000 cap. It stops over the
+     cap, otherwise asks y/N;
+  3. the full run, then the DEV eval;
+  4. packs `~/runs/stage1_v3.tar.gz`.

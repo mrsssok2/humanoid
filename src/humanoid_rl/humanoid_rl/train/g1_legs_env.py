@@ -31,8 +31,15 @@ def default_config(variant: str = "v1"):
     # stage-1 v2 switches (INC-0047 / INC-0048); v1 = all off = the policy trained on Colab 2026-11-29
     cfg.v2 = dict(wrist_kp=None, freeze_phase_at_zero_cmd=False, phase_reward_command_only=False, zero_cmd_prob=0.1)
     cfg.reward_config.scales["stand_vel"] = 0.0
+    # stage-1 v3 switches (INC-0052 / INC-0053); off for v1 / v2. None of them touches the observation (v2 -> v3 warm start)
+    cfg.v3 = dict(pure_turn_prob=0.0, long_hold_prob=0.0, long_hold_s=8.0, heading_err_clip=0.5, heading_sigma=0.1,
+                  anchor_clip_m=1.0)
+    for k in ("tracking_heading", "stand_anchor", "yaw_rate_change"):
+        cfg.reward_config.scales[k] = 0.0
     if variant == "v2":
         apply_v2(cfg)
+    elif variant == "v3":
+        apply_v3(cfg)
     elif variant != "v1":
         raise ValueError(f"unknown variant {variant!r}")
     return cfg
@@ -52,12 +59,31 @@ def apply_v2(cfg):
     return cfg
 
 
+def apply_v3(cfg):
+    """Stage-1 v3 = v2 + fixes for the causes measured on v2 (DEV + scripts/rl_diag_stage1.py, 2026-11-30):
+    INC-0052 turn: a STEADY under-turn (achieved ~= command - 0.25..0.3 rad/s; 2/3 of the turn MSE is bias) that the
+      turn costs do not explain (they rise ~0.1 for a ~0.3 tracking gain): the instantaneous yaw-rate reward is
+      flat (~0.5 for every command) because the gait wobble masks the bias -> a low-noise INTEGRATED heading-error
+      reward, plus pure in-place turns (6.7 % of Playground's command box, the worst case) at 15 %; and the
+      >3.2 Hz pelvis yaw wobble (0.21 rms even walking straight) -> a step-to-step yaw-rate change cost.
+    INC-0053 stand: drift = stepping walk-off at ~0.08 m/s that a VELOCITY-only penalty barely sees -> a position
+      anchor cost while told to stand; training never held an extreme upper-body pose > ~2 s (DEV holds 18 s) ->
+      30 % of episodes with ~8 s holds."""
+    apply_v2(cfg)
+    cfg.v3.update(pure_turn_prob=0.15, long_hold_prob=0.3)
+    cfg.reward_config.scales["tracking_heading"] = 0.5
+    cfg.reward_config.scales["stand_anchor"] = -1.0
+    cfg.reward_config.scales["yaw_rate_change"] = -0.5
+    return cfg
+
+
 class G1LegsJoystick(g1j.Joystick):
     def __init__(self, task: str = "flat_terrain", config=None, config_overrides=None, clip_bank: np.ndarray | None = None):
         mjx_env.ensure_menagerie_exists()     # G1 meshes (MuJoCo Menagerie, pinned commit); registry.load does this too
         super().__init__(task=task, config=config or default_config(), config_overrides=config_overrides)
         v2 = dict(self._config.v2) if "v2" in self._config else {}
         self._v2 = v2
+        self._v3 = dict(self._config.v3) if "v3" in self._config else {}
         if v2.get("wrist_kp"):                # stronger wrist position gains (INC-0047), then rebuild the MJX model
             kp = float(v2["wrist_kp"])
             for i in range(self._mj_model.nu):
@@ -124,11 +150,15 @@ class G1LegsJoystick(g1j.Joystick):
         info["ub_target"] = jp.clip(qpos_joints[self._up_idx], self._up_lo, self._up_hi)
         info["ub_clip"] = jax.random.randint(k3, (), 0, 1 if self._bank is None else self._bank.shape[0])
         info["ub_t"] = jp.zeros((), jp.int32)
+        k4 = jax.random.fold_in(k3, 7)
+        info["ub_long_hold"] = jax.random.bernoulli(k4, float(self._v3.get("long_hold_prob", 0.0)))
         return info
 
     def _ub_step(self, info, rng):
         k1, k2 = jax.random.split(rng)
-        p_resample = self.dt / ((self._hold_s[0] + self._hold_s[1]) / 2)
+        mean_hold = jp.where(info["ub_long_hold"], float(self._v3.get("long_hold_s", 8.0)),
+                             (self._hold_s[0] + self._hold_s[1]) / 2)   # v3: some episodes hold poses for ~8 s
+        p_resample = self.dt / mean_hold
         resample = jax.random.bernoulli(k1, p_resample, self._up_lo.shape)
         g_new, s_new = self._new_goals(k2)
         goal = jp.where(resample, g_new, info["ub_goal"])
@@ -154,6 +184,9 @@ class G1LegsJoystick(g1j.Joystick):
         info["last_act"] = jp.zeros(12)
         info["last_last_act"] = jp.zeros(12)
         info = self._ub_init(info, k_ub, state.data.qpos[7:])
+        info["heading_err"] = jp.zeros(())                               # v3 terms (computed always, scaled 0 before v3)
+        info["stand_anchor"] = state.data.qpos[0:2]
+        info["last_wz"] = self.get_gyro(state.data, "pelvis")[2]
         contact = jp.array([state.data.sensordata[self._mj_model.sensor_adr[s]] > 0
                             for s in self._feet_floor_found_sensor])
         return state.replace(info=info, obs=self._get_obs(state.data, info, contact))
@@ -170,8 +203,16 @@ class G1LegsJoystick(g1j.Joystick):
         if not self._external:
             info = self._ub_step(info, k_ub)
         prev = info["last_act"]
+        cmd = info["command"]
         state = super().step(state.replace(info=info), self.full_action(action, info["ub_target"]))
         info = dict(state.info)
+        wz = self.get_gyro(state.data, "pelvis")[2]
+        clip = float(self._v3.get("heading_err_clip", 0.5))
+        err = jp.clip(info["heading_err"] + (cmd[2] - wz) * self.dt, -clip, clip)    # integrated yaw error
+        info["heading_err"] = jp.where(jp.any(info["command"] != cmd), 0.0, err)     # new command: start over
+        still = jp.linalg.norm(cmd) < 0.01
+        info["stand_anchor"] = jp.where(still, info["stand_anchor"], state.data.qpos[0:2])   # fixed while told to stand
+        info["last_wz"] = wz
         info["last_last_act"], info["last_act"] = prev, action              # leg actions only
         if self._v2.get("freeze_phase_at_zero_cmd"):                       # Playground's own (commented) fix
             still = jp.linalg.norm(info["command"]) < 0.01
@@ -181,10 +222,17 @@ class G1LegsJoystick(g1j.Joystick):
     # ------------------------------------------------------------------ v2 reward / command changes
     def sample_command(self, rng):
         p0 = float(self._v2.get("zero_cmd_prob", 0.1)) if hasattr(self, "_v2") else 0.1
-        k1, k2 = jax.random.split(rng)
+        pt = float(self._v3.get("pure_turn_prob", 0.0)) if hasattr(self, "_v3") else 0.0
+        k1, k2, k3, k4 = jax.random.split(rng, 4)
         cmd = super().sample_command(k1)                       # (has its own 10 % zero draw)
+        p0 = p0 / (1.0 - pt)                                    # zeros stay p0 of ALL commands after the pure turns
         extra = jp.maximum(0.0, (p0 - 0.1) / 0.9)               # top up to p0 in total
-        return jp.where(jax.random.bernoulli(k2, extra), jp.zeros(3), cmd)
+        cmd = jp.where(jax.random.bernoulli(k2, extra), jp.zeros(3), cmd)
+        if pt <= 0.0:
+            return cmd
+        lo, hi = self._config.ang_vel_yaw                       # v3: pure in-place turns (INC-0052)
+        turn = jp.array([0.0, 0.0, 1.0]) * jax.random.uniform(k4, minval=lo, maxval=hi)
+        return jp.where(jax.random.bernoulli(k3, pt), turn, cmd)
 
     def _reward_feet_phase(self, data, phase, foot_height, command):
         r = super()._reward_feet_phase(data, phase, foot_height, command)
@@ -196,7 +244,13 @@ class G1LegsJoystick(g1j.Joystick):
         r = super()._get_reward(data, action, info, metrics, done, first_contact, contact)
         still = jp.linalg.norm(info["command"]) < 0.01
         v = self.get_local_linvel(data, "pelvis")[:2]
-        r["stand_vel"] = (jp.linalg.norm(v) + jp.abs(self.get_gyro(data, "pelvis")[2])) * still
+        wz = self.get_gyro(data, "pelvis")[2]
+        r["stand_vel"] = (jp.linalg.norm(v) + jp.abs(wz)) * still
+        # v3 (scaled 0 before v3): integrated heading error, position anchor while standing, yaw-rate change
+        r["tracking_heading"] = jp.exp(-jp.square(info["heading_err"]) / float(self._v3.get("heading_sigma", 0.1)))
+        r["stand_anchor"] = jp.minimum(jp.linalg.norm(data.qpos[0:2] - info["stand_anchor"]),
+                                       float(self._v3.get("anchor_clip_m", 1.0))) * still
+        r["yaw_rate_change"] = jp.square(wz - info["last_wz"])
         return r
 
     # ------------------------------------------------------------------ leg-only regularisers

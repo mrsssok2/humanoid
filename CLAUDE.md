@@ -9,7 +9,9 @@
    `src/humanoid_bringup/test/test_flags.py` enforces this. Turning a flag on is a deliberate, local act.
 4. **One heavy GPU job at a time** (6 GB GPU). Heavy = Gazebo with rendering, Whisper > small, local LLM,
    text-to-motion model, RL training. Check `nvidia-smi` and `docs/gpu_lock.md` before starting one;
-   never run two. CPU-only host tests are always fine. Gazebo runs take the shared lock `~/projects/.gpu_lock`
+   never run two. CPU-only host tests are always fine; long CPU jobs (> 5 min: RL evals / replays / tiny training) are
+   NOT: check `scripts/gpu_lock.sh status` + `docker ps` for an active Gazebo run first and run them under `nice -n 19`
+   (INC-0055: my CPU replays slowed Gurdy 3.0's sim to 0.19x). Gazebo runs take the shared lock `~/projects/.gpu_lock`
    (`scripts/gpu_lock.sh`, identical copy in every project; never edit it here alone).
 5. **Honest limits.** Report measured numbers, not hopes. State what was *not* tested (e.g. "tested on
    synthetic poses only, not a real webcam"). No "works" without a test or a run log to point at.
@@ -94,6 +96,9 @@
   cap Rs 1000; Colab free first; RunPod A100 speed test and ONE 3-5 h full run only with the user's OK for a rupee
   amount (scripts/runpod_train.sh refuses otherwise). Keep speed caps (slow clips); live in MuJoCo; Gazebo = kinematic
   demo. Walking is kinematic today.
+  Stage-1 v1 held-out FAIL (INC-0047/0050); v2 (Colab, fine-tuned) DEV 4/6: wz 0.263 + stand drift 0.74 still FAIL.
+  Causes (INC-0052..0054): steady under-turn + gait yaw wobble; reset-shove recovery + slow walk-off. v3 (`--variant
+  v3`) prepared, DEV only; cloud: scripts/cloud_run_stage1.sh (pre-flight, measured cost vs cap, DEV only by default).
 
 ## Host workflow (no ROS needed)
 ```bash

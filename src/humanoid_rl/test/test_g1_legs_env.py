@@ -79,3 +79,99 @@ def test_v1_default_unchanged():
     c = default_config()
     assert c.v2["wrist_kp"] is None and c.reward_config.scales["stand_vel"] == 0.0
     assert c.reward_config.tracking_sigma == 0.25 and c.reward_config.scales["action_rate"] == 0.0
+
+
+# ---------------------------------------------------------------- stage-1 v3 switches (INC-0052 / INC-0053; tests first)
+@pytest.fixture(scope="module")
+def env_v3():
+    from humanoid_rl.train.g1_legs_env import G1LegsJoystick, default_config
+    return G1LegsJoystick(config=default_config("v3"))
+
+
+def test_v3_config_is_v2_plus_the_new_terms():
+    from humanoid_rl.train.g1_legs_env import default_config
+    c2, c3 = default_config("v2"), default_config("v3")
+    for k in ("wrist_kp", "freeze_phase_at_zero_cmd", "phase_reward_command_only", "zero_cmd_prob"):
+        assert c3.v2[k] == c2.v2[k]                                     # v3 keeps every v2 fix
+    s = c3.reward_config.scales
+    assert s["tracking_heading"] > 0 and s["stand_anchor"] < 0 and s["yaw_rate_change"] < 0
+    assert 0 < c3.v3["pure_turn_prob"] < 0.5 and 0 < c3.v3["long_hold_prob"] < 1
+    assert c3.v3["heading_err_clip"] > 0 and c3.v3["long_hold_s"] > c3.upper_body["hold_s"][1]
+    for c in (default_config("v1"), c2):                                # older variants: new terms off
+        assert c.reward_config.scales["tracking_heading"] == 0.0 and c.reward_config.scales["stand_anchor"] == 0.0
+        assert c.reward_config.scales["yaw_rate_change"] == 0.0 and c.v3["pure_turn_prob"] == 0.0
+
+
+def test_v3_heading_reference_integrates_the_command_and_is_clipped(env_v3):
+    """err_t = clip(err_{t-1} + (wz_cmd - wz_pelvis) * dt, +-clip); 0 again when the command changes.
+    (A zero-action robot topples and spins, so the test checks the rule step by step, not a sign.)"""
+    import jax.numpy as jnp
+    reset, step = jax.jit(env_v3.reset), jax.jit(env_v3.step)
+    st = reset(jax.random.PRNGKey(3))
+    info = dict(st.info)
+    info["command"] = jnp.array([0.0, 0.0, 0.5])
+    st = st.replace(info=info)
+    clip = env_v3._config.v3["heading_err_clip"]
+    for _ in range(60):
+        prev = float(st.info["heading_err"])
+        st = step(st, jnp.zeros(12))
+        wz = float(env_v3.get_gyro(st.data, "pelvis")[2])
+        want = float(np.clip(prev + (0.5 - wz) * env_v3.dt, -clip, clip))
+        assert abs(float(st.info["heading_err"]) - want) < 1e-4
+    info = dict(st.info)
+    info["command"] = jnp.array([0.0, 0.0, 0.5])
+    info["step"] = jnp.array(501)                         # Playground re-samples the command after step 500
+    st = step(st.replace(info=info), jnp.zeros(12))
+    if not np.allclose(np.asarray(st.info["command"]), [0.0, 0.0, 0.5]):
+        assert float(st.info["heading_err"]) == 0.0
+
+
+def test_v3_pure_turn_commands(env_v3):
+    cmds = np.asarray(jax.vmap(env_v3.sample_command)(jax.random.split(jax.random.PRNGKey(0), 4000)))
+    pure = (np.abs(cmds[:, 0]) < 1e-6) & (np.abs(cmds[:, 1]) < 1e-6) & (np.abs(cmds[:, 2]) > 1e-6)
+    p = env_v3._config.v3["pure_turn_prob"]
+    assert abs(pure.mean() - p) < 0.04, pure.mean()
+    assert np.all(np.abs(cmds[pure, 2]) <= env_v3._config.ang_vel_yaw[1] + 1e-6)
+
+
+def test_v3_stand_anchor_and_yaw_rate_change(env_v3):
+    import jax.numpy as jnp
+    reset, step = jax.jit(env_v3.reset), jax.jit(env_v3.step)
+    st = reset(jax.random.PRNGKey(4))
+    info = dict(st.info)
+    info["command"] = jnp.zeros(3)
+    st = step(st.replace(info=info), jnp.zeros(12))
+    a0 = np.asarray(st.info["stand_anchor"])
+    # move the base 0.4 m: the anchor stays, the cost (scaled, negative) grows with the distance
+    d = st.data.replace(qpos=st.data.qpos.at[0].add(0.4))
+    r = env_v3._get_reward(d, jnp.zeros(12), st.info, st.metrics, jnp.zeros(()), jnp.zeros(2, bool), jnp.ones(2, bool))
+    assert abs(float(r["stand_anchor"]) - min(0.4, env_v3._config.v3["anchor_clip_m"])) < 0.05
+    assert np.allclose(np.asarray(step(st, jnp.zeros(12)).info["stand_anchor"]), a0)
+    info = dict(st.info)
+    info["last_wz"] = jnp.array(1.0)
+    r = env_v3._get_reward(st.data, jnp.zeros(12), info, st.metrics, jnp.zeros(()), jnp.zeros(2, bool), jnp.ones(2, bool))
+    wz = float(env_v3.get_gyro(st.data, "pelvis")[2])
+    assert abs(float(r["yaw_rate_change"]) - (wz - 1.0) ** 2) < 1e-4
+
+
+def test_v3_long_holds(env_v3):
+    sts = jax.vmap(jax.jit(env_v3.reset))(jax.random.split(jax.random.PRNGKey(5), 2000))
+    lh = np.asarray(sts.info["ub_long_hold"])
+    assert abs(lh.mean() - env_v3._config.v3["long_hold_prob"]) < 0.05
+
+
+def test_v3_runs_inside_the_brax_training_wrapper(env_v3):
+    """What PPO runs: domain randomisation + episode / autoreset wrapper, batched reset and steps (catches metric /
+    info structure mismatches like the stage-2 one before a paid GPU run)."""
+    import jax.numpy as jnp
+    from mujoco_playground import registry, wrapper
+    rand = registry.get_domain_randomizer("G1JoystickFlatTerrain")
+    w = wrapper.wrap_for_brax_training(env_v3, episode_length=20, action_repeat=1,
+                                       randomization_fn=lambda m: rand(m, jax.random.split(jax.random.PRNGKey(0), 4)))
+    st = jax.jit(w.reset)(jax.random.split(jax.random.PRNGKey(1), 4))
+    step = jax.jit(w.step)
+    for _ in range(25):                                   # crosses one autoreset (episode_length 20)
+        st = step(st, jnp.zeros((4, 12)))
+    for k in ("tracking_heading", "stand_anchor", "yaw_rate_change"):
+        assert np.all(np.isfinite(np.asarray(st.metrics[f"reward/{k}"])))
+    assert np.all(np.isfinite(np.asarray(st.reward)))

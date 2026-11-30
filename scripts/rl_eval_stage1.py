@@ -54,7 +54,7 @@ def main():
     ap.add_argument("--profiles", default=",".join(k for k, v in EV["upper_body"].items() if v["kind"] != "clips"))
     ap.add_argument("--commands", default=",".join(EV["velocity"]))
     ap.add_argument("--dev", action="store_true", help="DEV set (src/humanoid_rl/eval/dev_stage1.yaml), not held-out")
-    ap.add_argument("--variant", default="v1", choices=["v1", "v2"], help="the env variant the policy was trained on")
+    ap.add_argument("--variant", default="v1", choices=["v1", "v2", "v3"], help="the env variant the policy was trained on")
     a = ap.parse_args()
 
     import jax
@@ -128,6 +128,9 @@ def main():
         res.append({"profile": p, "command": c, "seed": s, "fell": fell, "t_end": end * dt,
                     "sq_err": (ev ** 2).sum(0).tolist(), "n": int(m.sum()),
                     "drift_m": float(np.linalg.norm(out["xy"][i][end - 1] - out["xy"][i][0])),
+                    # INFORMATION ONLY (INC-0054; the check above is unchanged): drift after the first 2 s, i.e.
+                    # without the recovery from the reset's random base velocity (Playground reset: U(-0.5, 0.5) m/s)
+                    "drift_after_2s_m": float(np.linalg.norm(out["xy"][i][end - 1] - out["xy"][i][min(end - 1, int(2.0 / dt))])),
                     "ub_rms": float(np.sqrt(np.mean(out["ub_err"][i][:end] ** 2))),
                     "policy_never_drove_upper_body": bool(out["up_tgt_ok"][i][:end].all())})
     th = TH["upper_body_disturbance"]
@@ -170,6 +173,7 @@ def main():
         sq = np.sum([r["sq_err"] for r in rs], 0) / max(n, 1) if n else [float("nan")] * 3
         rows.append({"profile": p, "command": c, "falls": sum(r["fell"] for r in rs), "n": len(rs),
                      "rms": np.sqrt(sq).round(3).tolist(), "drift_max": round(max(r["drift_m"] for r in rs), 3),
+                     "drift_after_2s_max": round(max(r["drift_after_2s_m"] for r in rs), 3),
                      "ub_rms_max": round(max(r["ub_rms"] for r in rs), 3)})
     json.dump(rows, open(Path(a.out) / "breakdown.json", "w"), indent=1)
     print(f"rl_eval_stage1 ({verdict})")

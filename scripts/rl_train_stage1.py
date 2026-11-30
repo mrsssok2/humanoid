@@ -31,7 +31,10 @@ def abs_path(p) -> Path:
 
 
 def newest_checkpoint(run_dir) -> str:
-    """Absolute path of the newest checkpoint of a run dir (session dirs s000, s001, ...), or None."""
+    """Absolute path of the newest checkpoint of a run dir (session dirs s000, s001, ...), or None.
+    A single checkpoint folder (orbax: _CHECKPOINT_METADATA inside, e.g. an uploaded s000/000121405440) is returned as is."""
+    if (abs_path(run_dir) / "_CHECKPOINT_METADATA").is_file():
+        return str(abs_path(run_dir))
     prev = sessions(abs_path(run_dir))
     return str(abs_path(f"{prev[-1][0]}/{prev[-1][1]:012d}")) if prev else None
 
@@ -74,7 +77,7 @@ def main():
     ap.add_argument("--env", default="G1LegsFlat", choices=["G1LegsFlat", "G1JoystickFlatTerrain"])
     ap.add_argument("--cpu-tiny", action="store_true", help="toy run on CPU: pipeline check only, no learning claimed")
     ap.add_argument("--clip-bank", default=None, help="npz (K, T, 17) of slowed training upper-body clips (optional)")
-    ap.add_argument("--variant", default="v1", choices=["v1", "v2"], help="env / reward variant (g1_legs_env.py)")
+    ap.add_argument("--variant", default="v1", choices=["v1", "v2", "v3"], help="env / reward variant (g1_legs_env.py)")
     ap.add_argument("--init-from", default=None, help="fine-tune: start from the newest checkpoint of this run dir")
     ap.add_argument("--timesteps", type=int, default=None, help="total (default: Playground's tuned value, 200M)")
     ap.add_argument("--num-envs", type=int, default=None)
