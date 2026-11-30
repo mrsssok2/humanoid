@@ -4,7 +4,9 @@ No jax needed: the helpers are plain path logic."""
 from __future__ import annotations
 
 import importlib.util
+import json
 import os
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -86,7 +88,8 @@ def test_cloud_run_guards():
     """Vast.ai v3 run (2026-11-30): pre-flight before any training, cost vs the SHARED Rs 1000 cap, DEV only by default."""
     cloud = (ROOT / "scripts/cloud_run_stage1.sh").read_text()
     assert cloud.index("# 0. pre-flight") < cloud.index("# 1. speed test") < cloud.index("# 2. full run")
-    assert "CAP_INR=1000" in cloud and "OVER THE SHARED CAP" in cloud and "--usd-inr" in cloud
+    assert "CAP_INR=1000" in cloud and "--usd-inr" in cloud and "cloud_cost.py" in cloud   # projection: cloud_cost.py
+    assert "OVER THE SHARED CAP" in (ROOT / "scripts/cloud_cost.py").read_text()
     assert "HELDOUT=0" in cloud and 'if [ "$HELDOUT" = 1 ] && grep -q "DEV PASS' in cloud
     assert "heldout-anyway" not in cloud
 
@@ -101,5 +104,61 @@ def test_eval_stand_start_definition():
 
 def test_cloud_run_says_destroy_and_todays_rate():
     cloud = (ROOT / "scripts/cloud_run_stage1.sh").read_text()
-    assert "DESTROY THE INSTANCE" in cloud and "STOP THE INSTANCE" not in cloud
+    assert "DESTROY / DELETE THE INSTANCE" in cloud and "STOP THE INSTANCE" not in cloud   # TIR calls it "Delete"
     assert "USD_INR=93" in cloud
+
+
+def _estimate(tmp_path, hours=0.5):
+    p = tmp_path / "estimate.json"
+    p.write_text(json.dumps({"gpu": "NVIDIA A100-SXM4-40GB", "steps_per_s": 80000.0, "compile_s": 90.0, "gpu_hours": hours}))
+    return p
+
+
+def test_cloud_cost_inr_is_not_converted(tmp_path):
+    """E2E TIR (2026-11-30): --price-per-h 179 is already rupees; INR is the default currency."""
+    import subprocess
+    r = subprocess.run([sys.executable, str(ROOT / "scripts/cloud_cost.py"), str(_estimate(tmp_path)),
+                        "--price-per-h", "179"], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    assert "Rs 134 at Rs 179/h" in r.stdout and "USD" not in r.stdout      # (0.5 + 0.25 h) x 179 = 134.25
+    assert "Rs 1,000 - Rs 0 spent" in r.stdout
+
+
+def test_cloud_cost_usd_conversion_and_cap(tmp_path):
+    import subprocess
+    run = lambda *a: subprocess.run([sys.executable, str(ROOT / "scripts/cloud_cost.py"), *map(str, a)],
+                                    capture_output=True, text=True)
+    r = run(_estimate(tmp_path), "--price-per-h", 2, "--currency", "USD")
+    assert r.returncode == 0 and "1.50 USD = Rs 140" in r.stdout          # 0.75 h x 2 USD x 93
+    r = run(_estimate(tmp_path, hours=5.0), "--price-per-h", 179, "--spent-inr", 200)   # 5.25 x 179 = 940 > 800
+    assert r.returncode == 1 and "OVER THE SHARED CAP" in r.stdout
+
+
+def test_cloud_scripts_fit_a_jupyter_container_without_sudo():
+    """E2E TIR JupyterLab (PyTorch v2.8 image, no SSH): only /home/jovyan persists; sudo may not exist; the image's
+    Python / pip settings (user installs, PYTHONPATH) must not leak into our venv; git may be missing."""
+    setup = (ROOT / "scripts/cloud_setup.sh").read_text()
+    run = (ROOT / "scripts/cloud_run_stage1.sh").read_text()
+    for s in (setup, run):                                    # same persistent-base rule in both
+        assert '[ -d /home/jovyan ] && [ -w /home/jovyan ]; then BASE=/home/jovyan; else BASE=$HOME' in s
+        assert "WORK=${WORK:-$BASE/humanoid}" in s and "VENV=${VENV:-$BASE/humanoid-venv}" in s
+        assert "$HOME/runs" not in s and "$HOME/humanoid" not in s
+    assert "RUN=$BASE/runs/stage1_$VARIANT" in run and '. "$VENV/humanoid_env.sh"' in run
+    # no sudo prompt, ever: apt only as root or with passwordless sudo
+    assert "sudo -n true" in setup and "$SUDO" not in setup
+    assert [l for l in setup.splitlines() if "sudo" in l.split("#")[0]] \
+        == ['  if [ "$(id -u)" = 0 ]; then "$@"; elif command -v sudo >/dev/null && sudo -n true 2>/dev/null; then sudo "$@"; else return 1; fi']
+    # caches / uv / its Python on the persistent disk; no user-site installs; isolated venv (no system site packages)
+    for k in ("UV_INSTALL_DIR=$BASE", "UV_PYTHON_INSTALL_DIR=$BASE", "UV_CACHE_DIR=$BASE", "PIP_CACHE_DIR=$BASE",
+              "PIP_USER=0", "PYTHONNOUSERSITE=1", "unset PYTHONPATH"):
+        assert k in setup, k
+    assert "--user" not in setup and "system-site-packages" not in setup
+    # no git: repo + Menagerie (pinned commit) from GitHub tarballs
+    assert "REPO_FROM_TARBALL" in setup and "REPO_FROM_TARBALL" in run
+    assert "MENAGERIE_COMMIT_SHA" in setup and 'filter="data"' in setup
+    # JAX's own pip CUDA 12 libs vs the image's CUDA 12.9: a REAL GPU computation, retried without the image's CUDA dirs
+    assert "block_until_ready" in setup and "humanoid_env.sh" in setup
+    # found by the no-git / no-sudo dry run: under set -e + pipefail, a grep -v that filters EVERY entry (exit 1) killed
+    # the script silently before the retry
+    assert "{ grep -v -i 'cuda\\|cudnn' || true; }" in setup
+    assert "--price-per-h PRICE [--currency INR|USD] --init-from $BASE/v2_ckpt/000121405440" in setup

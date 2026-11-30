@@ -545,3 +545,16 @@ falls, vx, vy, ub and still fails wz and stand drift.
   (2.358 -> 2.485): v1 stands by stepping in place, so its drift is a walk-off, not reset recovery (INC-0053).
 - The remaining v2 failures are the slow walk-off cases (INC-0053), which v3's `stand_anchor` term targets.
 Data (git-ignored): `rl_runs/rescore/<policy>_<set>_<rest|random>/`, `rl_runs/rescore/combined.json`.
+
+## 16. v3 on E2E TIR (2026-11-30)
+
+JupyterLab container, image "PyTorch v2.8" (Python 3.12, CUDA 12.9.1, Ubuntu 24.04), 1x A100 40GB, Rs 179/h, no SSH.
+Only `/home/jovyan` persists, so both cloud scripts put the repo, venv, uv, caches, checkpoint and runs there (BASE).
+The setup never needs sudo. Without git, it fetches the repo and Menagerie (pinned commit) as GitHub tarballs. Without
+a working `python3 -m venv`, it uses uv's own Python 3.12. The venv is isolated from the image's torch / CUDA and its
+pip settings. JAX uses its own pip CUDA 12 libraries, and setup fails loudly unless a real jitted GPU computation runs.
+If that fails, it retries once without the image's CUDA dirs in LD_LIBRARY_PATH. Cost: `--currency INR` (default) is not
+converted (`scripts/cloud_cost.py`, tested).
+Tested: unit tests, plus a dry run on the laptop without git, without sudo and with a broken `venv` (stub nvidia-smi, no
+jax): tarball fetch, both venv paths (system venv and uv) and the env-file retry. NOT tested: the real TIR image, the A100
+and the JAX GPU check there.
