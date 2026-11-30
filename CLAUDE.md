@@ -97,7 +97,8 @@
   amount (scripts/runpod_train.sh refuses otherwise). Keep speed caps (slow clips); live in MuJoCo; Gazebo = kinematic
   demo. Walking is kinematic today.
   Stage-1 v1 held-out FAIL (INC-0047/0050); v2 (Colab, fine-tuned) DEV 4/6: wz 0.263 + stand drift 0.74 still FAIL.
-  Causes (INC-0052..0054): steady under-turn + gait yaw wobble; reset-shove recovery + slow walk-off. v3 (`--variant
+  Causes (INC-0052..0054): steady under-turn + gait yaw wobble; reset-shove recovery + slow walk-off. Stand drift now scored from rest (INC-0056,
+  user decision; plan section 15 re-scores v1/v2 under both definitions: verdicts unchanged). v3 (`--variant
   v3`) prepared, DEV only; cloud: scripts/cloud_run_stage1.sh (pre-flight, measured cost vs cap, DEV only by default).
 
 ## Host workflow (no ROS needed)

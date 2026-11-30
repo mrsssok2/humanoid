@@ -489,8 +489,9 @@ fine-tune from the real v1 checkpoint (with relative paths, after the INC-0051 f
 
 The weights are first guesses for DEV to settle.
 
-**Tests:** 6 v3 env tests. Five pass on CPU. The 6th, the Brax-wrapper step test, timed out at 280 s, niced behind
-Gurdy 3.0's run (INC-0055); it is NOT yet passed. The cloud speed test runs v3 end to end before the cost prompt.
+**Tests:** 6 v3 env tests, all pass on CPU. The 6th, the Brax-wrapper step test, first timed out at 280 s niced behind
+Gurdy 3.0's run (INC-0055); re-run with Gazebo idle it passed in 18 s. The cloud speed test also runs v3 end to end
+before the cost prompt.
 
 **Run v3** (DEV only; the held-out eval waits for review). Upload one 1.8 MB checkpoint folder; 120M steps.
 - Colab: cells W1–W3.
@@ -506,3 +507,41 @@ Gurdy 3.0's run (INC-0055); it is NOT yet passed. The cloud speed test runs v3 e
      cap, otherwise asks y/N;
   3. the full run, then the DEV eval;
   4. packs `~/runs/stage1_v3.tar.gz`.
+
+## 15. Stand-start definition change (INC-0056, user decision 2026-11-30) and re-score
+
+**Decision (option 1):** nominal stand-drift episodes (`stand`, `dev_stand`) start FROM REST: the reset's random base
+velocity (qvel[0:6] ~ U(-0.5, 0.5) per axis) is zeroed; pose, joint angles, gait clock, upper-body process and key are
+the same reset. Recovery from initial velocity / pushes stays tested by the separate randomised / push checks. Applies to
+DEV and held-out alike; the 0.30 m threshold is unchanged. Commit `d2bd9e0` (`--stand-start rest`, default; `random` =
+old definition). This changes the eval after results were seen, so both definitions are reported below.
+
+**Re-score (CPU, 2026-11-30).** Moving-command episodes are unchanged by the decision and taken from each policy's
+original full run; only the stand episodes were re-run, under both definitions, on the same keys (`key_index` into the
+full yaml order). v2 was NOT scored on held-out (DEV only until reviewed). Checks: falls 0, vx 0.12, vy 0.10, wz 0.20,
+stand drift 0.30 m, upper-body copy 0.10.
+
+| run | falls | vx | vy | wz | stand drift max (episodes > 0.30 m) | ub copy |
+|---|---|---|---|---|---|---|
+| v1 DEV, original full run (old def) | 1/196 | 0.092 | 0.111 | 0.313 | 1.043 (23/28) | 0.123 |
+| v1 DEV, stand re-run, OLD (random start) | 1/196 | 0.092 | 0.111 | 0.313 | 1.048 (24/28) | 0.123 |
+| v1 DEV, stand re-run, NEW (from rest) | 1/196 | 0.092 | 0.111 | 0.313 | **1.623 (21/28)** | 0.123 |
+| v2 DEV, original full run (old def) | 0/196 | 0.089 | 0.089 | 0.263 | 0.737 (6/28) | 0.058 |
+| v2 DEV, stand re-run, OLD (random start) | 0/196 | 0.089 | 0.089 | 0.263 | 0.991 (6/28) | 0.064 |
+| v2 DEV, stand re-run, NEW (from rest) | 0/196 | 0.089 | 0.089 | 0.263 | **0.676 (5/28)** | 0.056 |
+| v1 held-out, original full run (old def) | 3/350 | 0.144 | 0.120 | 0.345 | 2.414 (28/35) | 0.096 |
+| v1 held-out, stand re-run, OLD (random start) | 3/350 | 0.144 | 0.120 | 0.345 | 2.358 (26/35) | 0.096 |
+| v1 held-out, stand re-run, NEW (from rest) | 3/350 | 0.144 | 0.120 | 0.345 | **2.485 (27/35)** | 0.096 |
+
+**Verdicts do not change under either definition:** v1 fails falls, vy, wz, drift (and ub on DEV); v2 DEV passes
+falls, vx, vy, ub and still fails wz and stand drift.
+
+**Read with care:**
+- The same definition, same keys, run twice gives different numbers (v2 old def: 0.737 in the full run vs 0.991 in the
+  stand-only re-run). Episodes are chaotic and the batch differs (full 196-episode batch vs 28 stand episodes); batch
+  size was already seen to change per-episode results (exact mechanism not isolated). This run-to-run spread (~0.25 m on the max) is as large as the
+  definition effect; compare definitions only within the matched re-runs (rows 2 vs 3, 5 vs 6, 8 vs 9).
+- From rest, v2 improves 0.991 -> 0.676 (6 -> 5 episodes over); v1 gets WORSE on DEV (1.048 -> 1.623) and held-out
+  (2.358 -> 2.485): v1 stands by stepping in place, so its drift is a walk-off, not reset recovery (INC-0053).
+- The remaining v2 failures are the slow walk-off cases (INC-0053), which v3's `stand_anchor` term targets.
+Data (git-ignored): `rl_runs/rescore/<policy>_<set>_<rest|random>/`, `rl_runs/rescore/combined.json`.
