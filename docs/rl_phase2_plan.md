@@ -558,3 +558,19 @@ converted (`scripts/cloud_cost.py`, tested).
 Tested: unit tests, plus a dry run on the laptop without git, without sudo and with a broken `venv` (stub nvidia-smi, no
 jax): tarball fetch, both venv paths (system venv and uv) and the env-file retry. NOT tested: the real TIR image, the A100
 and the JAX GPU check there.
+
+## 17. v3 on Colab free instead (2026-11-30)
+
+TIR needs 24 h of credit upfront and the spot H100 was unavailable, so v3 runs on Colab free (₹0). Notebook cells:
+- **W1:** pre-flight in a CPU subprocess. The v2 checkpoint on Drive loads and its observation size is 86, the same as
+  v3's. It also prints whether W2 starts fresh or resumes.
+- **W2:** a 120M-step fine-tune from `humanoid_rl/stage1_v2` into `humanoid_rl/stage1_v3`. Checkpoints go to Drive about
+  every 6.4M steps; re-running the cell resumes.
+- **W3:** DEV eval, stand drift scored from rest.
+- **W4:** held-out eval, guarded off (`HELDOUT_APPROVED = False`, and it also needs DEV PASS).
+
+Fixed for this run:
+- A session that died after its last checkpoint but before the export now exports on the re-run. Before, it printed
+  "already complete" and never exported. Test: tiny CPU train, export deleted, re-run.
+- The progress filter in W2 and the cloud script matched `"step"`, but the trainer prints `{'step': ...}`, so no progress
+  lines were shown.

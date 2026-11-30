@@ -85,7 +85,7 @@ if [ ! -d "$RUN/s000" ]; then
   echo "== speed test: ~2 min of training at $NENV envs (plus JIT compile) =="
   rm -rf "$SPEED"/s0* "$SPEED/progress.jsonl" "$SPEED/DONE"
   timeout 1200 "$PY" "$WORK/scripts/rl_train_stage1.py" --ckpt-dir "$SPEED" --smoke --timesteps 3000000 \
-    --num-envs "$NENV" --variant "$VARIANT" 2>&1 | tee "$SPEED/train.log" | grep -E '^\{"env"|"step"' | cut -c1-160
+    --num-envs "$NENV" --variant "$VARIANT" 2>&1 | tee "$SPEED/train.log" | grep -E '^\{"env"|step.: [0-9]' | cut -c1-160
   "$PY" "$WORK/scripts/rl_estimate.py" "$SPEED" --target "$TARGET" > "$SPEED/estimate.json" \
     || { echo ">>> speed test did not produce >= 3 evaluations: see $SPEED/train.log <<<"; exit 1; }
   "$PY" "$WORK/scripts/cloud_cost.py" "$SPEED/estimate.json" --price-per-h "$PRICE" --currency "$CURRENCY" \
@@ -99,7 +99,7 @@ fi
 
 # 2. full run (resumable)
 "$PY" "$WORK/scripts/rl_train_stage1.py" --ckpt-dir "$RUN" --num-envs "$NENV" --timesteps "${TARGET%.*}" \
-  --variant "$VARIANT" "${INIT_ARG[@]}" 2>&1 | tee -a "$RUN/train.log" | grep -E '^\{"env"|"step"|exported|Error' | cut -c1-160
+  --variant "$VARIANT" "${INIT_ARG[@]}" 2>&1 | tee -a "$RUN/train.log" | grep -E '^\{"env"|step.: [0-9]|exported|Error' | cut -c1-160
 "$PY" "$WORK/scripts/rl_check_run.py" "$RUN" | tee "$RUN/check.txt"
 [ -f "$RUN/DONE" ] || { echo ">>> not finished: re-run this script to resume <<<"; exit 1; }
 

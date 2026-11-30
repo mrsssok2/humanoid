@@ -211,3 +211,29 @@ def test_eval_script_runs_end_to_end(tmp_path):
                        capture_output=True, text=True, timeout=900)
     res = json.loads((tmp_path / "out/result.json").read_text())
     assert res["stand_start"] == "rest" and len(res["episodes"]) == 2, r.stderr[-2000:]
+
+
+def test_trainer_exports_when_colab_died_after_the_last_checkpoint(tmp_path):
+    """Colab v3 run (2026-11-30): a session that dies after its last checkpoint but before the export used to leave no
+    export/ and no DONE, and a re-run printed 'already complete' forever. Now the re-run exports the newest checkpoint.
+    Tiny CPU run: train -> delete export + DONE (what a disconnect leaves) -> re-run -> exported, DONE written."""
+    import json
+    import shutil
+    import subprocess
+    import sys
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[3]
+    run = lambda: subprocess.run([sys.executable, str(root / "scripts/rl_train_stage1.py"), "--ckpt-dir",
+                                  str(tmp_path / "run"), "--cpu-tiny", "--variant", "v3"],
+                                 capture_output=True, text=True, timeout=1200)
+    r = run()
+    assert (tmp_path / "run/export/policy.json").exists() and (tmp_path / "run/DONE").exists(), r.stderr[-3000:]
+    shutil.rmtree(tmp_path / "run/export")
+    (tmp_path / "run/DONE").unlink()
+    r = run()
+    assert "finish_from_checkpoint" in r.stdout and "already complete" not in r.stdout, r.stdout[-2000:] + r.stderr[-2000:]
+    done = json.loads((tmp_path / "run/DONE").read_text())
+    pol = json.loads((tmp_path / "run/export/policy.json").read_text())
+    assert done["exported_from"].startswith(str(tmp_path / "run/s000/"))
+    assert len(pol["obs_mean"]) == 86 and len(pol["biases"][-1]) == 12
+    assert "already complete" in run().stdout                     # a third run changes nothing

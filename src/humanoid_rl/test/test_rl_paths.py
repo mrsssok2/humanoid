@@ -162,3 +162,24 @@ def test_cloud_scripts_fit_a_jupyter_container_without_sudo():
     # the script silently before the retry
     assert "{ grep -v -i 'cuda\\|cudnn' || true; }" in setup
     assert "--price-per-h PRICE [--currency INR|USD] --init-from $BASE/v2_ckpt/000121405440" in setup
+
+
+def test_colab_v3_cells_w1_to_w4():
+    """Colab v3 run (2026-11-30): W1 pre-flight (CPU subprocess, so the kernel holds no GPU memory), W2 resumable
+    fine-tune from the v2 run on Drive into stage1_v3, W3 DEV eval from rest, W4 held-out guarded off."""
+    raw = (ROOT / "notebooks/rl_phase2_colab.ipynb").read_text(encoding="utf-8")
+    nb = json.loads(raw)
+    assert raw == json.dumps(nb, indent=2, ensure_ascii=False)                    # format kept (small diffs)
+    w = {}
+    for c in nb["cells"]:
+        s = "".join(c["source"])
+        if c["cell_type"] == "code" and s.startswith("# W") and s[4] == ".":
+            w[s[2:4]] = s
+    assert sorted(w) == ["W1", "W2", "W3", "W4"]
+    assert "MyDrive/humanoid_rl/stage1_v2'" in w["W1"] and "MyDrive/humanoid_rl/stage1_v3'" in w["W1"]
+    assert "'JAX_PLATFORMS': 'cpu'" in w["W1"] and "n_ck == n_env" in w["W1"] and "RUN == 'stage1_v3'" in w["W1"]
+    assert "--ckpt-dir {CKPT} --variant v3 --init-from {V2}" in w["W2"] and "--timesteps 120000000" in w["W2"]
+    assert "step.: [0-9]" in w["W2"]          # the trainer prints {'step': ...} (Python repr), not JSON
+    assert "--dev --variant v3 --stand-start rest" in w["W3"] and "eval_heldout" not in w["W3"]
+    assert "HELDOUT_APPROVED = False" in w["W4"] and "DEV PASS" in w["W4"]
+    assert "step.: [0-9]" in (ROOT / "scripts/cloud_run_stage1.sh").read_text()

@@ -121,21 +121,21 @@ def main():
             "envelope": "playground" if a.full_envelope else "ours", "done_before": done, "devices": [str(d) for d in jax.devices()],
             "started": time.strftime("%Y-%m-%dT%H:%M:%S")}
     print(json.dumps(meta))
-    if remaining <= 0:
-        print("already complete")
-    else:
-        # MINIMAL stage 1: stand (10 % zero commands, stand_still reward) + walk inside OUR envelope (= the eval's)
-        over = {} if a.full_envelope else {"lin_vel_x": [-0.5, 0.5], "lin_vel_y": [-0.3, 0.3], "ang_vel_yaw": [-0.8, 0.8]}
-        if a.env == "G1LegsFlat":
-            import numpy as np
+    # MINIMAL stage 1: stand (10 % zero commands, stand_still reward) + walk inside OUR envelope (= the eval's)
+    over = {} if a.full_envelope else {"lin_vel_x": [-0.5, 0.5], "lin_vel_y": [-0.3, 0.3], "ang_vel_yaw": [-0.8, 0.8]}
+    if a.env == "G1LegsFlat":
+        import numpy as np
 
-            from humanoid_rl.train.g1_legs_env import G1LegsJoystick, default_config
-            bank = np.load(a.clip_bank)["upper_body"] if a.clip_bank else None
-            env = G1LegsJoystick(config=default_config(a.variant), config_overrides=over, clip_bank=bank)
-            eval_env = G1LegsJoystick(config=default_config(a.variant), config_overrides=over, clip_bank=bank)
-        else:
-            env = registry.load(a.env, config_overrides=over)
-            eval_env = registry.load(a.env, config_overrides=over)
+        from humanoid_rl.train.g1_legs_env import G1LegsJoystick, default_config
+        bank = np.load(a.clip_bank)["upper_body"] if a.clip_bank else None
+        env = G1LegsJoystick(config=default_config(a.variant), config_overrides=over, clip_bank=bank)
+        eval_env = G1LegsJoystick(config=default_config(a.variant), config_overrides=over, clip_bank=bank)
+    else:
+        env = registry.load(a.env, config_overrides=over)
+        eval_env = registry.load(a.env, config_overrides=over)
+    if remaining <= 0:
+        finish_from_checkpoint(ckpt, meta, env.action_size, cfg)
+    else:
         net = functools.partial(ppo_networks.make_ppo_networks, **cfg.network_factory)
         log = (ckpt / "progress.jsonl").open("a")
         t0 = time.time()
@@ -165,6 +165,19 @@ def main():
             save_checkpoint_path=str(session), restore_checkpoint_path=restore, restore_params=init_params, **params)
         export(trained, env.action_size, ckpt, cfg)
         (ckpt / "DONE").write_text(json.dumps({**meta, "finished": time.strftime("%Y-%m-%dT%H:%M:%S")}))
+
+
+def finish_from_checkpoint(ckpt: Path, meta, n_act, cfg):
+    """All steps are done. A session that died AFTER its last checkpoint but BEFORE the export (Colab disconnect at its
+    limit) left no export/ and no DONE: export the newest checkpoint now instead of claiming 'already complete'."""
+    if (ckpt / "DONE").exists() and (ckpt / "export/policy.json").exists():
+        print("already complete")
+        return
+    from brax.training import checkpoint
+    src = newest_checkpoint(ckpt)
+    print(json.dumps({"finish_from_checkpoint": src}))
+    export(checkpoint.load(src), n_act, ckpt, cfg)
+    (ckpt / "DONE").write_text(json.dumps({**meta, "exported_from": src, "finished": time.strftime("%Y-%m-%dT%H:%M:%S")}))
 
 
 def export(params, n_act, ckpt: Path, cfg):
