@@ -8,6 +8,11 @@ docs/rl_phase2_thresholds.yaml (`fall`, `velocity_tracking`, `upper_body_disturb
 Every (velocity command x upper-body profile x seed) is one episode; all run batched (vmap + lax.scan). The upper
 body follows the held-out profile sequences (eval seeds >= 1000; disturbance.Generator) - external, not the training
 process. Pushes and domain randomisation are OFF here (nominal); randomised falls + the stop test are reported NOT RUN.
+STAND START (INC-0056, user decision 2026-11-30, applied to DEV and held-out alike, thresholds unchanged): stand-drift
+episodes (zero command) start FROM REST - zero initial base velocity (G1LegsJoystick.reset_from_rest). Before, they
+inherited Playground's reset velocity U(-0.5, 0.5) m/s, rad/s per axis, so the drift included push recovery, which
+belongs to the randomised / push checks. `--stand-start random` reproduces the old definition (re-scoring only).
+Every case keeps its key from the FULL case list (key_index), so --profiles / --commands filters replay the same episodes.
 """
 import argparse
 import json
@@ -55,6 +60,8 @@ def main():
     ap.add_argument("--commands", default=",".join(EV["velocity"]))
     ap.add_argument("--dev", action="store_true", help="DEV set (src/humanoid_rl/eval/dev_stage1.yaml), not held-out")
     ap.add_argument("--variant", default="v1", choices=["v1", "v2", "v3"], help="the env variant the policy was trained on")
+    ap.add_argument("--stand-start", default="rest", choices=["rest", "random"],
+                    help="stand-drift episodes: rest (INC-0056 definition) or random (old: Playground reset velocity)")
     a = ap.parse_args()
 
     import jax
@@ -81,12 +88,20 @@ def main():
                 h = h * jax.nn.sigmoid(h) if pol["activation"] in ("swish", "silu") else jax.nn.elu(h)
         return jp.tanh(h)
 
-    cases, ub, cmd, steady = [], [], [], []
-    for p in a.profiles.split(","):
+    cases, ub, cmd, steady, key_index = [], [], [], [], []
+    want_p, want_c = set(a.profiles.split(",")), set(a.commands.split(","))
+    k = -1
+    for p in EV["upper_body"]:                       # FULL order (default profiles x all commands x seeds) -> key index
         spec = dict(EV["upper_body"][p])
+        if spec["kind"] == "clips" and p not in want_p:
+            continue
         seeds = spec.pop("seeds", None) or [(500 if a.dev else 1000) + i for i in range(a.episodes)]
-        for c in a.commands.split(","):
+        for c in EV["velocity"]:
             for s in seeds[:a.episodes]:
+                k += 1
+                if p not in want_p or c not in want_c:
+                    continue
+                key_index.append(k)
                 g = Generator(env.up_names, seed=s, split=None if a.dev else "eval", **spec)
                 cases.append((p, c, s))
                 ub.append(g.sequence(T, dt))
@@ -95,8 +110,8 @@ def main():
     ub, cmd = jp.array(np.stack(ub), jp.float32), jp.array(np.stack(cmd))
     up_idx, leg_idx = env._up_idx, env._leg_idx
 
-    def episode(key, ub_seq, cmd_seq):
-        st = env.reset(key)
+    def episode(key, ub_seq, cmd_seq, from_rest):
+        st = env.reset_from_rest(key, from_rest)          # from_rest False -> exactly reset(key)
 
         def body(st, x):
             u, c = x
@@ -112,8 +127,9 @@ def main():
         _, out = jax.lax.scan(body, st, (ub_seq, cmd_seq))
         return out
 
-    keys = jax.random.split(jax.random.PRNGKey(1000), len(cases))
-    out = jax.jit(jax.vmap(episode))(keys, ub, cmd)
+    keys = jax.random.split(jax.random.PRNGKey(1000), k + 1)[np.array(key_index)]
+    from_rest = jp.array([a.stand_start == "rest" and c in ("stand", "dev_stand") for _, c, _ in cases])
+    out = jax.jit(jax.vmap(episode))(keys, ub, cmd, from_rest)
     out = {k: np.asarray(v) for k, v in out.items()}
     steady = np.stack(steady)
     res = []
@@ -155,7 +171,7 @@ def main():
     ok = all(v[0] for v in checks.values())
     verdict = "FAIL" if not ok else ("PASS (nominal part)" if full else "PARTIAL-PASS (reduced episodes / length)")
     Path(a.out).mkdir(parents=True, exist_ok=True)
-    json.dump({"policy": a.policy, "checks": {k: {"pass": v[0], "value": v[1]} for k, v in checks.items()},
+    json.dump({"policy": a.policy, "stand_start": a.stand_start, "checks": {k: {"pass": v[0], "value": v[1]} for k, v in checks.items()},
                "not_run": not_run, "verdict": verdict, "episodes": res}, open(Path(a.out) / "result.json", "w"),
               indent=1, default=float)
     for k, v in checks.items():

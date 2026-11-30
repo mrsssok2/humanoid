@@ -175,3 +175,39 @@ def test_v3_runs_inside_the_brax_training_wrapper(env_v3):
     for k in ("tracking_heading", "stand_anchor", "yaw_rate_change"):
         assert np.all(np.isfinite(np.asarray(st.metrics[f"reward/{k}"])))
     assert np.all(np.isfinite(np.asarray(st.reward)))
+
+
+def test_reset_from_rest_zeroes_the_initial_base_velocity(env_v3):
+    """INC-0056 (user decision 2026-11-30): nominal stand-drift episodes start from rest. Everything else of the
+    reset (pose, joint scaling, gait clock, upper-body state) stays as in reset()."""
+    key = jax.random.PRNGKey(7)
+    a, b = jax.jit(env_v3.reset)(key), jax.jit(env_v3.reset_from_rest)(key)
+    assert np.abs(np.asarray(a.data.qvel[:6])).max() > 0.05              # Playground's reset: U(-0.5, 0.5)
+    assert np.allclose(np.asarray(b.data.qvel[:6]), 0.0)
+    assert np.allclose(np.asarray(a.data.qpos), np.asarray(b.data.qpos))
+    assert np.allclose(np.asarray(a.data.qvel[6:]), np.asarray(b.data.qvel[6:]))
+    assert np.allclose(np.asarray(env_v3.get_local_linvel(b.data, "pelvis")), 0.0, atol=1e-4)
+    assert np.allclose(np.asarray(env_v3.get_gyro(b.data, "pelvis")), 0.0, atol=1e-4)
+    c = jax.jit(env_v3.reset_from_rest)(key, jax.numpy.array(False))   # traced flag off: the old start, unchanged
+    assert np.allclose(np.asarray(c.data.qvel), np.asarray(a.data.qvel))
+    assert np.allclose(np.asarray(c.obs["state"]), np.asarray(a.obs["state"]))
+    assert np.allclose(np.asarray(c.info["rng"]), np.asarray(a.info["rng"]))
+
+
+def test_eval_script_runs_end_to_end(tmp_path):
+    """INC-0056 follow-up: the first re-score crashed in the vmapped reset (lax.cond on MJX data) although the unit
+    tests passed. Run the real evaluator on a tiny DEV slice (stand from rest + one moving command)."""
+    import json
+    import subprocess
+    import sys
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[3]
+    pol = {"weights": [np.zeros((86, 4)).tolist(), np.zeros((4, 12)).tolist()], "biases": [[0.0] * 4, [0.0] * 12],
+           "activation": "swish", "obs_mean": [0.0] * 86, "obs_std": [1.0] * 86}
+    (tmp_path / "p.json").write_text(json.dumps(pol))
+    r = subprocess.run([sys.executable, str(root / "scripts/rl_eval_stage1.py"), str(tmp_path / "out"), "--dev",
+                        "--variant", "v3", "--policy", str(tmp_path / "p.json"), "--profiles", "dev_none",
+                        "--commands", "dev_stand,dev_fwd", "--episodes", "1", "--episode-s", "1"],
+                       capture_output=True, text=True, timeout=900)
+    res = json.loads((tmp_path / "out/result.json").read_text())
+    assert res["stand_start"] == "rest" and len(res["episodes"]) == 2, r.stderr[-2000:]

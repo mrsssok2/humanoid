@@ -191,6 +191,21 @@ class G1LegsJoystick(g1j.Joystick):
                             for s in self._feet_floor_found_sensor])
         return state.replace(info=info, obs=self._get_obs(state.data, info, contact))
 
+    def reset_from_rest(self, rng, from_rest=True):
+        """reset() with ZERO initial base velocity (INC-0056: the nominal stand-drift check starts from rest; push /
+        initial-velocity recovery belongs to the randomised checks). Same rng -> same pose, joints, clock, upper body.
+        `from_rest` may be a traced bool (vmapped evals): False returns reset()'s state (obs / info unchanged)."""
+        state = self.reset(rng)
+        qv = state.data.qvel
+        data = state.data.replace(qvel=jp.where(from_rest, qv.at[0:6].set(0.0), qv))
+        data = mjx.forward(self.mjx_model, data)
+        contact = jp.array([data.sensordata[self._mj_model.sensor_adr[s]] > 0 for s in self._feet_floor_found_sensor])
+        info = dict(state.info)
+        info["last_wz"] = self.get_gyro(data, "pelvis")[2]
+        obs = self._get_obs(data, info, contact)
+        pick = lambda new, old: jax.tree.map(lambda n, o: jp.where(from_rest, n, o), new, old)
+        return state.replace(data=data, obs=pick(obs, state.obs), info=pick(info, dict(state.info)))
+
     def full_action(self, leg_action, ub_target):
         """29-dim action of the stock env: legs from the policy, upper body = the disturbance targets."""
         a = jp.zeros(self.mjx_model.nu)

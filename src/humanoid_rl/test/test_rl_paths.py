@@ -89,3 +89,11 @@ def test_cloud_run_guards():
     assert "CAP_INR=1000" in cloud and "OVER THE SHARED CAP" in cloud and "--usd-inr" in cloud
     assert "HELDOUT=0" in cloud and 'if [ "$HELDOUT" = 1 ] && grep -q "DEV PASS' in cloud
     assert "heldout-anyway" not in cloud
+
+
+def test_eval_stand_start_definition():
+    """INC-0056: stand-drift episodes start from rest by default (DEV and held-out alike); the old definition stays
+    selectable for re-scoring; a command filter keeps each case's key from the FULL case list (same episodes)."""
+    ev = (ROOT / "scripts/rl_eval_stage1.py").read_text()
+    assert '"--stand-start", default="rest", choices=["rest", "random"]' in ev
+    assert "reset_from_rest" in ev and "key_index" in ev
