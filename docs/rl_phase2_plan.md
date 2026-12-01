@@ -724,5 +724,19 @@ P=rl_runs/review/sweep_v4a_v4b_v4c_20261201T071853/sweep_v4a_v4b_v4c/full_v4a/ex
 - P3 fall + full per-step DEV replay of v4a: `nice -n 19 .venv-train/bin/python scripts/rl_diag_stage1.py rl_runs/diag/v4a_devall.npz --policy $P --variant v4a --suite devall`
   (the GPU fall may not reproduce on CPU, as v3's 6.38 s fall did not).
 - P4 turn bias / oscillation split + reward terms vs wz: `... rl_diag_stage1.py rl_runs/diag/v4a_turn.npz --policy $P --variant v4a --suite turn` and `--suite sweep` (-> v4a_sweep.npz).
-- P2 post-hoc action filter (needs a `--action-ema BETA` replay flag, test first, default off): `... --suite devturn --action-ema 0.5` (and 0.3 / 0.7).
-- P1 solver jitter (needs a `--solver-iterations N` replay flag, test first, default = model's 3): `... --suite devturn --solver-iterations 10`.
+- P2 post-hoc action filter (flag added 2026-12-01, default off): `... rl_diag_stage1.py rl_runs/diag/v4a_ema05.npz --policy $P --variant v4a --suite devturn --action-ema 0.5` (and 0.3 / 0.7).
+- P1 solver jitter (flag added 2026-12-01, default = the XML's 3): `... rl_diag_stage1.py rl_runs/diag/v4a_it10.npz --policy $P --variant v4a --suite devturn --solver-iterations 10`.
+- Baseline for P1 / P2 (same suite, no flags): `... rl_diag_stage1.py rl_runs/diag/v4a_devturn.npz --policy $P --variant v4a --suite devturn`.
+  All with `CUDA_VISIBLE_DEVICES= JAX_PLATFORMS=cpu nice -n 19` (CPU only; the laptop GPU is not for RL).
+
+**Margin note (user, 2026-12-01).** Even FULL removal of the >3.2 Hz wobble gives ~0.18 rad/s pooled (v3 numbers) vs the
+0.20 limit: a thin margin that chaos / GPU differences can eat. And the in-place offset (0.111 pooled; -0.25 rad/s on
+dev_turn) is not addressed by v5 at all.
+
+**v6 sketch (offset; NOT run, only if v5 leaves wz failing on the offset).** The under-turn is a near-constant ~0.17-0.30
+rad/s for commands 0.2-1.0 (v2 sweep), not a ceiling, and v4b showed it is not the L1 hip cost. Step 1 (CPU, no
+training): P4's `--suite sweep` logs every scaled reward term per wz command on v4a - the term whose steady value worsens
+with |wz| is the brake. Step 2, ONE fix from that: (a) if a cost term grows with |wz|: scale it down / mask it during turn
+commands; (b) if none does (as on v2, INC-0052: costs rose only ~0.1): reward swing-foot yaw placement toward the
+integrated commanded heading (the mechanism of an in-place turn is foot yaw per step), keeping v5's filter. Pilots vary
+only that term's weight (2-3); same cost envelope as v5 (<= $0.93). After v6: document, move to stage 2.

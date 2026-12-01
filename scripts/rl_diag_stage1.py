@@ -15,6 +15,12 @@ Suites
   devstand: the EXACT 28 dev_stand episodes of `rl_eval_stage1.py --dev` (same seeds, same per-episode PRNG keys)
   sweep : wz sweep 0.2 .. 1.0 (vx = 0, arms held), one seed, with every scaled reward term logged (what holds turning back)
 Every suite also logs the env's scaled reward terms (state.metrics["reward/*"]).
+v5 gate (plan section 19; both OFF by default, a plain replay is unchanged):
+  --action-ema BETA     P2: post-hoc first-order low-pass of the leg actions (no retraining): applied = beta x
+                        applied_prev + (1 - beta) x raw; the env steps (and the obs' last action) see the APPLIED one.
+                        `act` logs the raw policy output, `act_applied` what reached the motors.
+  --solver-iterations N P1: MuJoCo constraint-solver iterations (Playground's G1 XML: 3) - is the fast yaw wobble
+                        solver / contact jitter?
 """
 import argparse
 import importlib.util
@@ -92,7 +98,21 @@ def dev_cases(stand_only=False, commands=None, blocks=None):
     return out, k
 
 
-def run(policy_path, variant, cases):
+def ema(prev, act, beta):
+    """First-order low-pass (numpy or jax): beta = 0 returns act exactly."""
+    return beta * prev + (1.0 - beta) * act
+
+
+def set_solver_iterations(env, n):
+    """Constraint-solver iterations of the env's MuJoCo + MJX model (None: keep the XML's)."""
+    if n is None:
+        return
+    from mujoco import mjx
+    env._mj_model.opt.iterations = int(n)
+    env._mjx_model = mjx.put_model(env._mj_model, impl=env._config.impl)
+
+
+def run(policy_path, variant, cases, action_ema=0.0, solver_iterations=None):
     n_keys = None
     if isinstance(cases, tuple):                      # devstand: (cases with key index, total keys of the DEV eval)
         cases, n_keys = cases
@@ -107,6 +127,7 @@ def run(policy_path, variant, cases):
     cfg.upper_body["external"] = True
     cfg.push_config.enable = False
     env = G1LegsJoystick(config=cfg)
+    set_solver_iterations(env, solver_iterations)
     dt = env.dt
     pol = json.load(open(policy_path))
     Ws = [jp.array(w, jp.float32) for w in pol["weights"]]
@@ -138,25 +159,28 @@ def run(policy_path, variant, cases):
     def episode(key, ub_seq, cmd_seq, from_rest):
         st = env.reset_from_rest(key, from_rest)            # False -> exactly reset(key)
 
-        def body(st, x):
+        def body(carry, x):
+            st, prev = carry
             u, c = x
             info = dict(st.info)
             info["ub_target"], info["command"] = u, c
             st = st.replace(info=info)
             act = policy(st.obs["state"])
-            st = env.step(st, act)
+            applied = ema(prev, act, action_ema) if action_ema else act
+            st = env.step(st, applied)
             d = st.data
             q = d.qpos[3:7]
             yaw = jp.arctan2(2 * (q[0] * q[3] + q[1] * q[2]), 1 - 2 * (q[2] ** 2 + q[3] ** 2))
-            return st, dict(done=st.done, xy=d.qpos[0:2], yaw=yaw, lin=env.get_local_linvel(d, "pelvis"),
+            out_step = dict(done=st.done, xy=d.qpos[0:2], yaw=yaw, lin=env.get_local_linvel(d, "pelvis"),
                             wz=env.get_gyro(d, "pelvis")[2], feet=d.site_xpos[feet],
                             contact=jp.array([d.sensordata[a] > 0 for a in cs]), com=d.subtree_com[0],
                             act=act, ub_err=d.qpos[7:][env._up_idx] - u, z=d.qpos[2],
                             up_z=1 - 2 * (q[1] ** 2 + q[2] ** 2),        # pelvis z-axis . world z (1 = upright)
                             qvel6=d.qvel[0:6], term=jp.array([d.sensordata[a] > 0 for a in ts]),
                             torso_gz=env.get_gravity(d, "torso")[-1], feet_y=d.site_xpos[feet][:, :2],
-                            rew=jp.stack([st.metrics[f"reward/{k}"] for k in rkeys]))
-        _, out = jax.lax.scan(body, st, (ub_seq, cmd_seq))
+                            rew=jp.stack([st.metrics[f"reward/{k}"] for k in rkeys]), act_applied=applied)
+            return (st, applied), out_step
+        _, out = jax.lax.scan(body, (st, jp.zeros(len(env._leg_idx))), (ub_seq, cmd_seq))
         return out
 
     keys = jax.random.split(jax.random.PRNGKey(1000), n_keys or len(cases))   # = rl_eval_stage1's key split
@@ -170,6 +194,7 @@ def run(policy_path, variant, cases):
     out["seeds"] = np.array([c[3] for c in cases])
     out["T_case"] = np.array([int(round(c[4] / dt)) for c in cases])
     out["reward_keys"] = np.array(rkeys)
+    out["action_ema"], out["solver_iterations"] = np.array(action_ema), np.array(solver_iterations or -1)
     return out
 
 
@@ -316,14 +341,25 @@ def analyse_falls(d):
     return res
 
 
-def main():
+def parse_args(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("out")
     ap.add_argument("--policy", required=True)
     ap.add_argument("--variant", default="v2", choices=VARIANTS)
     ap.add_argument("--suite", default="turn", choices=["turn", "stand", "devstand", "sweep", "devturn", "devfalls", "devall"])
-    a = ap.parse_args()
-    d = run(a.policy, a.variant, suite_cases(a.suite))
+    ap.add_argument("--action-ema", type=float, default=0.0, help="P2: low-pass beta in [0, 1) (0 = off)")
+    ap.add_argument("--solver-iterations", type=int, default=None, help="P1: solver iterations (default: the XML's 3)")
+    a = ap.parse_args(argv)
+    if not 0.0 <= a.action_ema < 1.0:
+        ap.error("--action-ema must be in [0, 1)")
+    if a.solver_iterations is not None and a.solver_iterations < 1:
+        ap.error("--solver-iterations must be >= 1")
+    return a
+
+
+def main():
+    a = parse_args()
+    d = run(a.policy, a.variant, suite_cases(a.suite), action_ema=a.action_ema, solver_iterations=a.solver_iterations)
     np.savez_compressed(a.out, **d)
     if a.suite == "devall":
         res = analyse_devall(d)

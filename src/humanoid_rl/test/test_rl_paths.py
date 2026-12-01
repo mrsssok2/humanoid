@@ -332,3 +332,28 @@ def test_pilot_checkpoint_spacing(tmp_path):
     a.test_tiny = True                                   # tiny CPU runs keep --cpu-tiny's own eval count
     sw.train(run, "v4a", "/init", 3200, a, evals=8)
     assert "--num-evals" not in calls[2] and "--cpu-tiny" in calls[2]
+
+
+def test_diag_gate_flags_default_off():
+    """v5 gate replays (plan section 19, P1 / P2; 2026-12-01): --action-ema BETA (post-hoc first-order low-pass of the
+    leg actions, applied = beta * applied_prev + (1 - beta) * raw) and --solver-iterations N (MuJoCo solver iterations,
+    model default 3). Both OFF by default: a plain replay is unchanged."""
+    import numpy as np
+    import pytest
+    d = _load("rl_diag_stage1")
+    a = d.parse_args(["out.npz", "--policy", "p.json"])
+    assert a.action_ema == 0.0 and a.solver_iterations is None
+    a = d.parse_args(["out.npz", "--policy", "p.json", "--action-ema", "0.5", "--solver-iterations", "10"])
+    assert a.action_ema == 0.5 and a.solver_iterations == 10
+    for bad in (["--action-ema", "1.0"], ["--action-ema", "-0.1"], ["--solver-iterations", "0"]):
+        with pytest.raises(SystemExit):
+            d.parse_args(["out.npz", "--policy", "p.json", *bad])
+    raw = np.array([1.0, -1.0])
+    assert np.allclose(d.ema(np.zeros(2), raw, 0.0), raw)                 # off = the raw action, exactly
+    assert np.allclose(d.ema(np.zeros(2), raw, 0.5), 0.5 * raw)
+    x = np.zeros(2)
+    for _ in range(200):
+        x = d.ema(x, raw, 0.7)
+    assert np.allclose(x, raw)                                            # unity DC gain
+    src = (ROOT / "scripts/rl_diag_stage1.py").read_text()
+    assert "action_ema=a.action_ema" in src and "solver_iterations=a.solver_iterations" in src

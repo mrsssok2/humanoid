@@ -367,3 +367,19 @@ def test_v4c_runs_inside_the_brax_training_wrapper(env_v4c):
     for k in ("feet_distance", "tracking_ang_vel_hard", "hip_pos_sq", "foot_contact_vel"):
         assert np.all(np.isfinite(np.asarray(st.metrics[f"reward/{k}"])))
     assert np.all(np.isfinite(np.asarray(st.reward)))
+
+
+def test_diag_solver_iterations_reach_the_mjx_model():
+    """rl_diag_stage1 --solver-iterations (P1): the MJX model the env steps with gets N; None keeps the XML's 3."""
+    import importlib.util
+    from pathlib import Path
+    from humanoid_rl.train.g1_legs_env import G1LegsJoystick, default_config
+    spec = importlib.util.spec_from_file_location("diag", Path(__file__).resolve().parents[3] / "scripts/rl_diag_stage1.py")
+    d = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(d)
+    e = G1LegsJoystick(config=default_config("v4a"))
+    assert e.mjx_model.opt.iterations == 3
+    d.set_solver_iterations(e, None)
+    assert e.mjx_model.opt.iterations == 3
+    d.set_solver_iterations(e, 10)
+    assert e._mj_model.opt.iterations == 10 and e.mjx_model.opt.iterations == 10
