@@ -176,17 +176,17 @@ def test_judge_completion_uses_the_preregistered_minimum():
     assert not _judge(hops)[0]["completion_small_hops"][0]
 
 
-@pytest.mark.parametrize("change, check", [
-    (dict(jr=0.31), "joint_rms_per_category"),            # one category above 0.30
-    (dict(mp=0.11), "keypoint_mpjpe"),
-    (dict(dr=0.31), "root_drift_per_10s"),
-    (dict(lim=1), "targets_in_limits"),
-    (dict(spd=1), "speed_caps"),                           # any over-speed frame (max fraction 0.0)
+@pytest.mark.parametrize("change, check, where", [
+    (dict(jr=0.31), "joint_rms_per_category", "dance_"),  # one category above 0.30
+    (dict(mp=0.11), "keypoint_mpjpe", ""),                 # MEAN over all completed cases (thresholds yaml) -> all
+    (dict(dr=0.31), "root_drift_per_10s", ""),             # MEAN over all completed cases -> all
+    (dict(lim=1), "targets_in_limits", "dance_"),          # any frame anywhere
+    (dict(spd=1), "speed_caps", "dance_"),                 # any over-speed frame (max fraction 0.0)
 ])
-def test_judge_each_limit_fails(change, check):
+def test_judge_each_limit_fails(change, check, where):
     per = _good()
     for r in per:
-        if r["segment"].startswith("dance_"):
+        if r["segment"].startswith(where):
             r.update(_rec(r["segment"], r["seed"], **change))
     checks, v = _judge(per)
     assert not checks[check][0] and v == "FAIL"
