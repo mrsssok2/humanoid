@@ -6,15 +6,16 @@ import argparse
 import json
 import sys
 
-EVAL_H = 0.25          # DEV eval + packing: not measured by the speed test, a stated allowance
+EVAL_H = 0.25          # PER RUN: extra JIT compile, probes, DEV eval + packing: not measured by the speed test, a stated allowance
 
 
-def project(est, price, currency, target, usd_inr, cap, spent):
+def project(est, price, currency, target, usd_inr, cap, spent, runs=1):
     h = est["gpu_hours"]
-    cost = (h + EVAL_H) * price
+    cost = (h + runs * EVAL_H) * price
     inr = cost * (usd_inr if currency.upper() == "USD" else 1.0)
     lines = [f"MEASURED on {est['gpu']}: {est['steps_per_s']:,.0f} env steps/s (compile {est['compile_s']:.0f} s)",
-             f"PROJECTED full run: {target:,.0f} steps = {h:.2f} h (incl. ~10 min setup/compile) + {EVAL_H} h DEV eval allowance"]
+             f"PROJECTED full run: {target:,.0f} steps = {h:.2f} h (incl. ~10 min setup/compile) + {runs} runs x {EVAL_H} h "
+             "compile / probe / DEV eval allowance"]
     if currency.upper() == "USD":
         lines.append(f"PROJECTED cost: {cost:,.2f} USD = Rs {inr:,.0f} at {price:g} USD/h (1 USD = Rs {usd_inr:g}; "
                      "default 93 = rate on 2026-11-30, pass --usd-inr for today)  (+ setup and this test)")
@@ -37,9 +38,10 @@ def main():
     ap.add_argument("--usd-inr", type=float, default=93.0)
     ap.add_argument("--cap-inr", type=float, default=1000.0)
     ap.add_argument("--spent-inr", type=float, default=0.0)
+    ap.add_argument("--runs", type=int, default=1, help="training runs + DEV evals (sweep: pilots + 1 full)")
     a = ap.parse_args()
     _, over, text = project(json.load(open(a.estimate)), a.price_per_h, a.currency, a.target, a.usd_inr,
-                            a.cap_inr, a.spent_inr)
+                            a.cap_inr, a.spent_inr, a.runs)
     print("\n" + text)
     sys.exit(1 if over else 0)
 

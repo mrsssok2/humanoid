@@ -57,9 +57,11 @@ RUN=$BASE/runs/stage1_$VARIANT
 SPEED=$BASE/runs/stage1_${VARIANT}_speedtest
 CHECK_VARIANTS=$VARIANT
 COST_STEPS=$TARGET
+COST_RUNS=1
 if [ -n "$VARIANTS" ]; then                   # pilot sweep: speed test + pre-flight with each variant, cost for all
   VARIANT=${VARIANTS%%,*}
   CHECK_VARIANTS=${VARIANTS//,/ }
+  COST_RUNS=$(( $(echo "$VARIANTS" | tr ',' '\n' | wc -l) + 1 ))   # every pilot + the winner's full run
   RUN=$BASE/runs/sweep_${VARIANTS//,/_}
   SPEED=$BASE/runs/sweep_${VARIANTS//,/_}_speedtest
   COST_STEPS=$("$PY" -c "import sys; n = len(sys.argv[1].split(',')); print(int(n * float(sys.argv[2]) + float(sys.argv[3])))" \
@@ -109,7 +111,7 @@ if [ ! -d "$RUN/s000" ] && [ ! -f "$RUN/sweep.json" ] && [ ! -d "$RUN/pilot_$VAR
   "$PY" "$WORK/scripts/rl_estimate.py" "$SPEED" --target "$COST_STEPS" > "$SPEED/estimate.json" \
     || { echo ">>> speed test did not produce >= 3 evaluations: see $SPEED/train.log <<<"; exit 1; }
   "$PY" "$WORK/scripts/cloud_cost.py" "$SPEED/estimate.json" --price-per-h "$PRICE" --currency "$CURRENCY" \
-    --target "$COST_STEPS" --usd-inr "$USD_INR" --cap-inr "$CAP_INR" --spent-inr "$SPENT_INR" | tee "$SPEED/cost.txt"
+    --target "$COST_STEPS" --usd-inr "$USD_INR" --cap-inr "$CAP_INR" --spent-inr "$SPENT_INR" --runs "$COST_RUNS" | tee "$SPEED/cost.txt"
   [ "${PIPESTATUS[0]}" = 0 ] || exit 1
   if [ "$YES" != 1 ]; then
     read -r -p "Start the full run now? [y/N] " ans

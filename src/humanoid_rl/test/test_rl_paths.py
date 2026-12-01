@@ -145,6 +145,19 @@ def test_cloud_cost_usd_conversion_and_cap(tmp_path):
     assert r.returncode == 1 and "OVER THE SHARED CAP" in r.stdout
 
 
+def test_cloud_cost_counts_every_run_of_a_sweep(tmp_path):
+    """Vast.ai v4 sweep (2026-12-01, $5 credit): a sweep is N pilots + 1 full run, each with its own JIT compile, probes
+    and a 196-episode DEV eval; the 0.25 h allowance is per run (--runs), not once."""
+    import subprocess
+    r = subprocess.run([sys.executable, str(ROOT / "scripts/cloud_cost.py"), str(_estimate(tmp_path)),
+                        "--price-per-h", "2", "--currency", "USD", "--runs", "4"],
+                       capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    assert "3.00 USD" in r.stdout and "4 runs" in r.stdout                  # (0.5 + 4 x 0.25 h) x 2 USD
+    cloud = (ROOT / "scripts/cloud_run_stage1.sh").read_text()
+    assert '--runs "$COST_RUNS"' in cloud and "COST_RUNS=1" in cloud
+
+
 def test_cloud_scripts_fit_a_jupyter_container_without_sudo():
     """E2E TIR JupyterLab (PyTorch v2.8 image, no SSH): only /home/jovyan persists; sudo may not exist; the image's
     Python / pip settings (user installs, PYTHONPATH) must not leak into our venv; git may be missing."""
