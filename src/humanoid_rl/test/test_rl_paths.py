@@ -377,3 +377,20 @@ def test_diag_upper_body_hold_default_off():
     assert all(h[1] == {"kind": "hold_default"} for h in d.hold_upper_body(turn))
     src = (ROOT / "scripts/rl_diag_stage1.py").read_text()
     assert "if a.upper_body_hold" in src
+
+
+def test_timesteps_accept_scientific_notation():
+    """Vast stage-2 full run (2026-12-01): cloud_run_stage2.sh passed --timesteps 200e6 and rl_train_stage2.py refused it
+    ("invalid int value"); cloud_run_stage1.sh's single-variant path passes "${TARGET%.*}" (e.g. 120e6) the same way.
+    Spec: rl_train_stage1.parse_steps(s) -> int for "200e6", "2.5e7", "200000000"; refuses non-integers ("1.5"),
+    zero / negative, and junk (argparse.ArgumentTypeError). Both trainers' --timesteps use it."""
+    import argparse
+    import pytest
+    s1 = _load("rl_train_stage1")
+    assert s1.parse_steps("200e6") == 200_000_000 and s1.parse_steps("2.5e7") == 25_000_000
+    assert s1.parse_steps("200000000") == 200_000_000 and s1.parse_steps("6400") == 6400
+    for bad in ("1.5", "0", "-5", "abc", "1e-3"):
+        with pytest.raises(argparse.ArgumentTypeError):
+            s1.parse_steps(bad)
+    assert 'ap.add_argument("--timesteps", type=parse_steps' in (ROOT / "scripts/rl_train_stage1.py").read_text()
+    assert 'ap.add_argument("--timesteps", type=s1.parse_steps' in (ROOT / "scripts/rl_train_stage2.py").read_text()
