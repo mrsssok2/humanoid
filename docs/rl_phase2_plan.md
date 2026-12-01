@@ -638,3 +638,8 @@ Each step adds one hypothesis, so the pilot ranking says which ones help. The we
   full run ≈ 85 min. The DEV eval time on a T4 has not been measured.
 
 DEV only; no held-out eval; thresholds unchanged.
+
+**Before the v4 sweep (2026-12-01):** the full CPU RL suite that was pending for 97b2b62 passed (85 passed, 1 skipped =
+onnxruntime not installed; 40.9 min; log rl_runs/tests/full_rl_suite_20261201.log, git-ignored). Pilot spacing:
+pilots get 8 evals (a checkpoint + quick DEV probe every 2.5M steps; the default 20 would mean one every 1M steps,
+mostly overhead) and the winner's full run 20 (`rl_sweep_stage1.py --pilot-evals / --full-evals`, trainer `--num-evals`).

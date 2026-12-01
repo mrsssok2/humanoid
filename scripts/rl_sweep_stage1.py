@@ -63,11 +63,13 @@ def sh(cmd, log: Path):
         return p.wait()
 
 
-def train(run: Path, variant, init, steps, a):
+def train(run: Path, variant, init, steps, a, evals):
     cmd = [sys.executable, ROOT_DIR / "scripts/rl_train_stage1.py", "--ckpt-dir", run, "--variant", variant,
            "--timesteps", int(steps), "--num-envs", a.num_envs, "--probe", "--early-stop"]
     if a.test_tiny:                                  # CPU pipeline test only: toy sizes, short probe episodes
         cmd += ["--cpu-tiny", "--probe-episode-s", "0.5"]
+    else:
+        cmd += ["--num-evals", int(evals)]
     if init:
         cmd += ["--init-from", init]
     run.mkdir(parents=True, exist_ok=True)
@@ -93,6 +95,8 @@ def main():
     ap.add_argument("--pilot-steps", type=float, default=20e6)
     ap.add_argument("--full-steps", type=float, default=120e6)
     ap.add_argument("--num-envs", type=int, default=2048)
+    ap.add_argument("--pilot-evals", type=int, default=8, help="checkpoints / probes per pilot (every 2.5M at 20M)")
+    ap.add_argument("--full-evals", type=int, default=20, help="checkpoints / probes in the winner's full run")
     ap.add_argument("--stage", default="all", choices=["pilots", "full", "all"])
     ap.add_argument("--test-tiny", action="store_true", help=argparse.SUPPRESS)   # CPU pipeline test only
     a = ap.parse_args()
@@ -117,7 +121,7 @@ def main():
         for v in variants:
             run = root / f"pilot_{v}"
             if not (run / "DONE").exists():
-                train(run, v, a.init_from, a.pilot_steps, a)
+                train(run, v, a.init_from, a.pilot_steps, a, evals=a.pilot_evals)
             state["pilots"][v] = {"dev": dev_eval(run, v, a), "ckpt": best_checkpoint(run),
                                   "early_stop": json.loads((run / "DONE").read_text()).get("early_stop")}
             save()
@@ -135,7 +139,7 @@ def main():
         v = state["winner"]
         run = root / f"full_{v}"
         if not (run / "DONE").exists():
-            train(run, v, state["pilots"][v]["ckpt"], a.full_steps, a)
+            train(run, v, state["pilots"][v]["ckpt"], a.full_steps, a, evals=a.full_evals)
         state["full"] = {"variant": v, "dev": dev_eval(run, v, a), "export": str(run / "export/policy.json"),
                          "finished": time.strftime("%Y-%m-%dT%H:%M:%S")}
         save()

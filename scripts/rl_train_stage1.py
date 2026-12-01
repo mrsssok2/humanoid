@@ -83,6 +83,8 @@ def main():
     ap.add_argument("--init-from", default=None, help="fine-tune: start from the newest checkpoint of this run dir")
     ap.add_argument("--timesteps", type=int, default=None, help="total (default: Playground's tuned value, 200M)")
     ap.add_argument("--num-envs", type=int, default=None)
+    ap.add_argument("--num-evals", type=int, default=None,
+                    help="evals (= checkpoints, probes) per run (default: Playground's 20; pilots use fewer)")
     ap.add_argument("--smoke", action="store_true", help="~15 min: 2048 envs, 5M steps, 4 evals (to MEASURE steps/s)")
     ap.add_argument("--full-envelope", action="store_true",
                     help="Playground's command ranges (|vx|<=1, |vy|<=0.5, |wz|<=1) instead of ours (0.5 / 0.3 / 0.8)")
@@ -122,12 +124,14 @@ def main():
         cfg.num_timesteps = a.timesteps
     if a.num_envs:
         cfg.num_envs = a.num_envs
+    if a.num_evals and not a.cpu_tiny:
+        cfg.num_evals = a.num_evals
     prev = sessions(ckpt)
     done = sum(st for _, st in prev)
     session = ckpt / f"s{len(list(ckpt.glob('s[0-9][0-9][0-9]'))):03d}"
     remaining = cfg.num_timesteps - done
     meta = {"env": a.env, "variant": a.variant, "init_from": a.init_from, "total": cfg.num_timesteps,
-            "num_envs": cfg.num_envs, "smoke": a.smoke,
+            "num_envs": cfg.num_envs, "num_evals": cfg.num_evals, "smoke": a.smoke,
             "envelope": "playground" if a.full_envelope else "ours", "done_before": done, "devices": [str(d) for d in jax.devices()],
             "started": time.strftime("%Y-%m-%dT%H:%M:%S")}
     print(json.dumps(meta))

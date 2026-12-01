@@ -296,3 +296,26 @@ def test_cloud_run_supports_a_variant_list():
     assert out.stdout.strip() == "180000000"
     sweep_part = cloud[cloud.index('if [ -n "$VARIANTS" ]; then                   # 2\''):]
     assert "eval_heldout" not in sweep_part.split("exit 0")[0]                                   # sweeps: DEV only
+
+
+def test_pilot_checkpoint_spacing(tmp_path):
+    """2026-12-01: a 20M pilot inherited Playground's 20 evals per run (a checkpoint + probe + Brax eval every 1M steps,
+    ~40 s of T4 training). Pilots get --pilot-evals (default 8: every 2.5M steps, still > the 3-probe early-stop
+    patience); the winner's full run --full-evals (default 20, as v1-v3). The trainer takes --num-evals."""
+    tr = (ROOT / "scripts/rl_train_stage1.py").read_text()
+    assert 'ap.add_argument("--num-evals", type=int' in tr and "cfg.num_evals = a.num_evals" in tr
+    sw = _load("rl_sweep_stage1")
+    calls = []
+    sw.sh = lambda cmd, log: calls.append(list(map(str, cmd))) or 0
+    import argparse
+    a = argparse.Namespace(num_envs=2048, test_tiny=False, pilot_evals=8, full_evals=20)
+    run = tmp_path / "p"
+    run.mkdir()
+    (run / "DONE").write_text("{}")
+    sw.train(run, "v4a", "/init", 20e6, a, evals=a.pilot_evals)
+    sw.train(run, "v4a", "/init", 120e6, a, evals=a.full_evals)
+    assert calls[0][calls[0].index("--num-evals") + 1] == "8" and calls[1][calls[1].index("--num-evals") + 1] == "20"
+    assert "--probe" in calls[0] and "--early-stop" in calls[0] and "--timesteps" in calls[0]
+    a.test_tiny = True                                   # tiny CPU runs keep --cpu-tiny's own eval count
+    sw.train(run, "v4a", "/init", 3200, a, evals=8)
+    assert "--num-evals" not in calls[2] and "--cpu-tiny" in calls[2]
