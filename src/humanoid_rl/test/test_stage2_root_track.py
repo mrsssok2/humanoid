@@ -83,3 +83,23 @@ def test_env_root_track_rewards(tmp_path):
     assert 0.0 < dx <= 0.5 * 40 * 0.02 + 1e-6                                        # the reference path advanced
     for k in ("track_root_pos", "track_root_heading", "stand_drift"):
         assert f"reward/{k}" in st.metrics
+
+
+# ---------------------------------------------------------------- linear (non-saturating) root penalty (2026-12-01)
+def test_terms_linear_errors_never_saturate():
+    """Root-track smoke on Vast: stand drift 1.00 -> 0.20 but moving root drift 1.10 -> 1.07. The exp kernel (sigma
+    0.3 m) gives ~0 reward and ~0 gradient beyond ~0.6 m, where most walking segments end at ~1 m / 10 s.
+    Spec: terms(...) also returns root_pos_err = |xy - ref_xy| (m) and root_heading_err = |wrap(yaw - ref_yaw)| (rad),
+    scaled NEGATIVE by the weights root_pos_lin / root_heading_lin (0.0 by default = OFF);
+    rl_train_stage2.py --root-track-linear (default off): root_pos_lin -1.0, root_heading_lin -0.5, the exp root terms 0,
+    stand_drift -1.0 (kept); recorded as root_track_linear in meta / DONE."""
+    from humanoid_rl.stage2.roottrack import terms
+    for e in (0.1, 1.0, 3.0):
+        t = terms(np, np.array([e, 0.0]), 0.0, np.zeros(2), 0.0, np.zeros(2), False)
+        assert t["root_pos_err"] == pytest.approx(e)
+    t = terms(np, np.zeros(2), np.pi - 0.1, np.zeros(2), -np.pi + 0.1, np.zeros(2), False)
+    assert t["root_heading_err"] == pytest.approx(0.2)
+    env_src = (ROOT / "src/humanoid_rl/humanoid_rl/train/g1_track_env.py").read_text()
+    assert "root_pos_lin=0.0" in env_src and "root_heading_lin=0.0" in env_src
+    tr = (ROOT / "scripts/rl_train_stage2.py").read_text()
+    assert '"--root-track-linear", action="store_true"' in tr and "root_track_linear" in tr
