@@ -740,3 +740,34 @@ with |wz| is the brake. Step 2, ONE fix from that: (a) if a cost term grows with
 commands; (b) if none does (as on v2, INC-0052: costs rose only ~0.1): reward swing-foot yaw placement toward the
 integrated commanded heading (the mechanism of an in-place turn is foot yaw per step), keeping v5's filter. Pilots vary
 only that term's weight (2-3); same cost envelope as v5 (<= $0.93). After v6: document, move to stage 2.
+
+## 20. v5 gate result + fast-wobble diagnostics (2026-12-01, CPU replays of full_v4a, `nice -n 19`, under the lock)
+Data: `rl_runs/diag/gate/` (git-ignored), analysed by `gate_analysis.py` / `wobble_analysis.py` there. DEV seeds only.
+**Gate (pre-registered in section 19): FAIL -> v5 (action low-pass) not run.** Same 56 DEV turn episodes:
+
+| replay | falls | wz | >3.2 Hz | 1-3.2 Hz | bias | leg-action jitter at the motors |
+|---|---|---|---|---|---|---|
+| baseline | 0 | 0.279 | 0.155 | 0.126 | 0.174 | 0.184 |
+| low-pass 0.3 | 0 | 0.296 | 0.142 | 0.133 | 0.204 | 0.112 |
+| low-pass 0.5 | 6 | 0.321 | 0.147 | 0.154 | 0.220 | 0.078 |
+| low-pass 0.7 | 42 | 0.403 | 0.206 | 0.220 | 0.230 | 0.054 |
+| solver iterations 10 | 0 | 0.275 | 0.154 | 0.127 | 0.169 | 0.184 |
+
+Cutting the motor jitter by 39-71 % cut the fast wobble by at most 8 %; solver iterations change nothing. Caveat: the
+policy was not trained with the filter.
+**Arms held still** (`--upper-body-hold`, whole DEV set, same seeds), pooled non-stand wz: arms moving 0.225 (matches
+the GPU DEV 0.2246), held 0.204 (still > 0.20); >3.2 Hz 0.151 -> 0.139. Arm motion is a minor part.
+**Standing vs walking** (arms held): >3.2 Hz wz standing 0.070 (0.01 touchdowns/s), walking 0.13-0.155 (3.4-4.7
+touchdowns/s); |HF wz|^2 1.5-1.6x higher within -20..+80 ms of a touchdown. Most likely cause: stepping / foot-contact
+yaw transients of the gait itself (not arms, not action chatter, not solver iterations). Not proven: no contact-model
+or gait change was tested.
+**P3:** 0/196 falls on CPU (the GPU fall did not reproduce, as v3's did not); stand drift max 0.242 (held 0.105).
+**P4 offset:** in-place turning has a dead zone, not a constant offset: achieved heading rate 0.05 / 0.19 / 0.41 /
+0.71 / 0.96 for commands 0.2 / 0.4 / 0.6 / 0.8 / 1.0 (mirror for negative); walking turns track better (vx 0.3:
++0.36 / -0.25 for +-0.4). Cost terms that grow with |wz| (0.2 -> 1.0): joint_deviation_hip -0.057 -> -0.141 (largest),
+ang_vel_xy, yaw_rate_change, feet_slip, action_rate (each +0.01..0.03). v4b already lowered the hip cost without
+fixing the offset, so no single brake is identified.
+**Ceiling:** removing the WHOLE bias from v4a's DEV gives 0.198 (limit 0.20); removing bias + all >3.2 Hz gives 0.129.
+**Metric note (report only, unchanged):** the eval scores the raw 50 Hz pelvis gyro. The same DEV replay scored on
+the heading rate averaged over 0.25 / 0.5 / 1.0 s gives 0.150 / 0.129 / 0.118. Published numbers often use smoothed
+or episode-averaged base velocity; they are not comparable with ours. No threshold or metric change.
