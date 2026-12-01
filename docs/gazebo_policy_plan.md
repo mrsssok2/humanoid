@@ -1,0 +1,92 @@
+# Stage-2 policy in the live loop: copy-me with physics, through the safety filter (PLAN, 2026-12-01; nothing built)
+
+For the user's review. Nothing here is built, run or tested. Each step gets its tests (and, where a result is
+judged, pre-registered thresholds) committed before the code, behind default-off flags.
+
+## Where we are
+- **Gazebo today is kinematic.**
+  - The `kinematic_walk.sdf` world has zero gravity.
+  - The controllers are position controllers at 500 Hz.
+  - The base is set by `kinematic_base_node` or the foot lock.
+  - Full-body copy-me v1 (11/11) and v2 (mock 7/7) are kinematic: nothing balances.
+- **The stage-2 policy is trained in MuJoCo (MJX).**
+  - Stock G1, 29 DoF.
+  - Playground PD actuators.
+  - Euler integration, 2 ms step, solver `iterations=3`, 50 Hz control.
+  - Observation: the stage-1 obs plus causal reference frames t, t-1, t-2.
+  - Action: 12 leg targets plus 17 upper-body residuals around the reference.
+- **The policy is tuned to MuJoCo's contact model.** Gazebo Harmonic's physics (gz-physics, DART by default) differs.
+  Running the policy on Gazebo's physics is a sim-to-sim transfer, and it is likely to fail without extra work. The
+  stage-1 wobble analysis (plan section 20) showed the gait is sensitive to contact transients.
+
+## Recommended order (lowest risk first)
+
+**L1. MuJoCo physics, Gazebo as the viewer.**
+- The same ROS graph as today.
+- A `mujoco_sim_node` steps the MuJoCo model, with gravity on, at 500 Hz. It publishes `/joint_states`, the IMU and
+  the base pose.
+- Gazebo shows that state kinematically, reusing the set_pose path of the kinematic mode.
+- Caption: "physics: MuJoCo, rendering: Gazebo". This is honest, and it is the policy's own simulator.
+
+**L2. Native Gazebo physics (research step, optional).**
+- The policy runs against Gazebo's own physics.
+- Gate first: replay the stage-2 DEV clips in Gazebo against a pre-registered sim-to-sim threshold set (a new
+  `gazebo_policy_thresholds.yaml`, committed before the run).
+- If it fails, L1 stays the demo, and fixing the transfer becomes its own decision. Options: domain randomisation of
+  contact parameters in training, or matching gz-physics settings.
+
+## Live data path (both L1 and L2)
+```
+webcam (Windows) -> MediaPipe -> UDP 9871 -> landmark_bridge_node -> retarget (arms, waist, legs, pelvis; unchanged)
+  -> stream gate (safety.yaml caps: the LIVE reference is clamped, it cannot be time-scaled like a clip)
+  -> reference builder (causal: frames t, t-1, t-2; root velocity / height / yaw rate from the foot-lock base estimate)
+  -> stage2_policy_node (50 Hz, numpy runtime/mlp.py; obs from MEASURED /joint_states + IMU + last action)
+  -> 29 targets -> safety node (limits, speed caps, capsule self-collision, arbiter: stop wins) -> actuators
+```
+- **Single gate.** The safety node stays the only publisher to the actuators. The policy node publishes to the
+  safety node's input, never to the controllers.
+- **Stop.**
+  - `stop` swaps the reference for "stand" (zero root velocity, default upper body), so the policy holds the stand.
+  - It never depends on an LLM.
+  - If the robot falls (pelvis height or tilt past limits), the policy is switched off and the legs freeze at the
+    measured pose. This is the fallback from plan section 8.
+- **Flags, default off:**
+  - `rl_stage2_live`;
+  - `rl_live_backend: mujoco | gazebo`;
+  - `rl_min_turn_command`: the deployment-side minimum turn command from plan section 21; no metric change.
+
+## Steps (tests first; numbers marked TBD are pre-registered before the step is built)
+1. **Obs parity (CPU).**
+   - `humanoid_rl/runtime/obs_builder.py` builds the policy observation from ROS-shaped state.
+   - Test: on recorded MuJoCo states it must equal the env's observation (tolerance 1e-5).
+   - The same for the reference features from a recorded retarget stream.
+2. **Policy node (no rclpy in the core; `rclpy` only in `*_node.py`).** Test: replaying a DEV clip through the node
+   gives the same actions as the evaluator.
+3. **`mujoco_sim_node` (L1).** Host test: recorded leg and upper targets produce the same trajectory as the env.
+4. **Mock live session (no webcam).**
+   - Recorded webcam sessions (`scripts/live_record.py`), replayed through the full graph in MuJoCo.
+   - Pre-registered: falls, joint RMS vs the clamped reference, end-to-end latency (TBD ms), stop settle ≤ 1 s,
+     0 safety violations.
+5. **Live webcam, L1.**
+   - Labelled sessions; the same thresholds as step 4.
+   - Report honestly: live references are noisier than mocap (DEV used clean CMU clips), and the reference speed is
+     capped.
+6. **(Optional) L2 sim-to-sim gate**, as above.
+
+## Open decisions for the user
+- **Robot model.** The policy is trained on the stock G1 (29 DoF). Our Gazebo robot is G1+ (31 DoF; the two neck
+  joints are not in the policy). Options:
+  - (a) Physics on the stock G1, with the G1+ neck driven kinematically: the fastest route.
+  - (b) Port the policy to G1+ masses first, as plan section 11.3 intended "after it passes".
+- **L2 or not.** L1 already gives a physics-based live demo. L2 costs real effort and may fail.
+- **GPU budget (one heavy job at a time).** Gazebo rendering takes the lock. MediaPipe runs on Windows. Policy and
+  MuJoCo run on the CPU (numpy MLP, a 2 ms step). The whole live demo therefore needs one lock slot.
+
+## Risks
+- **Live reference quality.** Jitter and noise in the reference, and the root velocity estimated from the feet. The
+  policy has only seen clean, cap-slowed mocap.
+- **Known stage-1 limits inherited** (plan section 21):
+  - fast yaw wobble;
+  - in-place turn dead zone;
+  - wz 0.225 vs the 0.20 limit.
+- **Stage-2 quality is unknown** until its DEV and held-out results exist; this plan starts only after them.

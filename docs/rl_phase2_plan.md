@@ -811,3 +811,18 @@ Colab free: build train / dev banks, smoke ->  **user OK** -> rented speed test 
 `cloud_cost.py`) -> **user OK** -> one sized run -> DEV eval -> user review -> held-out.
 Risks: the stage-1 wobble and dead zone carry into the turn / walk categories (joint RMS and drift, not completion,
 are the likely victims); thin categories give wide uncertainty; the stage-2 env speed on a 4090 is unknown.
+
+## 23. Held-out evals (local CPU, under the lock) + parallel bank build (2026-12-01)
+- **Stage-1 v4a held-out (official record; user, after the DEV review / option C):** ONE shot, queued for tonight
+  (not before 16:30 UTC = 22:00 IST, only when no docker container runs, then the shared lock; CPU, nice 19):
+  `CUDA_VISIBLE_DEVICES= JAX_PLATFORMS=cpu nice -n 19 .venv-train/bin/python scripts/rl_eval_stage1.py rl_runs/heldout/stage1_v4a --variant v4a --stand-start rest --policy <full_v4a>/export/policy.json`
+  (wrapper `rl_runs/heldout/run_stage1_v4a.sh`, refuses a second run).
+- **Stage-2 held-out (NOT queued):** only after the user has reviewed the stage-2 DEV result - the user creates
+  `rl_runs/heldout/STAGE2_DEV_REVIEWED`; without it the wrapper refuses. Then:
+  `rl_runs/heldout/queue_tonight.sh humanoid:stage2_heldout rl_runs/heldout/run_stage2_heldout.sh <stage2 export>/policy.json`
+  = build_motion_bank `--split heldout --fetch --jobs 8` (210 clips) -> check_bank `--split heldout` ->
+  `rl_eval_stage2.py --set heldout` (CPU, nice 19). One shot per candidate.
+- **Parallel bank build:** `build_motion_bank.py --jobs N` (threads for downloads, atomic `.part` files; processes for
+  retargeting, order-preserving -> the same bank for any N); `cloud_run_stage2.sh` passes 16. The first Vast run
+  (older code) fetched ~8 clips/min in one process.
+- Next for the live loop and the video: `docs/gazebo_policy_plan.md`, `docs/demo_video_plan.md` (plans, for review).
