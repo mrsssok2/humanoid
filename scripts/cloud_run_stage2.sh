@@ -2,6 +2,10 @@
 # Stage 2 on ONE rented GPU box (after scripts/cloud_setup.sh), setup paid once. The box bills from the moment it starts.
 #   bash ~/humanoid/scripts/cloud_run_stage2.sh --price-per-h PRICE --currency USD --warm ~/v4a_warm.tar.gz \
 #        [--base-variant v4a] [--target-steps 200e6] [--num-envs 4096] [--spent-inr 46] [--usd-inr 93]
+#        [--banks ~/stage2_banks_v4a.tar.gz] [--cmu ~/cmu_clips.tar.gz]
+# --banks / --cmu (default off): REUSE what an earlier rental built (packed at the end of every run, see 5.) instead of
+#     downloading + retargeting ~700 CMU clips again (~1 h on the first Vast box). Banks are checked against the current
+#     motion set + DEV set (scripts/check_bank.py) before anything trains; a stale or wrong-split bank stops the script.
 # Stages (RESUMABLE: re-run the same command after a disconnect; finished stages are skipped):
 #  0. PRE-FLIGHT (seconds): --warm (the uploaded tarball, extracted safely, or a stage-1 run folder) has a DONE of
 #     --base-variant and its judged checkpoint (DONE exported_from); the step-0 stage-2 policy is exported (stage-1 legs,
@@ -14,7 +18,9 @@
 #     INR and checked against the SHARED cap Rs 1000 minus --spent-inr (over the cap the script stops; no override).
 #     >>> STOP 2: asks y/N before the full run <<<   (N: re-run later with another --target-steps; done stages are skipped)
 #  5. FULL RUN (resumable) + the full DEV eval. DEV only: the held-out set waits for the user's review of DEV.
-#     Then BASE/runs/stage2_<variant>.tar.gz (no banks, no CMU files) to download, and DESTROY THE INSTANCE.
+#     Then BASE/runs/stage2_<variant>.tar.gz (results; no banks, no CMU files) to download, plus for the next rental
+#     BASE/runs/stage2_banks_<variant>.tar.gz (train + DEV banks) and BASE/runs/cmu_clips.tar.gz (the .bvh clips);
+#     then DESTROY THE INSTANCE.
 # --cpu-dry-run: the same stages on CPU with toy sizes (local data/mocap/cmu clips, no fetch, --cpu-tiny, eval subsets)
 #     to test this script (src/humanoid_rl/test/test_cloud_stage2.py); answers come from stdin.
 set -uo pipefail
@@ -26,6 +32,7 @@ VENV=${VENV:-$BASE/humanoid-venv}
 if [ -f "$VENV/humanoid_env.sh" ]; then . "$VENV/humanoid_env.sh"; fi
 PY="$VENV/bin/python"
 PRICE="" CURRENCY=INR USD_INR=93 WARM="" VARIANT=v4a TARGET=200e6 NENV=4096 SPENT_INR=0 CAP_INR=1000 DRY=0
+BANKS_TAR="" CMU_TAR=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --price-per-h) PRICE=$2; shift 2 ;;
@@ -37,6 +44,8 @@ while [ $# -gt 0 ]; do
     --num-envs) NENV=$2; shift 2 ;;
     --spent-inr) SPENT_INR=$2; shift 2 ;;
     --cpu-dry-run) DRY=1; shift ;;
+    --banks) BANKS_TAR=$2; shift 2 ;;
+    --cmu) CMU_TAR=$2; shift 2 ;;
     *) echo "unknown argument $1"; exit 2 ;;
   esac
 done
@@ -70,19 +79,26 @@ dev_eval() {  # OUT POLICY BANK extra...
     2>&1 | grep -Ev "$QUIET" | tee "$out.log" | grep -E "^(PASS|FAIL)|NOT RUN|rl_eval_stage2"
 }
 
-# 0. PRE-FLIGHT: the warm start (extract an uploaded tarball safely: plain files / folders, relative, no '..')
-if [ -f "$WARM" ]; then
-  mkdir -p "$S/warm"
-  "$PY" - "$WARM" "$S/warm" <<'PY' || { echo ">>> PRE-FLIGHT FAILED: bad --warm tarball <<<"; exit 2; }
+safe_untar() {  # TARBALL DEST [bvh-only]: plain files / folders, relative paths, no '..' (else nothing is extracted)
+  mkdir -p "$2"
+  "$PY" - "$1" "$2" "${3:-}" <<'PY'
 import sys, tarfile
 from pathlib import Path
-src, out = sys.argv[1], Path(sys.argv[2])
+src, out, bvh_only = sys.argv[1], Path(sys.argv[2]), sys.argv[3] == "bvh-only"
 with tarfile.open(src) as t:
-    bad = [m.name for m in t.getmembers() if not (m.isfile() or m.isdir()) or m.name.startswith("/") or ".." in Path(m.name).parts]
+    ms = t.getmembers()
+    bad = [m.name for m in ms if not (m.isfile() or m.isdir()) or m.name.startswith("/") or ".." in Path(m.name).parts
+           or (bvh_only and m.isfile() and not m.name.endswith(".bvh"))]
     if bad:
-        sys.exit(f"unsafe members: {bad[:5]}")
+        sys.exit(f"unsafe / unexpected members in {src}: {bad[:5]}")
     t.extractall(out, filter="data")
+    print(f"extracted {sum(m.isfile() for m in ms)} files from {src} into {out}")
 PY
+}
+
+# 0. PRE-FLIGHT: the warm start (an uploaded tarball is extracted safely)
+if [ -f "$WARM" ]; then
+  safe_untar "$WARM" "$S/warm" || { echo ">>> PRE-FLIGHT FAILED: bad --warm tarball <<<"; exit 2; }
   WARM_RUN=$(dirname "$(find "$S/warm" -name DONE | head -1)")
 else
   WARM_RUN=$(realpath "$WARM") || { echo "--warm: $WARM not found"; exit 2; }
@@ -94,8 +110,23 @@ if [ ! -f "$S/step0/WARM_EXPORT" ]; then
 fi
 echo "pre-flight OK: $(cat "$S/step0/WARM_EXPORT")"
 
-# 1. BANKS
+# 1. BANKS (reused from an earlier rental when given: checked against the current motion set + DEV set first)
 mkdir -p "$S/banks"
+if [ -n "$CMU_TAR" ] && [ "$DRY" != 1 ]; then
+  safe_untar "$CMU_TAR" "$BASE" bvh-only || { echo ">>> --cmu: bad tarball <<<"; exit 2; }
+fi
+if [ -n "$BANKS_TAR" ] && [ ! -f "$S/banks/REUSED" ]; then
+  safe_untar "$BANKS_TAR" "$S/banks.reused" || { echo ">>> --banks: bad tarball <<<"; exit 2; }
+  for f in train.npz train.json dev.npz dev.json; do
+    src=$(find "$S/banks.reused" -name "$f" | head -1)
+    [ -n "$src" ] && cp "$src" "$S/banks/$f"
+  done
+  rm -rf "$S/banks.reused"
+  "$PY" "$WORK"/scripts/check_bank.py "$S/banks/train.npz" --split train \
+    && "$PY" "$WORK"/scripts/check_bank.py "$S/banks/dev.npz" --split dev \
+    || { rm -f "$S/banks/train.npz" "$S/banks/dev.npz"; echo ">>> --banks REFUSED (see above): nothing trained <<<"; exit 2; }
+  echo "$BANKS_TAR" > "$S/banks/REUSED"
+fi
 bank() {  # NAME build_motion_bank-args...
   local name=$1; shift
   [ -f "$S/banks/$name.npz" ] && return 0
@@ -170,5 +201,9 @@ echo ">>> DEV only: the held-out set waits for the user's review of this DEV res
 tar -czf "$S.tar.gz" -C "$(dirname "$S")" --exclude="$(basename "$S")/banks/*.npz" --exclude="$(basename "$S")/warm" \
   --exclude="$(basename "$S")/speedtest/s0*" \
   --exclude="*.bvh" "$(basename "$S")"
-ls -l "$S.tar.gz"
+tar -czf "$BASE/runs/stage2_banks_$VARIANT.tar.gz" -C "$BASE/runs" "$(basename "$S")/banks/train.npz" \
+  "$(basename "$S")/banks/train.json" "$(basename "$S")/banks/dev.npz" "$(basename "$S")/banks/dev.json"
+[ -d "$BASE/cmu" ] && tar -czf "$BASE/runs/cmu_clips.tar.gz" -C "$BASE" cmu
+ls -l "$S.tar.gz" "$BASE/runs/stage2_banks_$VARIANT.tar.gz" "$BASE/runs/cmu_clips.tar.gz" 2>/dev/null
+sha256sum "$S.tar.gz" "$BASE/runs/stage2_banks_$VARIANT.tar.gz" "$BASE/runs/cmu_clips.tar.gz" 2>/dev/null
 destroy "download $S.tar.gz and check it opens locally"

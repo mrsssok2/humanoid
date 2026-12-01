@@ -113,3 +113,16 @@ def categories_of(motion_set: dict, clip_id: str, which: str) -> list:
 def categories_of_dev(dev_set: dict, clip_id: str) -> list:
     """The categories whose DEV rule selected the clip (it is scored only there)."""
     return [c for c, v in dev_set["categories"].items() if clip_id in v["dev"]]
+
+
+def check_bank(bank: "MotionBank", which: str, motion_set: dict, dev_set: dict) -> None:
+    """Refuse a (reused) bank unless it is tagged `which`, non-empty, and every segment's clip is in that split of THIS
+    motion set + DEV set (a DEV or held-out clip can never reach training through a reused bank)."""
+    if bank.split != which:
+        raise ValueError(f"bank split {bank.split!r} != {which!r}")
+    if len(bank.ids) == 0:
+        raise ValueError("empty bank")
+    allowed = set(split_ids(motion_set, which, dev_set=dev_set))
+    bad = sorted({str(s).split("#")[0] for s in bank.ids} - allowed)
+    if bad:
+        raise ValueError(f"{len(bad)} clip(s) not in the {which} split of this motion set / DEV set: {bad[:10]}")
