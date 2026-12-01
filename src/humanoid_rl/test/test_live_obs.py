@@ -93,7 +93,7 @@ def test_segments_land_in_their_slots():
     assert np.isclose(o[s["ref_yaw_rate"]][0], 0.2)
     b.push(RefFrame(q=q1 + 0.1, root_vel=np.array([0.5, 0.0, 0.0]), height=0.0, yaw_rate=0.0))
     o2 = b.build(_state(), leg, up)
-    assert np.allclose(o2[s["command"]], [0.5, 0.0, 0.0])                     # ramp complete: the latest frame
+    assert np.allclose(o2[s["command"]], [0.3, -0.1, 0.2])                    # ramp complete: the frame BEFORE the push
     fr2 = o2[s["ref_frames"]].reshape(3, 29)
     assert np.allclose(fr2[0], q1 + 0.1 - D) and np.allclose(fr2[1], q1 - D) and np.allclose(fr2[2], q1 - D)
 
