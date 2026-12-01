@@ -826,3 +826,28 @@ are the likely victims); thin categories give wide uncertainty; the stage-2 env 
   retargeting, order-preserving -> the same bank for any N); `cloud_run_stage2.sh` passes 16. The first Vast run
   (older code) fetched ~8 clips/min in one process.
 - Next for the live loop and the video: `docs/gazebo_policy_plan.md`, `docs/demo_video_plan.md` (plans, for review).
+
+## 24. Stage-2 full run FAIL: balance collapse (INC-0066) + 20M pilot with a bounded speed-cap penalty (2026-12-01)
+**Result (202M, `--root-track`, DEV, fixed evaluator):** completion 0.00-0.33 per category (step 0: 0.70-1.00), stand
+2 falls, speed_caps 0.040 (step 0: 0.937); joint_rms 0.171 / keypoint 0.063 PASS. Probes (40 seg, 1 seed): 5M fine,
+21.3M ~0, partial recovery by 127.8M. Not a smoke-vs-full config difference (only num_timesteps / num_evals differ).
+**Cause (INC-0066, also corrects INC-0065):** the unbounded speed_cap penalty (-0.96 per step from the stage-1 leg
+chatter) made the per-step reward -0.88 at the warm start, so PPO learned to end episodes early: eval episode length
+516 -> 222 (10.6M) -> 69 (21.3M) while the episode reward rose.
+**Fix (ONE change, flag `--speed-cap-bounded`, default off, tests 2050a3e before code 4f40098):** speed-cap term
+1 - exp(-excess / 50 rad/s) x -1, the unbounded term off. Max cost 0.02 per step vs +0.08 per step of positive reward
+at step 0: staying alive always pays; the penalty still grows with the excess. The DEV speed_caps metric is unchanged.
+**Pilot (Vast, one rental, reuses the downloaded banks):**
+`cloud_run_stage2.sh --price-per-h P --currency USD --warm v4a_warm.tar.gz --banks stage2_banks_v4a.tar.gz
+--root-track --speed-cap-bounded --target-steps 20e6 --spent-inr <actual>`. Estimated ~1 h incl. setup ~= $0.40.
+**Pre-registered go / no-go (written before the run; no stage-2 threshold changes):**
+- Stop 1 (5M smoke): y only if the eval episode length is >= 400 at every smoke eval (collapsed run: 301 at 5.4M).
+- GO to a 200M run only if ALL of:
+  1. eval `avg_episode_length` >= 400 at every eval through 20M (step 0: 516; collapsed: 222 at 10.6M, 69 at 21.3M);
+  2. full DEV at 20M: completion in every category >= step-0 completion - 0.15 (step 0, fixed evaluator:
+     walk 0.76, turn 0.93, side_step 0.94, wave 1.00, arm_gestures 0.98, squat 0.80, lunge 1.00, kick 0.70,
+     dance 0.77, small_hops 1.00);
+  3. stand_20s: 0 falls.
+- Otherwise NO-GO: no full run; report and stop. Reported, not gated: speed_caps, root drift, joint_rms, keypoint.
+This gate checks only that balance survives fine-tuning. The stage-2 DEV thresholds stay the final judge; held-out
+waits for the user's DEV review.
