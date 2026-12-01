@@ -851,3 +851,26 @@ at step 0: staying alive always pays; the penalty still grows with the excess. T
 - Otherwise NO-GO: no full run; report and stop. Reported, not gated: speed_caps, root drift, joint_rms, keypoint.
 This gate checks only that balance survives fine-tuning. The stage-2 DEV thresholds stay the final judge; held-out
 waits for the user's DEV review.
+
+## 25. Stage-2 checkpoint selection on the full DEV set (rule committed 2026-12-01 BEFORE any candidate eval)
+**Run:** `--root-track --speed-cap-bounded`; the 20M pilot passed all three section-24 rules on the box; the 200M run
+finished (results `rl_runs/stage2_final_20261201/`, sha256 5ccb3856...6e75b61c).
+**Candidates (5):**
+- the pilot export (21.8M, `pilot20m_scb/export`);
+- full-run checkpoints 63.9M, 106.5M and 149.1M (`full/s000/...`, exported locally);
+- the full-run export (202.3M).
+**Reference:** step 0 (`step0/export`), evaluated in the same batch. It is never a candidate.
+**Eval:** local CPU, one evaluator commit for all six. Full DEV: `rl_eval_stage2.py --set dev`, 537 segments x 3 seeds,
+the downloaded DEV bank. `nice -n 19`, each eval takes the shared lock on its own, and only when no docker container
+runs. Not before 2026-12-02 00:30 UTC (06:00 IST). The box's own DEV numbers are not mixed in: the box's two step-0 runs
+already differed by up to 0.04 in completion.
+**Rule (lexicographic, the user's order; `humanoid_rl/stage2/select.py`, tests `test_stage2_select.py`):**
+1. most completion categories with completion >= step-0 completion - 0.15 (a missing category does not count);
+2. stand_20s: fewer falls, then lower drift_m;
+3. lower joint_rms, then lower keypoint_mpjpe;
+4. ties: fewer training steps.
+Root drift, speed_caps and the stage-2 verdict are reported, never ranked on.
+**What happens after:**
+- The rule picks one checkpoint. The user reviews its DEV result against the stage-2 thresholds, which are unchanged.
+- Held-out runs only after that review, as one shot on that one checkpoint (section 23 wrapper).
+- No retraining or re-selection after the held-out result.
