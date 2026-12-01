@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Stage 2 on ONE rented GPU box (after scripts/cloud_setup.sh), setup paid once. The box bills from the moment it starts.
 #   bash ~/humanoid/scripts/cloud_run_stage2.sh --price-per-h PRICE --currency USD --warm ~/v4a_warm.tar.gz \
-#        [--base-variant v4a] [--target-steps 200e6] [--num-envs 4096] [--spent-inr 46] [--usd-inr 93]
+#        [--speed-cap-bounded] [--base-variant v4a] [--target-steps 200e6] [--num-envs 4096] [--spent-inr 46] [--usd-inr 93]
 #        [--banks ~/stage2_banks_v4a.tar.gz] [--cmu ~/cmu_clips.tar.gz]
 # --banks / --cmu (default off): REUSE what an earlier rental built (packed at the end of every run, see 5.) instead of
 #     downloading + retargeting ~700 CMU clips again (~1 h on the first Vast box). Banks are checked against the current
@@ -48,6 +48,7 @@ while [ $# -gt 0 ]; do
     --cmu) CMU_TAR=$2; shift 2 ;;
     --root-track) TRAIN_EXTRA+=(--root-track); shift ;;   # stage-2 root tracking rewards (default off)
     --root-track-linear) TRAIN_EXTRA+=(--root-track-linear); shift ;;   # linear root penalties (default off)
+    --speed-cap-bounded) TRAIN_EXTRA+=(--speed-cap-bounded); shift ;;   # bounded speed-cap penalty (default off, INC-0066)
     *) echo "unknown argument $1"; exit 2 ;;
   esac
 done

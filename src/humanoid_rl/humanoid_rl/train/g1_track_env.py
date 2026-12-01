@@ -28,6 +28,7 @@ import numpy as np
 
 from .. import disturbance as dist
 from ..stage2 import curriculum as cur
+from ..stage2 import speedcap as sc
 from ..stage2 import roottrack as rt
 from ..stage2.reference import CATEGORIES, KEY_BODIES, N_REF_FEATURES, MotionBank, causal_indices, ramp, ramp_s_for
 from .g1_legs_env import G1LegsJoystick, default_config as legs_default_config
@@ -47,7 +48,8 @@ def default_config(variant: str):
                       track_height=0.5, track_height_sigma=0.05, speed_cap=-1.0,
                       term_keypoint_m=0.60, term_keypoint_per_level=0.05,
                       root_pos=0.0, root_heading=0.0, stand_drift=0.0,   # root tracking: OFF (--root-track)
-                      root_pos_lin=0.0, root_heading_lin=0.0)            # linear root penalty: OFF (--root-track-linear)
+                      root_pos_lin=0.0, root_heading_lin=0.0,            # linear root penalty: OFF (--root-track-linear)
+                      speed_cap_bounded=0.0)                             # bounded speed-cap penalty: OFF (--speed-cap-bounded)
     return cfg
 
 
@@ -164,7 +166,7 @@ class G1TrackEnv(G1LegsJoystick):
         info["ref_xy"], info["ref_yaw"] = q0[0:2], 2.0 * jp.arctan2(q0[6], q0[3])
         metrics = dict(state.metrics)                 # same pytree structure in reset and step (jax requirement)
         for key in ("track_joint", "track_keypoint", "track_height", "speed_cap", "track_root_pos", "track_root_heading",
-                    "stand_drift", "root_pos_err", "root_heading_err"):
+                    "stand_drift", "root_pos_err", "root_heading_err", "speed_cap_bounded"):
             metrics[f"reward/{key}"] = jp.zeros(())
         metrics["level"] = jp.ones(())
         state = state.replace(metrics=metrics)
@@ -217,6 +219,7 @@ class G1TrackEnv(G1LegsJoystick):
             "track_keypoint": jp.exp(-jp.mean(jp.square(d_kp)) / s["track_keypoint_sigma"] ** 2),
             "track_height": jp.exp(-jp.square(data.qpos[2] - (h0 + h_ref)) / s["track_height_sigma"] ** 2),
             "speed_cap": jp.sum(jp.maximum(0.0, speed - self._all_caps)),
+            "speed_cap_bounded": sc.bounded(jp, jp.sum(jp.maximum(0.0, speed - self._all_caps))),
             **rt.terms(jp, data.qpos[0:2], 2.0 * jp.arctan2(data.qpos[6], data.qpos[3]), info["ref_xy"], info["ref_yaw"],
                        data.qvel[0:2], standing),
         }
