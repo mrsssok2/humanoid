@@ -771,3 +771,43 @@ fixing the offset, so no single brake is identified.
 **Metric note (report only, unchanged):** the eval scores the raw 50 Hz pelvis gyro. The same DEV replay scored on
 the heading rate averaged over 0.25 / 0.5 / 1.0 s gives 0.150 / 0.129 / 0.118. Published numbers often use smoothed
 or episode-averaged base velocity; they are not comparable with ours. No threshold or metric change.
+
+## 21. Stage 1 closed with a documented limit (user decision 2026-12-01: option C)
+Stage-1 policy for stage 2 = **v4a full** (`full_v4a`, checkpoint 000006389760, Vast 4090; no further stage-1 runs).
+DEV (196 episodes, GPU): falls 1/196 FAIL (0/196 on the CPU replay), vx 0.094, vy 0.086, **wz 0.225 FAIL** (limit 0.20),
+stand drift 0.239 PASS, upper-body copy 0.056. Held-out stage-1 eval: not run (needs the user's go). Thresholds unchanged.
+Known limits, carried into stage 2 and the demo:
+- **Fast pelvis yaw wobble** (>3.2 Hz, ~0.15 rad/s while walking), most likely gait / foot-contact transients (section
+  20, INC-0064). Not action chatter, not solver iterations, arms only ~8 %.
+- **In-place turn dead zone:** commanded 0.2 / 0.4 / 0.6 -> achieved 0.05 / 0.19 / 0.41 rad/s; 0.8-1.0 track. Walking
+  turns track better.
+- **Metric:** the eval scores the raw 50 Hz pelvis gyro; on a 0.5 s smoothed heading rate the same replay is 0.129
+  (report only, no metric change).
+**Stage-2 / demo item (NOT built; default off, no metric change):** a deployment-side minimum turn command, like Gurdy
+2.0's `cmd_vel_min_speed`: a nonzero |wz| command below `wz_min` (about 0.6-0.7 rad/s from the dead-zone numbers) is
+raised to `wz_min` with its sign, in the live command path before the policy (behind its own flag in
+`config/features.yaml`, limits in `safety.yaml`, through the base gate). It makes small turns happen at a faster rate,
+it does not fix tracking, and the eval keeps scoring the raw command.
+
+## 22. Stage-2 plan (2026-12-01; tests committed BEFORE the code; for the user's review)
+Design unchanged from section 11 (CMU imitation, causal reference, residual upper body, warm start by surgery,
+curriculum levels 1-5, pre-registered `stage2` thresholds). Most of the code exists from 2026-11-29 (cores, env, bank
+builder, trainer, held-out evaluator; CPU tests). What changes now:
+1. **DEV set** (new, pre-registered: `src/humanoid_rl/eval/dev_stage2.yaml`, 91 clips): every 10th clip of each
+   category's sorted train list; removed from training everywhere; never held-out. Thin: wave 1, lunge 1 (lunge
+   training drops 3 -> 2), squat 2, kick 2. Same `stage2` thresholds (no DEV-only numbers). DEV first; held-out only
+   after the user reviewed DEV (evaluator `--set dev` by default; a bank carries its split and the evaluator refuses a
+   mismatch).
+2. **Base variant:** the stage-2 env today silently uses stage-1 **v1** settings. It must use the warm start's
+   variant (`--base-variant v4a`, checked against the run's DONE), and warm-start from the checkpoint stage 1 was judged
+   on (DONE `exported_from` = 000006389760), not the newest one.
+3. **Open TODO fixed before any run:** the reference ramp-in exceeded the speed caps in 1.9 % of frames (zero-policy
+   eval, 2026-11-29). Ramp length becomes max(0.5 s, largest joint offset / (0.9 x cap)).
+4. Judging moves into a pure `judge()` (same rules as the current inline code) so it is tested.
+Tests (committed now, failing until the code exists): `test_stage2_dev_heldout.py` (1 data test passes, 13 fail),
+`test_g1_track_env_variant.py` (1, jax). Existing held-out stage-2 tests unchanged.
+Order: code to pass these (CPU) -> CPU tiny run v4a warm start -> zero-policy DEV sanity (expect: no over-speed) ->
+Colab free: build train / dev banks, smoke ->  **user OK** -> rented speed test (Vast 4090, measured cost via
+`cloud_cost.py`) -> **user OK** -> one sized run -> DEV eval -> user review -> held-out.
+Risks: the stage-1 wobble and dead zone carry into the turn / walk categories (joint RMS and drift, not completion,
+are the likely victims); thin categories give wide uncertainty; the stage-2 env speed on a 4090 is unknown.
