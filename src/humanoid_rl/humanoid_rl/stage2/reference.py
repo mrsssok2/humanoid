@@ -5,12 +5,14 @@ A MotionBank holds retargeted, cap-slowed, resampled clips for the STOCK G1 (29 
   height   (K, T)     root height rel. frame 0     yaw_rate (K, T)    root yaw rate
   keypoints (K, T, 8, 3) pelvis-relative key bodies (KEY_BODIES), from MuJoCo FK of the reference pose
   length (K,), level (K,), category (K,) index into CATEGORIES, ids (K,), dt (s per frame)
+  split    "train" / "dev" / "heldout" (the evaluator refuses a mismatch); "unknown" for banks built before the field
 Clips are padded to T with their last frame. Built by scripts/build_motion_bank.py (local / Drive only, never git).
 Live, the webcam reference has no future: the policy sees frames t, t-1, t-2 only (causal_indices).
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 
@@ -34,6 +36,7 @@ class MotionBank:
     category: np.ndarray
     ids: np.ndarray
     dt: float
+    split: str = "unknown"
 
     def __post_init__(self):
         K, T, J = self.joints.shape
@@ -43,12 +46,14 @@ class MotionBank:
         assert np.all(self.length >= 1) and np.all(self.length <= T)
 
     def save(self, path):
-        np.savez_compressed(path, **{k: getattr(self, k) for k in self.__dataclass_fields__})
+        np.savez_compressed(path, **{k: (np.array(getattr(self, k)) if k == "split" else getattr(self, k))
+                                     for k in self.__dataclass_fields__})
 
     @classmethod
     def load(cls, path):
         d = np.load(path, allow_pickle=False)
-        return cls(**{k: (float(d[k]) if k == "dt" else d[k]) for k in cls.__dataclass_fields__})
+        kw = {k: (float(d[k]) if k == "dt" else d[k]) for k in cls.__dataclass_fields__ if k != "split"}
+        return cls(**kw, split=str(d["split"]) if "split" in d.files else "unknown")
 
 
 def causal_indices(xp, t):
@@ -60,23 +65,51 @@ def ramp(xp, t_s, ramp_s: float = RAMP_S):
     return xp.clip(t_s / ramp_s, 0.0, 1.0)
 
 
+def ramp_s_for(q0, default, cap_rad_s, margin: float = 0.9) -> float:
+    """Ramp-in length (s) so that blending from the standing pose to the clip's first frame (held there meanwhile)
+    stays within margin x each joint's speed cap; never shorter than RAMP_S."""
+    off = np.abs(np.asarray(q0, float) - np.asarray(default, float))
+    return float(max(RAMP_S, np.max(off / (margin * np.asarray(cap_rad_s, float)))))
+
+
 def hop_ok(base_z, max_rise: float = 0.10) -> bool:
     z = np.asarray(base_z, float)
     return bool(z.max() - z[0] <= max_rise + 1e-12)
 
 
-def split_ids(motion_set: dict, which: str) -> list:
-    """Clip IDs of 'train' or 'heldout' over all categories (unique, sorted). Raises if any ID is in both."""
-    if which not in ("train", "heldout"):
+DEV_SET = Path(__file__).resolve().parents[2] / "eval/dev_stage2.yaml"
+
+
+def load_dev_set(path=DEV_SET) -> dict:
+    import yaml
+    return yaml.safe_load(open(path))
+
+
+def split_ids(motion_set: dict, which: str, dev_set: dict | None = None) -> list:
+    """Clip IDs of 'train', 'dev' or 'heldout' over all categories (unique, sorted). Raises if any ID is in both train
+    and held-out. With dev_set, 'train' excludes every DEV clip; 'dev' needs dev_set."""
+    if which not in ("train", "dev", "heldout"):
         raise ValueError(which)
+    if which == "dev" and dev_set is None:
+        raise ValueError("split 'dev' needs the DEV set (load_dev_set())")
     tr, ho = set(), set()
     for v in motion_set["categories"].values():
         tr |= set(v["train"])
         ho |= set(v["heldout"])
     if tr & ho:
         raise ValueError(f"motion set lists {sorted(tr & ho)[:5]} ... as both train and held-out")
-    return sorted(tr if which == "train" else ho)
+    dev = {i for v in dev_set["categories"].values() for i in v["dev"]} if dev_set is not None else set()
+    if dev & ho:
+        raise ValueError(f"DEV set lists held-out clips {sorted(dev & ho)[:5]}")
+    if which == "dev":
+        return sorted(dev)
+    return sorted(tr - dev if which == "train" else ho)
 
 
 def categories_of(motion_set: dict, clip_id: str, which: str) -> list:
     return [c for c, v in motion_set["categories"].items() if clip_id in v[which]]
+
+
+def categories_of_dev(dev_set: dict, clip_id: str) -> list:
+    """The categories whose DEV rule selected the clip (it is scored only there)."""
+    return [c for c, v in dev_set["categories"].items() if clip_id in v["dev"]]

@@ -6,13 +6,17 @@ Built on the stage-1 legs env so the stage-1 policy warm-starts it exactly (stag
   obs = stage-1 obs (unchanged, first) + 109 at the END: 3 causal reference frames (t, t-1, t-2) of 29 joint targets rel.
         default, reference root velocity (body frame), root height (rel.), yaw rate, last upper residual (17).
         NO future frames (live, the webcam has none). The stage-1 command slot carries the reference root velocity.
-  reference playback: every clip starts from the standing pose and blends in over RAMP_S; it is played EXTRA-slow
+  reference playback: every clip starts from the standing pose and blends in to its FIRST frame (held there) over
+        max(RAMP_S, largest joint offset / (0.9 x the joint's speed cap)) (ramp_s_for: the ramp-in never exceeds the
+        caps), then plays; it is played EXTRA-slow
         (curriculum x1.5 -> x1.0) on top of the cap-limited speed of the bank. Clip end -> done (success).
   rewards: stage-1 balance / regularisation terms (pose / stand-still / hip-knee deviation / feet-phase OFF: they fight
         squats, lunges, kicks) + joint tracking, key-body tracking (pelvis frame), root height tracking, a hinge
         penalty on target speed above the safety.yaml caps; early termination when a key body strays more than
         0.60 - 0.05 * (level - 1) m from the reference.
   curriculum: per env, in info (kept across Playground's autoreset), see stage2/curriculum.py.
+Stage-1 base: default_config(variant) = that stage-1 variant's settings + the stage-2 changes (the trainer / evaluator
+always pass it; G1TrackEnv(bank) without a config builds v1, for the toy env tests only).
 eval_mode=True: no curriculum, no extra slow-down, the clip of each env is set by the caller (info["clip"]).
 """
 from __future__ import annotations
@@ -24,15 +28,16 @@ import numpy as np
 
 from .. import disturbance as dist
 from ..stage2 import curriculum as cur
-from ..stage2.reference import CATEGORIES, KEY_BODIES, N_REF_FEATURES, MotionBank, causal_indices, ramp
+from ..stage2.reference import CATEGORIES, KEY_BODIES, N_REF_FEATURES, MotionBank, causal_indices, ramp, ramp_s_for
 from .g1_legs_env import G1LegsJoystick, default_config as legs_default_config
 
 RESIDUAL_SCALE = 0.25
 N_NEW_OBS = N_REF_FEATURES + 17
 
 
-def default_config():
-    cfg = legs_default_config()
+def default_config(variant: str):
+    """The stage-1 `variant`'s legs config (the warm start's) with the stage-2 changes on top."""
+    cfg = legs_default_config(variant)
     cfg.upper_body["external"] = True                        # the upper body follows the reference, not the disturbance
     s = cfg.reward_config.scales
     for k in ("pose", "stand_still", "joint_deviation_hip", "joint_deviation_knee", "feet_phase", "feet_air_time"):
@@ -45,8 +50,8 @@ def default_config():
 
 class G1TrackEnv(G1LegsJoystick):
     def __init__(self, bank: MotionBank, task: str = "flat_terrain", config=None, config_overrides=None,
-                 eval_mode: bool = False):
-        super().__init__(task=task, config=config or default_config(), config_overrides=config_overrides)
+                 eval_mode: bool = False, variant: str = "v1"):
+        super().__init__(task=task, config=config or default_config(variant), config_overrides=config_overrides)
         if abs(bank.dt - self.dt) > 1e-9:
             raise ValueError(f"bank dt {bank.dt} != env dt {self.dt}: resample the bank")
         self.eval_mode = eval_mode
@@ -78,6 +83,9 @@ class G1TrackEnv(G1LegsJoystick):
         R, p = d.xmat[self._pelvis_id].reshape(3, 3), d.xpos[self._pelvis_id]
         self._kp_default = jp.asarray((d.xpos[np.asarray(self._kp_ids)] - p) @ R)
         self._all_caps = jp.asarray([dist.speed_cap(n) for n in self._joint_names])
+        caps, dflt = np.asarray(self._all_caps), np.asarray(self._default_pose)
+        self._b_ramp = jp.asarray([ramp_s_for(np.asarray(bank.joints)[k, 0], dflt, caps)
+                                   for k in range(len(bank.length))], jp.float32)
         from ..mjcf import expected_limits
         ours = expected_limits()
         lo_m, hi_m = self._mj_model.jnt_range[1:].T
@@ -94,7 +102,7 @@ class G1TrackEnv(G1LegsJoystick):
         """Ramped reference at integer frame t_frame of the env's clip: joints (29), vel (3), height, yaw rate, kp."""
         c = info["clip"]
         t = jp.minimum(t_frame, self._b_len[c] - 1)
-        r = ramp(jp, info["ep_t"])
+        r = ramp(jp, info["ep_t"], self._b_ramp[c])
         q = self._default_pose + r * (self._b_joints[c, t] - self._default_pose)
         kp = self._kp_default + r * (self._b_kp[c, t] - self._kp_default)
         return q, r * self._b_vel[c, t], r * self._b_height[c, t], r * self._b_yaw[c, t], kp
@@ -103,7 +111,7 @@ class G1TrackEnv(G1LegsJoystick):
         c = info["clip"]
         t = jp.minimum(jp.floor(info["ref_t"]).astype(jp.int32), self._b_len[c] - 1)
         idx = causal_indices(jp, t)
-        r = ramp(jp, info["ep_t"])
+        r = ramp(jp, info["ep_t"], self._b_ramp[c])
         frames = self._default_pose + r * (self._b_joints[c, idx] - self._default_pose)          # (3, 29)
         return jp.concatenate([(frames - self._default_pose).ravel(), r * self._b_vel[c, t],
                                jp.atleast_1d(r * self._b_height[c, t]), jp.atleast_1d(r * self._b_yaw[c, t]),
@@ -167,7 +175,8 @@ class G1TrackEnv(G1LegsJoystick):
         # first step of an episode: compare with the actuators' actual command, not the stale / zero info value
         prev_targets = jp.where(info["ep_t"] <= 0.0, state.data.ctrl, info["motor_targets"])
         # advance the reference BEFORE the parent computes the observation: obs shows what the next action acts on
-        info["ref_t"] = info["ref_t"] + 1.0 / info["slow"]
+        ramping = info["ep_t"] < self._b_ramp[info["clip"]]       # hold the first frame while blending in
+        info["ref_t"] = info["ref_t"] + jp.where(ramping, 0.0, 1.0 / info["slow"])
         info["ep_t"] = info["ep_t"] + self.dt
         info["last_upper"] = action[12:]
         # leg targets clipped to the safety.yaml-tightened limits (the safety node does the same live)

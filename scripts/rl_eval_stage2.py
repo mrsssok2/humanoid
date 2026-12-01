@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
-"""Held-out evaluation of a STAGE-2 policy (G1TrackEnv, eval mode) against docs/rl_phase2_thresholds.yaml `stage2`.
+"""DEV / held-out evaluation of a STAGE-2 policy (G1TrackEnv, eval mode) against docs/rl_phase2_thresholds.yaml `stage2`.
 
-    python scripts/rl_eval_stage2.py OUT_DIR --policy CKPT/export/policy.json --bank HELDOUT.npz
-           [--seeds 3] [--max-segments N]          # N: a partial (smaller) check, reported PARTIAL, never PASS
+    python scripts/rl_eval_stage2.py OUT_DIR --policy CKPT/export/policy.json --bank DEV.npz [--set dev]
+           [--variant v4a] [--seeds 3] [--max-segments N]   # N: a partial (smaller) check, reported PARTIAL, never PASS
 
-The held-out bank is built with  scripts/build_motion_bank.py HELDOUT.npz --split heldout --fetch  (never trained on).
+--set dev (default): the DEV bank (scripts/build_motion_bank.py DEV.npz --split dev --fetch; never trained on).
+--set heldout: only after the user has reviewed the DEV result (--split heldout bank). The bank records its split;
+a mismatch (or a bank without one) is refused. Same `stage2` thresholds for both; DEV verdicts start with "DEV ".
+--variant: the stage-1 variant the stage-2 env is built on (default: the policy export's meta.base_variant).
 Every (held-out segment x seed) runs batched (vmap + scan), nominal (no DR, no pushes), at the cap-limited speed
 (no extra slow-down), causally (the env never shows future frames; test_g1_track_env.py::test_causal_observation).
 Per segment: completed (played to the end, no fall, no key body > the level-1 threshold), joint RMS, key-point MPJPE
@@ -26,19 +29,62 @@ TH = yaml.safe_load(open(ROOT / "docs/rl_phase2_thresholds.yaml"))["stage2"]
 MSET = yaml.safe_load(open(ROOT / "src/humanoid_rl/eval/stage2_motion_set.yaml"))
 
 
-def main():
+def parse_args(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("out")
     ap.add_argument("--policy", required=True)
     ap.add_argument("--bank", required=True)
+    ap.add_argument("--set", default="dev", choices=["dev", "heldout"])
+    ap.add_argument("--variant", default=None, help="stage-1 base variant (default: the policy's meta.base_variant)")
     ap.add_argument("--seeds", type=int, default=TH["seeds_per_clip"])
     ap.add_argument("--max-segments", type=int, default=None)
-    a = ap.parse_args()
+    return ap.parse_args(argv)
+
+
+def check_split(bank_split, which):
+    if bank_split != which:
+        raise SystemExit(f"bank split {bank_split!r} != --set {which!r}: build the bank with --split {which}")
+
+
+def judge(per, stand, cats_of, th, which, partial):
+    """Checks {name: (pass, value)} + verdict from per-(segment x seed) records (rules: test_stage2_dev_heldout.py)."""
+    by_cat = defaultdict(list)
+    for r in per:
+        for c in cats_of(r["segment"]) or ["(unlisted)"]:
+            by_cat[c].append(r)
+    comp = {c: float(np.mean([r["completed"] for r in rs])) for c, rs in by_cat.items()}
+    done_rs = [r for r in per if r["completed"]]
+    mean = lambda k, rs: float(np.mean([r[k] for r in rs])) if rs else None  # noqa: E731
+    jr, mp, dr = mean("joint_rms", done_rs), mean("mpjpe", done_rs), mean("drift_per_10s", done_rs)
+    jr_cat = {c: mean("joint_rms", [r for r in rs if r["completed"]])
+              for c, rs in by_cat.items() if any(r["completed"] for r in rs)}
+    frames = sum(r["frames"] for r in per)
+    checks = {}
+    for c, need in th["completion_min"].items():
+        checks[f"completion_{c}"] = (c in comp and comp[c] >= need, comp.get(c, f"no {which} segment evaluated"))
+    checks["joint_rms"] = (jr is not None and jr <= th["joint_rms_max_rad"], jr)
+    checks["joint_rms_per_category"] = (bool(jr_cat) and max(jr_cat.values()) <= th["joint_rms_max_rad_per_category"],
+                                        jr_cat)
+    checks["keypoint_mpjpe"] = (mp is not None and mp <= th["keypoint_mpjpe_max_m"], mp)
+    checks["root_drift_per_10s"] = (dr is not None and dr <= th["root_drift_max_m_per_10s"], dr)
+    st = th["stand_20s"]
+    checks["stand_20s"] = (stand["falls"] <= st["falls_max"] and stand["drift_m"] <= st["drift_max_m"], dict(stand))
+    lim = sum(r["out_of_limit_frames"] for r in per)
+    checks["targets_in_limits"] = (lim <= th["limits"]["target_outside_limits_frames_max"], lim)
+    spd = sum(r["over_speed_frames"] for r in per) / max(frames, 1)
+    checks["speed_caps"] = (spd <= th["limits"]["speed_violation_frame_fraction_max"], spd)
+    ok = all(v[0] for v in checks.values())
+    verdict = "FAIL" if not ok else ("PARTIAL-PASS (subset)" if partial else "PASS (nominal part)")
+    return checks, ("DEV " + verdict if which == "dev" else verdict)
+
+
+def main():
+    a = parse_args()
 
     import jax
     import jax.numpy as jp
 
-    from humanoid_rl.stage2.reference import MotionBank, categories_of
+    from humanoid_rl.stage2.reference import MotionBank, categories_of, categories_of_dev, load_dev_set
     from humanoid_rl.train.g1_track_env import G1TrackEnv, default_config
 
     pol = json.load(open(a.policy))
@@ -47,6 +93,11 @@ def main():
     mean, std = jp.array(pol["obs_mean"], jp.float32), jp.array(pol["obs_std"], jp.float32)
     if len(pol["biases"][-1]) != 29:
         raise SystemExit(f"policy has {len(pol['biases'][-1])} outputs; a stage-2 policy has 29")
+    variant = a.variant or (pol.get("meta") or {}).get("base_variant")
+    if not variant:
+        raise SystemExit("unknown stage-1 base variant: pass --variant (the policy export does not record it)")
+    bank = MotionBank.load(a.bank)
+    check_split(bank.split, a.set)
 
     def policy(obs):
         h = (obs - mean) / std
@@ -57,7 +108,7 @@ def main():
         return jp.tanh(h)
 
     def run(bank, cases):
-        cfg = default_config()
+        cfg = default_config(variant)
         cfg.push_config.enable = False
         env = G1TrackEnv(bank=bank, config=cfg, eval_mode=True)
         T = int(bank.joints.shape[1])
@@ -108,7 +159,6 @@ def main():
         o = jax.jit(jax.vmap(episode))(keys, clips)
         return {k: np.asarray(v) for k, v in o.items()}, env.dt
 
-    bank = MotionBank.load(a.bank)
     order = list(range(len(bank.ids)))
     if a.max_segments is not None:                 # a subset spread over the categories (round-robin), not the first N
         by = defaultdict(list)
@@ -142,44 +192,22 @@ def main():
                        keypoints=np.zeros((1, T_st, 8, 3), np.float32), length=np.array([T_st], np.int32),
                        level=np.array([1], np.int32), category=np.array([0], np.int32), ids=np.array(["stand"]), dt=dt)
     from humanoid_rl.train.g1_track_env import G1TrackEnv as _E
-    stand.joints[:] = np.asarray(_E(bank=stand)._default_pose)[None, None, :]
+    stand.joints[:] = np.asarray(_E(bank=stand, config=default_config(variant))._default_pose)[None, None, :]
     os_, _ = run(stand, [(0, s) for s in range(a.seeds)])
     stand_falls = int(sum(bool(os_["done"][i].any() and not os_["finished"][i].any()) for i in range(a.seeds)))
     stand_drift = float(max(os_["drift"][i][os_["live"][i]][-1] for i in range(a.seeds)))
 
-    by_cat = defaultdict(list)
-    for r in per:
-        for c in categories_of(MSET, r["segment"].split("#")[0], "heldout") or ["(unlisted)"]:
-            by_cat[c].append(r)
-    comp = {c: float(np.mean([r["completed"] for r in rs])) for c, rs in by_cat.items()}
-    done_rs = [r for r in per if r["completed"]]
-    jr = float(np.mean([r["joint_rms"] for r in done_rs])) if done_rs else None
-    jr_cat = {c: float(np.mean([r["joint_rms"] for r in rs if r["completed"]]))
-              for c, rs in by_cat.items() if any(r["completed"] for r in rs)}
-    mp = float(np.mean([r["mpjpe"] for r in done_rs])) if done_rs else None
-    dr = float(np.mean([r["drift_per_10s"] for r in done_rs])) if done_rs else None
-    frames = sum(r["frames"] for r in per)
-    checks = {}
-    for c, need in TH["completion_min"].items():
-        checks[f"completion_{c}"] = (c in comp and comp[c] >= need, comp.get(c, "no held-out segment evaluated"))
-    checks["joint_rms"] = (jr is not None and jr <= TH["joint_rms_max_rad"], jr)
-    checks["joint_rms_per_category"] = (bool(jr_cat) and max(jr_cat.values()) <= TH["joint_rms_max_rad_per_category"],
-                                        jr_cat)
-    checks["keypoint_mpjpe"] = (mp is not None and mp <= TH["keypoint_mpjpe_max_m"], mp)
-    checks["root_drift_per_10s"] = (dr is not None and dr <= TH["root_drift_max_m_per_10s"], dr)
-    checks["stand_20s"] = (stand_falls <= TH["stand_20s"]["falls_max"] and stand_drift <= TH["stand_20s"]["drift_max_m"],
-                           {"falls": stand_falls, "drift_m": stand_drift})
-    checks["targets_in_limits"] = (sum(r["out_of_limit_frames"] for r in per) <= TH["limits"]["target_outside_limits_frames_max"],
-                                   sum(r["out_of_limit_frames"] for r in per))
-    checks["speed_caps"] = (sum(r["over_speed_frames"] for r in per) / max(frames, 1)
-                            <= TH["limits"]["speed_violation_frame_fraction_max"],
-                            sum(r["over_speed_frames"] for r in per) / max(frames, 1))
-    not_run = ["randomised falls (DR + pushes)", "stop test", "measured joint over-limit (only targets checked)"]
+    if a.set == "dev":
+        dev_set = load_dev_set()
+        cats_of = lambda seg: categories_of_dev(dev_set, seg.split("#")[0])  # noqa: E731
+    else:
+        cats_of = lambda seg: categories_of(MSET, seg.split("#")[0], "heldout")  # noqa: E731
     partial = a.max_segments is not None or a.seeds < TH["seeds_per_clip"]
+    checks, verdict = judge(per, {"falls": stand_falls, "drift_m": stand_drift}, cats_of, TH, a.set, partial)
+    not_run = ["randomised falls (DR + pushes)", "stop test", "measured joint over-limit (only targets checked)"]
     ok = all(v[0] for v in checks.values())
-    verdict = "FAIL" if not ok else ("PARTIAL-PASS (subset)" if partial else "PASS (nominal part)")
     Path(a.out).mkdir(parents=True, exist_ok=True)
-    json.dump({"policy": a.policy, "bank": a.bank, "segments": K, "seeds": a.seeds, "verdict": verdict,
+    json.dump({"set": a.set, "base_variant": variant, "policy": a.policy, "bank": a.bank, "segments": K, "seeds": a.seeds, "verdict": verdict,
                "checks": {k: {"pass": bool(v[0]), "value": v[1]} for k, v in checks.items()}, "not_run": not_run,
                "episodes": per}, open(Path(a.out) / "result.json", "w"), indent=1, default=float)
     for k, v in checks.items():

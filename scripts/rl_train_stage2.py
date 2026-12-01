@@ -3,10 +3,12 @@
 stage-1 policy by network surgery, per-env curriculum. Colab free (debug, smoke) / RunPod A100 (speed test, ONE full
 run - only with the user's OK, via scripts/runpod_train.sh). RESUMABLE like stage 1 (session dirs s000, s001, ...).
 
-    python scripts/rl_train_stage2.py --ckpt-dir DIR --bank TRAIN.npz --warm-start STAGE1_CKPT_DIR [--smoke | --cpu-tiny]
-           [--timesteps N] [--num-envs 2048]
+    python scripts/rl_train_stage2.py --ckpt-dir DIR --bank TRAIN.npz --warm-start STAGE1_RUN_DIR --base-variant v4a
+           [--smoke | --cpu-tiny] [--timesteps N] [--num-envs 2048]
 
-Warm start: newest checkpoint of the stage-1 run -> policy_surgery / value_surgery / extend_normalizer
+--base-variant: the stage-1 variant of the warm-start run (checked against its DONE); the stage-2 env is built on that
+variant's stage-1 settings (g1_track_env.default_config(variant)) and the export records it (meta.base_variant).
+Warm start: the checkpoint the stage-1 DEV eval judged (DONE exported_from; else the newest) -> policy_surgery / value_surgery / extend_normalizer
 (humanoid_rl/stage2/warmstart.py): at step 0 the legs act exactly like stage 1 and the upper body is the kinematic copy.
 On a resume (own checkpoints exist) the warm start is NOT re-applied. Export: 29 outputs (legs 12 + upper residual 17).
 """
@@ -30,6 +32,25 @@ def newest_checkpoint(run_dir):
     if not c:
         raise SystemExit(f"no stage-1 checkpoint under {run_dir}")
     return c
+
+
+def check_base_variant(run_dir, variant):
+    done = Path(run_dir) / "DONE"
+    if not done.exists():
+        raise SystemExit(f"{run_dir} has no DONE: not a finished stage-1 run")
+    v = json.loads(done.read_text()).get("variant")
+    if v != variant:
+        raise SystemExit(f"--base-variant {variant} but the stage-1 run {run_dir} was trained as {v!r}")
+
+
+def warm_start_checkpoint(run_dir):
+    """The checkpoint the stage-1 DEV eval judged (DONE exported_from), else the run's newest. A run downloaded from a
+    cloud box records the box's path: then the same sNNN/<step> folder inside run_dir is used."""
+    d = json.loads((Path(run_dir) / "DONE").read_text())
+    if not d.get("exported_from"):
+        return newest_checkpoint(run_dir)
+    p = Path(d["exported_from"])
+    return str(p) if p.exists() else str(Path(run_dir).absolute() / p.parent.name / p.name)
 
 
 def warm_start_params(stage1_ckpt: str, n_new_obs: int):
@@ -58,7 +79,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--ckpt-dir", required=True)
     ap.add_argument("--bank", required=True)
-    ap.add_argument("--warm-start", required=True, help="stage-1 run dir (its newest checkpoint is used)")
+    ap.add_argument("--warm-start", required=True, help="stage-1 run dir (DONE exported_from, else its newest checkpoint)")
+    ap.add_argument("--base-variant", required=True, help="the stage-1 variant of --warm-start (e.g. v4a)")
     ap.add_argument("--timesteps", type=int, default=None)
     ap.add_argument("--num-envs", type=int, default=2048)
     ap.add_argument("--smoke", action="store_true")
@@ -74,7 +96,7 @@ def main():
     from mujoco_playground.config import locomotion_params
     sys.path[:0] = [str(ROOT / f"src/{p}") for p in ("humanoid_rl", "humanoid_common", "humanoid_safety")]
     from humanoid_rl.stage2.reference import MotionBank
-    from humanoid_rl.train.g1_track_env import N_NEW_OBS, G1TrackEnv
+    from humanoid_rl.train.g1_track_env import N_NEW_OBS, G1TrackEnv, default_config
 
     ckpt = s1.abs_path(a.ckpt_dir)
     a.bank, a.warm_start = str(s1.abs_path(a.bank)), str(s1.abs_path(a.warm_start))
@@ -94,8 +116,9 @@ def main():
     done = sum(st for _, st in prev)
     session = ckpt / f"s{len(list(ckpt.glob('s[0-9][0-9][0-9]'))):03d}"
     remaining = cfg.num_timesteps - done
-    warm = None if prev else newest_checkpoint(Path(a.warm_start))
-    meta = {"env": "G1Track", "total": cfg.num_timesteps, "num_envs": cfg.num_envs, "smoke": a.smoke,
+    check_base_variant(a.warm_start, a.base_variant)
+    warm = None if prev else warm_start_checkpoint(a.warm_start)
+    meta = {"env": "G1Track", "base_variant": a.base_variant, "total": cfg.num_timesteps, "num_envs": cfg.num_envs, "smoke": a.smoke,
             "done_before": done, "warm_start": warm, "bank": a.bank, "devices": [str(d) for d in jax.devices()],
             "started": time.strftime("%Y-%m-%dT%H:%M:%S")}
     print(json.dumps(meta))
@@ -103,7 +126,9 @@ def main():
         print("already complete")
         return
     bank = MotionBank.load(a.bank)
-    env, eval_env = G1TrackEnv(bank=bank), G1TrackEnv(bank=bank)
+    if bank.split != "train":
+        raise SystemExit(f"training bank split is {bank.split!r}: build it with build_motion_bank.py --split train")
+    env, eval_env = (G1TrackEnv(bank=bank, config=default_config(a.base_variant)) for _ in range(2))
     net = functools.partial(ppo_networks.make_ppo_networks, **cfg.network_factory)
     log = (ckpt / "progress.jsonl").open("a")
     t0 = time.time()
@@ -127,6 +152,10 @@ def main():
         wrap_env_fn=wrapper.wrap_for_brax_training, randomization_fn=registry.get_domain_randomizer(base_env),
         save_checkpoint_path=str(session), restore_checkpoint_path=restore, restore_params=restore_params, **params)
     s1.export(trained, env.action_size, ckpt, cfg)
+    pj = ckpt / "export/policy.json"
+    exp = json.loads(pj.read_text())
+    exp.setdefault("meta", {})["base_variant"] = a.base_variant
+    pj.write_text(json.dumps(exp))
     (ckpt / "DONE").write_text(json.dumps({**meta, "finished": time.strftime("%Y-%m-%dT%H:%M:%S")}))
 
 
