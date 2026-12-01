@@ -32,7 +32,7 @@ VENV=${VENV:-$BASE/humanoid-venv}
 if [ -f "$VENV/humanoid_env.sh" ]; then . "$VENV/humanoid_env.sh"; fi
 PY="$VENV/bin/python"
 PRICE="" CURRENCY=INR USD_INR=93 WARM="" VARIANT=v4a TARGET=200e6 NENV=4096 SPENT_INR=0 CAP_INR=1000 DRY=0
-BANKS_TAR="" CMU_TAR=""
+BANKS_TAR="" CMU_TAR="" TRAIN_EXTRA=()
 while [ $# -gt 0 ]; do
   case "$1" in
     --price-per-h) PRICE=$2; shift 2 ;;
@@ -46,6 +46,7 @@ while [ $# -gt 0 ]; do
     --cpu-dry-run) DRY=1; shift ;;
     --banks) BANKS_TAR=$2; shift 2 ;;
     --cmu) CMU_TAR=$2; shift 2 ;;
+    --root-track) TRAIN_EXTRA+=(--root-track); shift ;;   # stage-2 root tracking rewards (default off)
     *) echo "unknown argument $1"; exit 2 ;;
   esac
 done
@@ -73,6 +74,7 @@ fi
 { git -C "$WORK" rev-parse HEAD 2>/dev/null || cat "$WORK/REPO_FROM_TARBALL"; } > "$S/repo_commit.txt"
 QUIET='solver iterations|warn_overflow|linesearch|^Module |To disable the print'
 train() { "$PY" "$WORK/scripts/rl_train_stage2.py" --warm-start "$WARM_RUN" --base-variant "$VARIANT" --num-envs "$NENV" "$@"; }
+train_rl() { train "$@" "${TRAIN_EXTRA[@]}"; }   # smoke / speed test / full run (not the step-0 export)
 dev_eval() {  # OUT POLICY BANK extra...
   local out=$1 pol=$2 bank=$3; shift 3
   "$PY" "$WORK/scripts/rl_eval_stage2.py" "$out" --set dev --policy "$pol" --bank "$bank" --variant "$VARIANT" "$@" \
@@ -148,7 +150,7 @@ fi
 if [ ! -f "$S/smoke/DONE" ]; then
   echo "== smoke run =="
   mkdir -p "$S/smoke"
-  train --ckpt-dir "$S/smoke" --bank "$S/banks/train.npz" "${SMOKE[@]}" 2>&1 | grep -Ev "$QUIET" | tee -a "$S/smoke/train.log" 2>/dev/null \
+  train_rl --ckpt-dir "$S/smoke" --bank "$S/banks/train.npz" "${SMOKE[@]}" 2>&1 | grep -Ev "$QUIET" | tee -a "$S/smoke/train.log" 2>/dev/null \
     | grep -E "^\{'step'|^\{\"env\"|exported|Error" | cut -c1-200
   [ -f "$S/smoke/DONE" ] || { echo ">>> smoke run did not finish: see the output above; re-run to resume <<<"; exit 1; }
 fi
@@ -175,7 +177,7 @@ if [ ! -f "$S/speedtest/estimate.json" ] || [ ! -f "$S/speedtest/cost.txt" ]; th
   echo "== speed test at $NENV envs =="
   rm -rf "$S/speedtest"
   mkdir -p "$S/speedtest"
-  train --ckpt-dir "$S/speedtest" --bank "$S/banks/train.npz" "${SPEED_ARGS[@]}" 2>&1 | grep -Ev "$QUIET" \
+  train_rl --ckpt-dir "$S/speedtest" --bank "$S/banks/train.npz" "${SPEED_ARGS[@]}" 2>&1 | grep -Ev "$QUIET" \
     > "$S/speedtest/train.log"
   "$PY" "$WORK/scripts/rl_estimate.py" "$S/speedtest" --target "$TARGET" > "$S/speedtest/estimate.json.tmp" \
     && mv "$S/speedtest/estimate.json.tmp" "$S/speedtest/estimate.json" \
@@ -192,7 +194,7 @@ fi
 # 5. FULL RUN (resumable) + full DEV eval; DEV only
 mkdir -p "$S/full"
 if [ ! -f "$S/full/DONE" ]; then
-  train --ckpt-dir "$S/full" --bank "$S/banks/train.npz" "${FULL_ARGS[@]}" 2>&1 | grep -Ev "$QUIET" | tee -a "$S/full/train.log" \
+  train_rl --ckpt-dir "$S/full" --bank "$S/banks/train.npz" "${FULL_ARGS[@]}" 2>&1 | grep -Ev "$QUIET" | tee -a "$S/full/train.log" \
     | grep -E "^\{'step'|^\{\"env\"|exported|Error" | cut -c1-200
   [ -f "$S/full/DONE" ] || { echo ">>> full run not finished: re-run this script to resume <<<"; exit 1; }
 fi

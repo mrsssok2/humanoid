@@ -28,6 +28,7 @@ import numpy as np
 
 from .. import disturbance as dist
 from ..stage2 import curriculum as cur
+from ..stage2 import roottrack as rt
 from ..stage2.reference import CATEGORIES, KEY_BODIES, N_REF_FEATURES, MotionBank, causal_indices, ramp, ramp_s_for
 from .g1_legs_env import G1LegsJoystick, default_config as legs_default_config
 
@@ -44,7 +45,8 @@ def default_config(variant: str):
         s[k] = 0.0
     cfg.stage2 = dict(track_joint=2.0, track_joint_sigma=0.3, track_keypoint=2.0, track_keypoint_sigma=0.10,
                       track_height=0.5, track_height_sigma=0.05, speed_cap=-1.0,
-                      term_keypoint_m=0.60, term_keypoint_per_level=0.05)
+                      term_keypoint_m=0.60, term_keypoint_per_level=0.05,
+                      root_pos=0.0, root_heading=0.0, stand_drift=0.0)   # root tracking: OFF (--root-track)
     return cfg
 
 
@@ -148,6 +150,8 @@ class G1TrackEnv(G1LegsJoystick):
         info["ref_upper_target"] = self._default_pose[self._up_idx]
         info["ub_target"] = jp.clip(self._default_pose[self._up_idx], self._up_lo, self._up_hi)
         info["command"] = jp.zeros(3)
+        info["ref_xy"] = jp.zeros(2)              # anchored to the robot on the first step of every episode
+        info["ref_yaw"] = jp.zeros(())
         return info
 
     # ------------------------------------------------------------------ env api
@@ -155,8 +159,11 @@ class G1TrackEnv(G1LegsJoystick):
         rng, k = jax.random.split(rng)
         state = super().reset(rng)
         info = self._s2_init(dict(state.info), k)
+        q0 = state.data.qpos                       # reference root path starts at the robot (re-anchored after autoreset)
+        info["ref_xy"], info["ref_yaw"] = q0[0:2], 2.0 * jp.arctan2(q0[6], q0[3])
         metrics = dict(state.metrics)                 # same pytree structure in reset and step (jax requirement)
-        for key in ("track_joint", "track_keypoint", "track_height", "speed_cap"):
+        for key in ("track_joint", "track_keypoint", "track_height", "speed_cap", "track_root_pos", "track_root_heading",
+                    "stand_drift"):
             metrics[f"reward/{key}"] = jp.zeros(())
         metrics["level"] = jp.ones(())
         state = state.replace(metrics=metrics)
@@ -174,6 +181,15 @@ class G1TrackEnv(G1LegsJoystick):
         info["command"] = jp.array([v_ref[0], v_ref[1], yaw_ref])
         # first step of an episode: compare with the actuators' actual command, not the stale / zero info value
         prev_targets = jp.where(info["ep_t"] <= 0.0, state.data.ctrl, info["motor_targets"])
+        # reference root path (world): anchored to the robot's pose on an episode's first step, then integrated from
+        # the reference root velocity / yaw rate at the PLAYED speed (extra-slow curriculum: divided by slow)
+        q0 = state.data.qpos
+        first = info["ep_t"] <= 0.0
+        ref_xy = jp.where(first, q0[0:2], info["ref_xy"])
+        ref_yaw = jp.where(first, 2.0 * jp.arctan2(q0[6], q0[3]), info["ref_yaw"])
+        info["ref_xy"], info["ref_yaw"] = rt.integrate(jp, ref_xy, ref_yaw, v_ref[:2] / info["slow"],
+                                                       yaw_ref / info["slow"], self.dt)
+        standing = rt.is_standing(jp, v_ref[:2], yaw_ref)
         # advance the reference BEFORE the parent computes the observation: obs shows what the next action acts on
         ramping = info["ep_t"] < self._b_ramp[info["clip"]]       # hold the first frame while blending in
         info["ref_t"] = info["ref_t"] + jp.where(ramping, 0.0, 1.0 / info["slow"])
@@ -200,7 +216,10 @@ class G1TrackEnv(G1LegsJoystick):
             "track_keypoint": jp.exp(-jp.mean(jp.square(d_kp)) / s["track_keypoint_sigma"] ** 2),
             "track_height": jp.exp(-jp.square(data.qpos[2] - (h0 + h_ref)) / s["track_height_sigma"] ** 2),
             "speed_cap": jp.sum(jp.maximum(0.0, speed - self._all_caps)),
+            **rt.terms(jp, data.qpos[0:2], 2.0 * jp.arctan2(data.qpos[6], data.qpos[3]), info["ref_xy"], info["ref_yaw"],
+                       data.qvel[0:2], standing),
         }
+        s = dict(s, track_root_pos=s["root_pos"], track_root_heading=s["root_heading"])
         reward = state.reward + self.dt * sum(s[k] * v for k, v in terms.items())
         for k, v in terms.items():
             state.metrics[f"reward/{k}"] = v
