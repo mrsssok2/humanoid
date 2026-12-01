@@ -17,4 +17,5 @@ llm_ollama: false           # command-mode planner = local Ollama model (constra
 vision_commands: false      # "point at the red box"
 dance_mode: false           # beat tracking -> motion
 rl_balance_policy: false   # RL phase 2: physics-based G1+ balance / motion-tracking policy (gravity on) instead of the kinematic base; PREP ONLY (docs/rl_phase2_plan.md)
+rl_stage2_live: false      # Gazebo integration version A: stage-2 policy live, MuJoCo physics (stock G1), Gazebo display only, G1+ neck kinematic; NOT RUN yet (docs/gazebo_policy_plan.md)
 prosthetic_hand_link: false # mirror finger curls to the real 3D-printed hand

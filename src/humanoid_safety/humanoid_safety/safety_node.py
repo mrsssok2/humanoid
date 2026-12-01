@@ -9,12 +9,17 @@
        /joint_states
        /humanoid/walk/intent (geometry_msgs/TwistStamped, fraction of walk.max_speed; flag camera_walk_kinematic)
        /humanoid/legs/target (JointState, KINEMATIC leg animation from gait_node; flag walk_leg_animation)
+       RL_TARGET /humanoid/rl/target (JointState, 29 stage-2 policy targets, frame_id = track | stand | off),
+       RL_STATUS, RL_SIM_JOINTS (flag rl_stage2_live; Gazebo integration version A)
   out: /upper_body_trajectory_controller/joint_trajectory
        /humanoid/base/cmd_vel (TwistStamped, m/s + rad/s) every tick when the walk flag is on: BaseVelocityGate
                               (scale + clamp from safety.yaml walk, zero when stale / stopped / mode != camera);
                               zero at once on stop. KINEMATIC MVP: humanoid_control's kinematic_base_node sets the pose.
        /leg_trajectory_controller/joint_trajectory  (flag walk_leg_animation) LegGate: URDF limits, safety.yaml legs speed
                               caps, stale -> hold; stop / mode != camera -> hold (legs never carry weight here).
+       RL_ACTUATOR /humanoid/rl/actuator_cmd (flag rl_stage2_live) -> the MuJoCo sim node: RLGate (URDF + safety.yaml
+                              limits and speed caps; stop always wins, only "stand" targets after it; fall -> freeze
+                              at the measured pose). With the flag on, the kinematic camera outputs are skipped.
        /humanoid/safety/events (std_msgs/String, JSON): {"id","status": accepted|rejected|done|aborted|cancelled,"reason"}
        /humanoid/safety/stream_stats (std_msgs/String, JSON every 2 s): gate status counts, target->command latency
 Callbacks for mode/brain/target only push into a TickInbox; `_tick` drains it once per tick (brain motions are
@@ -41,6 +46,7 @@ from humanoid_safety.base_gate import BaseVelocityGate
 from humanoid_safety.base_pose_gate import BasePoseGate
 from humanoid_safety.full_body_clip import check_full_body, split
 from humanoid_safety.leg_gate import LegGate
+from humanoid_safety.rl_gate import RL_ACTUATOR, RL_SIM_JOINTS, RL_STATUS, RL_TARGET, RLGate, rl_limits
 from humanoid_safety.config import DEFAULT_SAFETY_CONFIG, load_safety_config
 from humanoid_safety.convert import clip_to_points, points_to_clip, sec_to_duration
 from humanoid_common.paths import G1PL_URDF
@@ -117,6 +123,21 @@ class SafetyNode(Node):
             self.pose_pub = self.create_publisher(PoseStamped, "/humanoid/base/pose_cmd", 10)
             self.create_subscription(PoseStamped, "/humanoid/base/pose_request", self._on_pose_req, 10)
             self.get_logger().info("base pose gate on (full-body emulator v2, KINEMATIC)")
+        self.rl = bool(fl.get("rl_stage2_live", False))           # Gazebo integration version A
+        self.rl_target, self.rl_target_t, self.rl_mode, self.rl_measured = None, None, "track", {}
+        self.rl_fallen, self.rl_counts = False, Counter()
+        if self.rl:
+            from humanoid_common.joints import LEG_JOINTS
+            from humanoid_common.kinematics import URDFModel
+            scfg = load_safety_config(g("safety_config"))
+            self.rl_names = list(LEG_JOINTS) + [n for n in UPPER_BODY_JOINTS if not n.startswith("neck")]
+            lim, caps = rl_limits(scfg, URDFModel(G1PL_URDF), self.rl_names)
+            self.rl_gate = RLGate(lim, caps, g("rate_hz"), g("stale_timeout"))
+            self.rl_pub = self.create_publisher(JointState, RL_ACTUATOR, 10)
+            self.create_subscription(JointState, RL_TARGET, self._on_rl_target, 5)
+            self.create_subscription(String, RL_STATUS, self._on_rl_status, 5)
+            self.create_subscription(JointState, RL_SIM_JOINTS, self._on_rl_js, 5)
+            self.get_logger().info("RL gate on (stage-2 policy -> MuJoCo sim; version A)")
         self.create_timer(1.0 / g("rate_hz"), self._tick)
         self.create_timer(2.0, self._publish_stats)
         self.get_logger().info("safety node up: blocking all motion until a mode is set")
@@ -268,6 +289,32 @@ class SafetyNode(Node):
         self.walk_req, self.walk_req_t = None, None
         self._publish_base((0.0, 0.0, 0.0))
 
+    # ------------------------------------------------------------------ RL policy (flag rl_stage2_live)
+    def _on_rl_target(self, m):
+        st = m.header.stamp.sec + m.header.stamp.nanosec * 1e-9
+        self.rl_target = {n: float(p) for n, p in zip(m.name, m.position)}
+        self.rl_target_t = st if st > 0 else self._now()
+        self.rl_mode = m.header.frame_id or "track"
+
+    def _on_rl_status(self, m):
+        try:
+            self.rl_fallen = self.rl_fallen or json.loads(m.data).get("status") == "fallen"
+        except ValueError:
+            pass
+
+    def _on_rl_js(self, m):
+        self.rl_measured.update({n: float(p) for n, p in zip(m.name, m.position)})
+
+    def _rl_tick(self, now, d):
+        if len(self.rl_measured) < len(self.rl_names):
+            return
+        out = self.rl_gate.step(self.rl_target, self.rl_target_t, self.rl_mode, now, self.rl_measured,
+                                self.mode == "camera", d.stop, self.rl_fallen)
+        self.rl_counts[out.status] += 1
+        msg = JointState(name=list(self.rl_names), position=[out.q[n] for n in self.rl_names])
+        msg.header.stamp = self.get_clock().now().to_msg()
+        self.rl_pub.publish(msg)
+
     def _on_stop(self, _):
         """Acts at once (no waiting for the tick) AND marks the tick, so nothing else in it can undo the stop."""
         self.inbox.push_stop()
@@ -353,6 +400,8 @@ class SafetyNode(Node):
             self.stopped, self.target, self.target_t = True, None, None
         if d.mode is not None:
             self._apply_mode(d.mode)
+            if self.rl and not d.stop:
+                self.rl_gate.clear_stop(now)          # a mode message in a LATER tick than the stop unlatches it
         for m, reason in d.rejected:
             self._event(self._task_id(m), "rejected", reason)
         for m in d.brain:
@@ -366,6 +415,9 @@ class SafetyNode(Node):
                 self._event(self.task_id, st, reason)
                 self.tracker = None
                 self.fb_task = None
+        if self.rl:                                   # version A: the policy drives the MuJoCo robot; no kinematic outputs
+            self._rl_tick(now, d)
+            return
         if self.walk:
             if d.stop:
                 self.walk_req, self.walk_req_t = None, None
@@ -414,6 +466,7 @@ class SafetyNode(Node):
         self.stats.publish(String(data=json.dumps({"mode": self.mode, "stopped": self.stopped, "gate": dict(self.counts),
                                                    "walk_gate": dict(self.walk_counts),
                                                    "leg_gate": dict(self.leg_counts),
+                                                   "rl_gate": dict(self.rl_counts),
                                                    "target_to_cmd_ms": {"p50": float(np.nanpercentile(lat, 50)),
                                                                         "p95": float(np.nanpercentile(lat, 95)),
                                                                         "n": int(len(self.lat))}})))
