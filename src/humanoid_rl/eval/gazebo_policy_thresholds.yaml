@@ -1,0 +1,19 @@
+# Version B (native Gazebo physics) sim-to-sim gate for the stage-2 policy. PRE-REGISTERED 2026-12-01, before any
+# Gazebo-physics run (docs/gazebo_policy_plan.md L2). Never edit to make a run pass (CLAUDE.md rule 2).
+# Same policy (the checkpoint chosen by plan section 25), same evaluator metrics, same DEV segments, compared with its
+# own MuJoCo result on those segments. Fail on ANY item -> version A (MuJoCo physics, Gazebo display) stays the demo.
+version: B
+policy: selected stage-2 checkpoint (rl_runs/stage2_select/SELECTION.json), unchanged, no Gazebo fine-tuning
+segments: dev_partial_40          # rl_eval_stage2.py --set dev --max-segments 40 (round-robin over categories), 1 seed
+seeds: 1
+mujoco_reference: the same policy on the same 40 segments in MuJoCo (rl_eval_stage2.py, same commit)
+thresholds:
+  completion_drop_max: 0.15         # per category: gazebo >= mujoco - 0.15
+  stand_20s_falls_max: 0
+  stand_20s_drift_max_m: 0.5
+  joint_rms_increase_max_rad: 0.03  # gazebo <= mujoco + 0.03
+  keypoint_increase_max_m: 0.02     # gazebo <= mujoco + 0.02
+  safety_violations_max: 0          # actuator commands outside the safety.yaml limits / speed caps after the gate
+  real_time_factor_min: 0.9         # Gazebo physics must keep up for a live demo
+  policy_latency_p99_ms_max: 20.0   # observation -> target, one 50 Hz control period
+  stop_settle_s_max: 1.0            # stop -> stand reached (joints within 0.05 rad of the stand pose), no fall
