@@ -75,10 +75,11 @@ def test_env_root_track_rewards(tmp_path):
     env = G1TrackEnv(bank=bank, config=cfg, eval_mode=True)
     st = jax.jit(env.reset)(jax.random.PRNGKey(0))
     x0 = np.asarray(st.info["ref_xy"]).copy()
+    yaw0 = float(st.info["ref_yaw"])                       # the reset heading is randomised: measure along it
     step = jax.jit(env.step)
     for _ in range(40):
         st = step(st, jax.numpy.zeros(29))
-    dx = float(np.asarray(st.info["ref_xy"])[0] - x0[0])
+    dx = float((np.asarray(st.info["ref_xy"]) - x0) @ np.array([np.cos(yaw0), np.sin(yaw0)]))
     assert 0.0 < dx <= 0.5 * 40 * 0.02 + 1e-6                                        # the reference path advanced
     for k in ("track_root_pos", "track_root_heading", "stand_drift"):
         assert f"reward/{k}" in st.metrics
