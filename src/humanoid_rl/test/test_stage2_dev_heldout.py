@@ -216,3 +216,29 @@ def test_trainer_base_variant_and_warm_start_checkpoint(tmp_path):
     assert tr.warm_start_checkpoint(run) == str(run / "s000/000006389760")
     src = (ROOT / "scripts/rl_train_stage2.py").read_text()
     assert '"--base-variant"' in src and "check_base_variant(" in src
+
+
+# ---------------------------------------------------------------- evaluator horizon + stand reference (2026-12-01)
+def test_eval_horizon_covers_the_ramp_hold():
+    """Bug found on the first Vast step-0 DEV run: the ramp-in HOLDS frame 0 (>= 0.5 s), but the evaluator scanned only
+    T + 5 steps, so a full-length (T-frame) segment could never finish -> completion only for short tail segments.
+    Spec: scan_length(T, ramp_s_max, dt) >= T + ceil(ramp_s_max / dt) + 5."""
+    ev = _load("rl_eval_stage2")
+    assert ev.scan_length(500, 0.5, 0.02) >= 500 + 25 + 5
+    assert ev.scan_length(500, 1.31, 0.02) >= 500 + 66 + 5
+    assert "scan_length(" in (ROOT / "scripts/rl_eval_stage2.py").read_text()
+
+
+def test_eval_stand_reference_is_the_standing_pose():
+    """Bug found on the same run: the 20 s stand reference had key bodies at 0 (the pelvis) instead of the standing
+    pose's, so every stand episode 'strayed' (> 0.60 m) as soon as the ramp-in ended - counted as falls.
+    Spec: stand_bank(default_pose (29), kp_default (8, 3), T, dt): joints == default_pose and keypoints == kp_default
+    on every frame; zero root velocity / height / yaw rate; one segment of length T."""
+    ev = _load("rl_eval_stage2")
+    dflt = np.linspace(-0.3, 0.3, 29)
+    kpd = np.arange(24, dtype=float).reshape(8, 3) / 10
+    b = ev.stand_bank(dflt, kpd, 50, 0.02)
+    assert b.joints.shape == (1, 50, 29) and np.allclose(b.joints[0], dflt)
+    assert b.keypoints.shape == (1, 50, 8, 3) and np.allclose(b.keypoints[0], kpd)
+    assert not b.root_vel.any() and not b.height.any() and not b.yaw_rate.any() and int(b.length[0]) == 50
+    assert "stand_bank(" in (ROOT / "scripts/rl_eval_stage2.py").read_text()
