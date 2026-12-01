@@ -46,6 +46,22 @@ def check_split(bank_split, which):
         raise SystemExit(f"bank split {bank_split!r} != --set {which!r}: build the bank with --split {which}")
 
 
+def scan_length(T, ramp_s_max, dt):
+    """Steps to play a T-frame segment to its end: the ramp-in HOLDS frame 0 for up to ramp_s_max, plus a margin."""
+    return int(T + int(np.ceil(ramp_s_max / dt)) + 5)
+
+
+def stand_bank(default_pose, kp_default, T, dt):
+    """The 20 s stand reference: the standing pose's joints AND key bodies on every frame, no root motion."""
+    from humanoid_rl.stage2.reference import MotionBank
+    return MotionBank(joints=np.broadcast_to(np.asarray(default_pose, np.float32), (1, T, 29)).copy(),
+                      root_vel=np.zeros((1, T, 3), np.float32), height=np.zeros((1, T), np.float32),
+                      yaw_rate=np.zeros((1, T), np.float32),
+                      keypoints=np.broadcast_to(np.asarray(kp_default, np.float32), (1, T, 8, 3)).copy(),
+                      length=np.array([T], np.int32), level=np.array([1], np.int32), category=np.array([0], np.int32),
+                      ids=np.array(["stand"]), dt=dt)
+
+
 def judge(per, stand, cats_of, th, which, partial):
     """Checks {name: (pass, value)} + verdict from per-(segment x seed) records (rules: test_stage2_dev_heldout.py)."""
     by_cat = defaultdict(list)
@@ -151,7 +167,7 @@ def main():
                     over_speed=jp.any(jp.abs(tgt - prev_t) / env.dt > env._all_caps + 1e-6))
                 alive2 = jp.maximum(alive, (st2.done > 0).astype(jp.float32))
                 return (st2, alive2, pref2, yref + env.dt * yaw_rate, t_alive + live * env.dt, tgt), out
-            _, out = jax.lax.scan(body, carry, None, length=T + 5)
+            _, out = jax.lax.scan(body, carry, None, length=scan_length(T, float(np.max(np.asarray(env._b_ramp))), env.dt))
             return out
 
         keys = jax.random.split(jax.random.PRNGKey(2024), len(cases))
@@ -187,12 +203,9 @@ def main():
                     "over_speed_frames": int(o["over_speed"][i][live].sum()), "frames": n})
     # stand 20 s
     T_st = int(round(20.0 / dt))
-    stand = MotionBank(joints=np.zeros((1, T_st, 29), np.float32), root_vel=np.zeros((1, T_st, 3), np.float32),
-                       height=np.zeros((1, T_st), np.float32), yaw_rate=np.zeros((1, T_st), np.float32),
-                       keypoints=np.zeros((1, T_st, 8, 3), np.float32), length=np.array([T_st], np.int32),
-                       level=np.array([1], np.int32), category=np.array([0], np.int32), ids=np.array(["stand"]), dt=dt)
     from humanoid_rl.train.g1_track_env import G1TrackEnv as _E
-    stand.joints[:] = np.asarray(_E(bank=stand, config=default_config(variant))._default_pose)[None, None, :]
+    _e = _E(bank=bank, config=default_config(variant))
+    stand = stand_bank(np.asarray(_e._default_pose), np.asarray(_e._kp_default), T_st, dt)
     os_, _ = run(stand, [(0, s) for s in range(a.seeds)])
     stand_falls = int(sum(bool(os_["done"][i].any() and not os_["finished"][i].any()) for i in range(a.seeds)))
     stand_drift = float(max(os_["drift"][i][os_["live"][i]][-1] for i in range(a.seeds)))
