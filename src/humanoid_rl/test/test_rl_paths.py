@@ -357,3 +357,23 @@ def test_diag_gate_flags_default_off():
     assert np.allclose(x, raw)                                            # unity DC gain
     src = (ROOT / "scripts/rl_diag_stage1.py").read_text()
     assert "action_ema=a.action_ema" in src and "solver_iterations=a.solver_iterations" in src
+
+
+def test_diag_upper_body_hold_default_off():
+    """Fast-wobble diagnostic (2026-12-01, after the v5 gate FAIL): --upper-body-hold replays the SAME cases (same
+    commands, seeds, key indices, from-rest rule) with the upper body held at its default pose instead of the DEV
+    profile - does the >3.2 Hz yaw wobble come from the arm motion? OFF by default: cases unchanged."""
+    d = _load("rl_diag_stage1")
+    assert d.parse_args(["out.npz", "--policy", "p.json"]).upper_body_hold is False
+    assert d.parse_args(["out.npz", "--policy", "p.json", "--upper-body-hold"]).upper_body_hold is True
+    cases, n = d.suite_cases("devturn")
+    held, n2 = d.hold_upper_body((cases, n))
+    assert n2 == n and len(held) == len(cases) == 56
+    assert any(c[1].get("kind") != "hold_default" for c in cases)         # the DEV profiles move the arms
+    for c, h in zip(cases, held):
+        assert h[1] == {"kind": "hold_default"}
+        assert h[0] == c[0] + " held" and h[2:] == c[2:]                    # same commands / seed / key / start rule
+    turn = d.suite_cases("turn")
+    assert all(h[1] == {"kind": "hold_default"} for h in d.hold_upper_body(turn))
+    src = (ROOT / "scripts/rl_diag_stage1.py").read_text()
+    assert "if a.upper_body_hold" in src

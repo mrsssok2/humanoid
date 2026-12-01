@@ -21,6 +21,8 @@ v5 gate (plan section 19; both OFF by default, a plain replay is unchanged):
                         `act` logs the raw policy output, `act_applied` what reached the motors.
   --solver-iterations N P1: MuJoCo constraint-solver iterations (Playground's G1 XML: 3) - is the fast yaw wobble
                         solver / contact jitter?
+  --upper-body-hold     (off by default) the same cases with the upper body held at its default pose instead of the
+                        DEV profile (tags get " held"): does the fast yaw wobble come from the arm motion?
 """
 import argparse
 import importlib.util
@@ -96,6 +98,15 @@ def dev_cases(stand_only=False, commands=None, blocks=None):
                     out.append((tag, spec, rows, s, 20.0, k, c == "dev_stand"))
                 k += 1
     return out, k
+
+
+def hold_upper_body(cases):
+    """The same cases (commands, seeds, key indices, start rule) with the upper body held still."""
+    n_keys = None
+    if isinstance(cases, tuple):
+        cases, n_keys = cases
+    held = [(c[0] + " held", {"kind": "hold_default"}, *c[2:]) for c in cases]
+    return held if n_keys is None else (held, n_keys)
 
 
 def ema(prev, act, beta):
@@ -349,6 +360,7 @@ def parse_args(argv=None):
     ap.add_argument("--suite", default="turn", choices=["turn", "stand", "devstand", "sweep", "devturn", "devfalls", "devall"])
     ap.add_argument("--action-ema", type=float, default=0.0, help="P2: low-pass beta in [0, 1) (0 = off)")
     ap.add_argument("--solver-iterations", type=int, default=None, help="P1: solver iterations (default: the XML's 3)")
+    ap.add_argument("--upper-body-hold", action="store_true", help="same cases, upper body held still (default off)")
     a = ap.parse_args(argv)
     if not 0.0 <= a.action_ema < 1.0:
         ap.error("--action-ema must be in [0, 1)")
@@ -359,7 +371,10 @@ def parse_args(argv=None):
 
 def main():
     a = parse_args()
-    d = run(a.policy, a.variant, suite_cases(a.suite), action_ema=a.action_ema, solver_iterations=a.solver_iterations)
+    cases = suite_cases(a.suite)
+    if a.upper_body_hold:
+        cases = hold_upper_body(cases)
+    d = run(a.policy, a.variant, cases, action_ema=a.action_ema, solver_iterations=a.solver_iterations)
     np.savez_compressed(a.out, **d)
     if a.suite == "devall":
         res = analyse_devall(d)
