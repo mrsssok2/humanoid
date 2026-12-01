@@ -1,0 +1,174 @@
+#!/usr/bin/env bash
+# Stage 2 on ONE rented GPU box (after scripts/cloud_setup.sh), setup paid once. The box bills from the moment it starts.
+#   bash ~/humanoid/scripts/cloud_run_stage2.sh --price-per-h PRICE --currency USD --warm ~/v4a_warm.tar.gz \
+#        [--base-variant v4a] [--target-steps 200e6] [--num-envs 4096] [--spent-inr 46] [--usd-inr 93]
+# Stages (RESUMABLE: re-run the same command after a disconnect; finished stages are skipped):
+#  0. PRE-FLIGHT (seconds): --warm (the uploaded tarball, extracted safely, or a stage-1 run folder) has a DONE of
+#     --base-variant and its judged checkpoint (DONE exported_from); the step-0 stage-2 policy is exported (stage-1 legs,
+#     upper residual 0). A bad upload fails here.
+#  1. BANKS: training bank (motion-set train minus the DEV set) and DEV bank; CMU clips fetched once into BASE/cmu.
+#  2. STEP-0 DEV SANITY: the DEV eval of the step-0 policy (expected: no over-speed frames after the ramp-in fix).
+#  3. SMOKE RUN (5M steps, warm start) + a PARTIAL DEV eval of it.
+#     >>> STOP 1: asks y/N before the speed test <<<
+#  4. SPEED TEST (3M steps at --num-envs) -> measured steps/s -> projected hours + cost for --target-steps, converted to
+#     INR and checked against the SHARED cap Rs 1000 minus --spent-inr (over the cap the script stops; no override).
+#     >>> STOP 2: asks y/N before the full run <<<   (N: re-run later with another --target-steps; done stages are skipped)
+#  5. FULL RUN (resumable) + the full DEV eval. DEV only: the held-out set waits for the user's review of DEV.
+#     Then BASE/runs/stage2_<variant>.tar.gz (no banks, no CMU files) to download, and DESTROY THE INSTANCE.
+# --cpu-dry-run: the same stages on CPU with toy sizes (local data/mocap/cmu clips, no fetch, --cpu-tiny, eval subsets)
+#     to test this script (src/humanoid_rl/test/test_cloud_stage2.py); answers come from stdin.
+set -uo pipefail
+if [ -z "${BASE:-}" ]; then
+  if [ -d /home/jovyan ] && [ -w /home/jovyan ]; then BASE=/home/jovyan; else BASE=$HOME; fi
+fi
+WORK=${WORK:-$BASE/humanoid}
+VENV=${VENV:-$BASE/humanoid-venv}
+if [ -f "$VENV/humanoid_env.sh" ]; then . "$VENV/humanoid_env.sh"; fi
+PY="$VENV/bin/python"
+PRICE="" CURRENCY=INR USD_INR=93 WARM="" VARIANT=v4a TARGET=200e6 NENV=4096 SPENT_INR=0 CAP_INR=1000 DRY=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --price-per-h) PRICE=$2; shift 2 ;;
+    --currency) CURRENCY=$2; shift 2 ;;
+    --usd-inr) USD_INR=$2; shift 2 ;;
+    --warm) WARM=$2; shift 2 ;;
+    --base-variant) VARIANT=$2; shift 2 ;;
+    --target-steps) TARGET=$2; shift 2 ;;
+    --num-envs) NENV=$2; shift 2 ;;
+    --spent-inr) SPENT_INR=$2; shift 2 ;;
+    --cpu-dry-run) DRY=1; shift ;;
+    *) echo "unknown argument $1"; exit 2 ;;
+  esac
+done
+[ -x "$PY" ] || { echo "run scripts/cloud_setup.sh first ($PY missing)"; exit 2; }
+[ -n "$PRICE" ] || { echo "give --price-per-h (this instance's current price) - needed to project the cost"; exit 2; }
+[ -n "$WARM" ] || { echo "give --warm (the uploaded v4a_warm.tar.gz or a stage-1 run folder)"; exit 2; }
+case "$(echo "$CURRENCY" | tr a-z A-Z)" in INR|USD) ;; *) echo "--currency must be INR or USD"; exit 2 ;; esac
+destroy() { echo ">>> $1 - if you are done: download what you need, then DESTROY / DELETE THE INSTANCE (stopped still bills for disk) <<<"; }
+S=$BASE/runs/stage2_$VARIANT
+mkdir -p "$S"
+# toy sizes for the CPU dry run; the real run uses the full sets
+if [ "$DRY" = 1 ]; then
+  TARGET=6400
+  CMU=(--cmu-dir "$WORK/data/mocap/cmu" --max-per-category 1)
+  TINY=(--cpu-tiny)
+  SMOKE=(--cpu-tiny) SPEED_ARGS=(--cpu-tiny) FULL_ARGS=(--cpu-tiny --timesteps 6400)
+  EVAL_ALL=(--max-segments 2 --seeds 1) EVAL_PART=(--max-segments 2 --seeds 1)
+else
+  CMU=(--cmu-dir "$BASE/cmu" --fetch)
+  TINY=()
+  SMOKE=(--smoke) SPEED_ARGS=(--smoke --timesteps 3000000) FULL_ARGS=(--timesteps "${TARGET%.*}")
+  EVAL_ALL=() EVAL_PART=(--max-segments 40 --seeds 1)
+  nvidia-smi --query-gpu=name,memory.total --format=csv,noheader | tee "$S/gpu.txt"
+fi
+{ git -C "$WORK" rev-parse HEAD 2>/dev/null || cat "$WORK/REPO_FROM_TARBALL"; } > "$S/repo_commit.txt"
+QUIET='solver iterations|warn_overflow|linesearch|^Module |To disable the print'
+train() { "$PY" "$WORK/scripts/rl_train_stage2.py" --warm-start "$WARM_RUN" --base-variant "$VARIANT" --num-envs "$NENV" "$@"; }
+dev_eval() {  # OUT POLICY BANK extra...
+  local out=$1 pol=$2 bank=$3; shift 3
+  "$PY" "$WORK/scripts/rl_eval_stage2.py" "$out" --set dev --policy "$pol" --bank "$bank" --variant "$VARIANT" "$@" \
+    2>&1 | grep -Ev "$QUIET" | tee "$out.log" | grep -E "^(PASS|FAIL)|NOT RUN|rl_eval_stage2"
+}
+
+# 0. PRE-FLIGHT: the warm start (extract an uploaded tarball safely: plain files / folders, relative, no '..')
+if [ -f "$WARM" ]; then
+  mkdir -p "$S/warm"
+  "$PY" - "$WARM" "$S/warm" <<'PY' || { echo ">>> PRE-FLIGHT FAILED: bad --warm tarball <<<"; exit 2; }
+import sys, tarfile
+from pathlib import Path
+src, out = sys.argv[1], Path(sys.argv[2])
+with tarfile.open(src) as t:
+    bad = [m.name for m in t.getmembers() if not (m.isfile() or m.isdir()) or m.name.startswith("/") or ".." in Path(m.name).parts]
+    if bad:
+        sys.exit(f"unsafe members: {bad[:5]}")
+    t.extractall(out, filter="data")
+PY
+  WARM_RUN=$(dirname "$(find "$S/warm" -name DONE | head -1)")
+else
+  WARM_RUN=$(realpath "$WARM") || { echo "--warm: $WARM not found"; exit 2; }
+fi
+[ -f "$WARM_RUN/DONE" ] || { echo ">>> PRE-FLIGHT FAILED: no DONE in $WARM <<<"; exit 2; }
+if [ ! -f "$S/step0/WARM_EXPORT" ]; then
+  train --ckpt-dir "$S/step0" --export-warm-start 2>&1 | grep -Ev "$QUIET" | tail -3
+  [ -f "$S/step0/WARM_EXPORT" ] || { echo ">>> PRE-FLIGHT FAILED: the warm start does not load / does not match --base-variant $VARIANT <<<"; exit 2; }
+fi
+echo "pre-flight OK: $(cat "$S/step0/WARM_EXPORT")"
+
+# 1. BANKS
+mkdir -p "$S/banks"
+bank() {  # NAME build_motion_bank-args...
+  local name=$1; shift
+  [ -f "$S/banks/$name.npz" ] && return 0
+  echo "== building the $name bank =="
+  "$PY" "$WORK/scripts/build_motion_bank.py" "$S/banks/$name.npz" "$@" "${CMU[@]}" 2>&1 | grep -Ev "$QUIET" \
+    | tee "$S/banks/$name.log" | grep -E '"(split|segments|clips_kept|n_missing|size_mb)"'
+  [ -f "$S/banks/$name.npz" ] || { echo ">>> $name bank not built: see $S/banks/$name.log <<<"; exit 1; }
+}
+bank train --split train
+bank dev --split dev
+
+# 2. STEP-0 DEV SANITY
+if [ ! -f "$S/step0/eval_dev/result.json" ]; then
+  echo "== step-0 DEV sanity (stage-1 legs + the kinematic copy of the reference) =="
+  dev_eval "$S/step0/eval_dev" "$S/step0/export/policy.json" "$S/banks/dev.npz" "${EVAL_ALL[@]}"
+fi
+
+# 3. SMOKE + partial DEV
+if [ ! -f "$S/smoke/DONE" ]; then
+  echo "== smoke run =="
+  mkdir -p "$S/smoke"
+  train --ckpt-dir "$S/smoke" --bank "$S/banks/train.npz" "${SMOKE[@]}" 2>&1 | grep -Ev "$QUIET" | tee -a "$S/smoke/train.log" 2>/dev/null \
+    | grep -E "^\{'step'|^\{\"env\"|exported|Error" | cut -c1-200
+  [ -f "$S/smoke/DONE" ] || { echo ">>> smoke run did not finish: see the output above; re-run to resume <<<"; exit 1; }
+fi
+if [ ! -f "$S/smoke/eval_dev_partial/result.json" ]; then
+  dev_eval "$S/smoke/eval_dev_partial" "$S/smoke/export/policy.json" "$S/banks/dev.npz" "${EVAL_PART[@]}"
+fi
+if [ ! -f "$S/speedtest/estimate.json" ]; then
+  "$PY" - "$S" <<'PY'
+import json, sys
+from pathlib import Path
+s = Path(sys.argv[1])
+rows = [json.loads(l) for l in (s / "smoke/progress.jsonl").read_text().splitlines() if l.strip()]
+print("SMOKE progress:", [(r["step"], round(r.get("eval/episode_reward", float("nan")), 1), r.get("eval/level_mean")) for r in rows])
+for name in ("step0/eval_dev", "smoke/eval_dev_partial"):
+    r = json.loads((s / name / "result.json").read_text())
+    print(f"{name}: {r['verdict']}  failed: {[k for k, v in r['checks'].items() if not v['pass']]}")
+PY
+  read -r -p "Continue to the speed test? [y/N] " ans
+  [ "$ans" = y ] || [ "$ans" = Y ] || { destroy "stopped after the smoke run"; exit 0; }
+fi
+
+# 4. SPEED TEST -> projected cost vs the cap
+if [ ! -f "$S/speedtest/estimate.json" ] || [ ! -f "$S/speedtest/cost.txt" ]; then
+  echo "== speed test at $NENV envs =="
+  rm -rf "$S/speedtest"
+  mkdir -p "$S/speedtest"
+  train --ckpt-dir "$S/speedtest" --bank "$S/banks/train.npz" "${SPEED_ARGS[@]}" 2>&1 | grep -Ev "$QUIET" \
+    > "$S/speedtest/train.log"
+  "$PY" "$WORK/scripts/rl_estimate.py" "$S/speedtest" --target "$TARGET" > "$S/speedtest/estimate.json.tmp" \
+    && mv "$S/speedtest/estimate.json.tmp" "$S/speedtest/estimate.json" \
+    || { echo ">>> speed test did not produce >= 3 evaluations: see $S/speedtest/train.log <<<"; exit 1; }
+fi
+"$PY" "$WORK/scripts/cloud_cost.py" "$S/speedtest/estimate.json" --price-per-h "$PRICE" --currency "$CURRENCY" \
+  --target "$TARGET" --usd-inr "$USD_INR" --cap-inr "$CAP_INR" --spent-inr "$SPENT_INR" --runs 1 | tee "$S/speedtest/cost.txt"
+[ "${PIPESTATUS[0]}" = 0 ] || { destroy "projected cost over the cap: not started"; exit 1; }
+if [ ! -d "$S/full/s000" ]; then
+  read -r -p "Start the full run? [y/N] " ans
+  [ "$ans" = y ] || [ "$ans" = Y ] || { destroy "full run not started (re-run with another --target-steps to re-project)"; exit 0; }
+fi
+
+# 5. FULL RUN (resumable) + full DEV eval; DEV only
+mkdir -p "$S/full"
+if [ ! -f "$S/full/DONE" ]; then
+  train --ckpt-dir "$S/full" --bank "$S/banks/train.npz" "${FULL_ARGS[@]}" 2>&1 | grep -Ev "$QUIET" | tee -a "$S/full/train.log" \
+    | grep -E "^\{'step'|^\{\"env\"|exported|Error" | cut -c1-200
+  [ -f "$S/full/DONE" ] || { echo ">>> full run not finished: re-run this script to resume <<<"; exit 1; }
+fi
+[ -f "$S/full/eval_dev/result.json" ] || dev_eval "$S/full/eval_dev" "$S/full/export/policy.json" "$S/banks/dev.npz" "${EVAL_ALL[@]}"
+echo ">>> DEV only: the held-out set waits for the user's review of this DEV result <<<"
+tar -czf "$S.tar.gz" -C "$(dirname "$S")" --exclude="$(basename "$S")/banks/*.npz" --exclude="$(basename "$S")/warm" \
+  --exclude="$(basename "$S")/speedtest/s0*" \
+  --exclude="*.bvh" "$(basename "$S")"
+ls -l "$S.tar.gz"
+destroy "download $S.tar.gz and check it opens locally"
