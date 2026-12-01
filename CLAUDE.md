@@ -101,7 +101,7 @@
   user decision; plan section 15 re-scores v1/v2 under both definitions: verdicts unchanged). v3 (Colab) DEV FAIL: falls 2/196, wz 0.237,
   drift 0.471 (INC-0057..0060: foot-foot contact termination, saturated heading reward + L1 hip cost hypothesis, wobble
   cost negligible, foot sliding). v4a/b/c ladder + pilot sweep / quick DEV probe / early stop (plan section 18);
-  DEV only; cloud: scripts/cloud_run_stage1.sh (pre-flight, measured cost vs cap, DEV only by default).
+  v4 sweep (Vast 4090, ~$0.49) DEV FAIL: v4a full falls 1, wz 0.225, drift 0.239 PASS; wz = broadband pelvis yaw oscillation, not turning (INC-0061..0063); v5 = action low-pass, plan section 19, gated on CPU replays; stop after v6. DEV only; cloud: scripts/cloud_run_stage1.sh (pre-flight, measured cost vs cap, DEV only by default).
 
 ## Host workflow (no ROS needed)
 ```bash

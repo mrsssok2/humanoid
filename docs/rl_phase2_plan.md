@@ -643,3 +643,86 @@ DEV only; no held-out eval; thresholds unchanged.
 onnxruntime not installed; 40.9 min; log rl_runs/tests/full_rl_suite_20261201.log, git-ignored). Pilot spacing:
 pilots get 8 evals (a checkpoint + quick DEV probe every 2.5M steps; the default 20 would mean one every 1M steps,
 mostly overhead) and the winner's full run 20 (`rl_sweep_stage1.py --pilot-evals / --full-evals`, trainer `--num-evals`).
+
+## 19. v4 sweep result (Vast.ai 4090), causes from saved data, v5 plan (2026-12-01; committed BEFORE any v5 run)
+
+**Run.** `cloud_run_stage1.sh --variants v4a,v4b,v4c` on a Vast.ai RTX 4090 (commit 2762d55, 43,774 env steps/s, projected
+$0.93, actual ~$0.49 because of early stops). Tarball sha256 `8837d7d2…87469`, unpacked by `scripts/rl_review_sweep.py` to
+`rl_runs/review/sweep_v4a_v4b_v4c_20261201T071853/` (SHA256SUMS there). DEV only; held-out not opened.
+
+| DEV (196 ep., from-rest stand) | falls | vx | vy | wz (<=0.20) | drift (<=0.30) | ub | failed |
+|---|---|---|---|---|---|---|---|
+| v3 | 2 | 0.088 | 0.090 | 0.237 | 0.471 | 0.062 | 3 |
+| v4a pilot (best probe 8.8M) | 0 | 0.089 | 0.086 | 0.219 | 0.376 | 0.057 | 2 |
+| v4b pilot (final 20.6M) | 0 | 0.094 | 0.090 | 0.222 | 0.512 | 0.057 | 2 |
+| v4c pilot (best probe 8.8M) | 2 | 0.094 | 0.089 | 0.237 | 0.445 | 0.057 | 3 |
+| **v4a full (early stop, best 6.4M)** | 1 | 0.094 | 0.086 | 0.225 | 0.239 | 0.056 | 2 |
+
+v4a won on the rank key (failed checks, falls, sum of metric/limit) = (2, 0, 4.52) vs v4b (2, 0, 5.07), v4c (3, 2, 4.91).
+
+**wz (INC-0061).** Quick-probe wz stayed 0.27-0.30 at EVERY checkpoint of every run (incl. v4c's yaw_rate_change x10):
+no reward change in v3/v4 moved it. Split of the v3 DEV error (saved replay `rl_runs/diag/v3_devall.npz`, steady windows):
+- It is NOT mainly turning: walking with wz = 0 (fwd / back / side) is already 0.19-0.23; v4 pilots 0.18-0.23.
+  Pooled over all walking commands, the oscillation alone is 0.210 rad/s (> 0.20); the per-episode mean error (the
+  in-place under-turn, only dev_turn: bias -0.246) adds 0.111. Zero bias would still FAIL.
+- The oscillation is broadband: 56 % of its power is above 3.2 Hz (flat ~0.09 rad/s per band from 6 to 25 Hz = the
+  50 Hz control rate), 31 % at 1-3.2 Hz (stride, peak ~1.3-1.5 Hz), 13 % below 1 Hz.
+- Leading candidate: action chatter. 47 % of leg-action power is above 3.2 Hz, mean |da| = 0.175 per joint per step
+  (0.09 rad target change per 20 ms), 5.7 % of steps have a joint jump > 0.5; across walking episodes chatter vs
+  >3.2 Hz wz correlates 0.75. BUT within an episode the lagged correlation is only 0.21: a correlate, NOT proven cause.
+  The other candidate is contact / solver jitter (`iterations=3`, Euler, see Q5). Separating them needs a sim (P1, P2).
+- (a) Reachable: joint range is not the limit (hip yaw +-2.76 rad; actions +-0.5 rad around default); the v2 in-place
+  sweep reached 0.755 rad/s at a 1.0 command (rl_runs/diag/v2_turn.json), training commands U(-1, 1). The under-turn is
+  a constant ~0.25-0.30 offset, not a ceiling. v4b (squared instead of L1 hip cost) did not reduce dev_turn
+  (0.292 vs v4a 0.281): the INC-0058 L1 hypothesis is not supported (bias split for v4 needs replay P4).
+- (b) Action rate is not what blocks tracking: its -77/episode is paid (the policy chatters despite it); a stride-
+  frequency counter-motion would cost ~0.03 A^2 x 0.05 per step - negligible. The yaw terms are large (tracking_ang_vel
+  319, heading 288 per episode); they simply do not see a fix they can learn under this noise floor.
+- (c) Published G1 numbers are NOT comparable and the threshold is NOT changed: papers report yaw-rate MAE / steady-state
+  error of a base or filtered velocity (e.g. ~0.10-0.11 rad/s, AGILE arXiv 2603.20147 Table 3, HuMBLE arXiv 2610.10489;
+  from search snippets, not re-derived), not the RMS of an instantaneous pelvis gyro. Our bias part (0.111) is in that
+  range; our metric additionally counts the >3.2 Hz content.
+- (d) Playground's own G1 recipe: tracking_ang_vel 0.75 x exp(-e^2/0.25) on the raw gyro, yaw command U(-1, 1) zeroed
+  50 % of the time, action_rate 0.0, NO action filter. It has nothing against high-frequency yaw either.
+
+**Fall (INC-0063).** v4a full: dev_random x dev_side, seed 500, at 8.94 s (steady sideways walk 0.15 m/s, random arm
+goals). Cause unknown from saved data (only t_end is stored for GPU evals) -> P3. v4c's two falls (dev_reach_up /
+dev_waist_twist x dev_side, seed 502, 0.52-0.54 s) have INC-0057's signature (same key = same reset shove, zero command);
+v4a/v4b had 0 there.
+
+**Drift noise (INC-0062).** Yes, noisy. The DEV drift is the MAX over 28 stand episodes and is set by the 3 dev_random
+ones (bootstrap 10-90 % of the max: v4a pilot 0.20-0.38, v4a full 0.20-0.24). The quick probe (6 stand episodes) is
+worse: the SAME v3 checkpoint at step 0 probed 0.907 / 0.697 / 0.701 in the three pilots (GPU non-determinism +
+chaos), adjacent checkpoints differ by 0.09-0.25 (median) - but the early-stop tolerance was 0.05 m. ALL FOUR early
+stops were drift-triggered, so the "full" 120M run trained 25.6M steps and kept the 6.4M checkpoint by noise. A DEV
+drift pass with < ~0.1 m margin is not robust; the DEV episode count is not changed here (no threshold / set changes).
+
+**Q5 solver warning.** Not new. `solver iterations limit reached ... beyond 3` is mujoco_warp's printf when a world hits
+`<option iterations="3">` of Playground's G1 XML. It is in every saved local CPU log (e.g. eval_dev_v1 974k lines,
+v3_devall 869k) and in the Vast logs (22-29M per training log); the Colab cells grep it out (`grep -v "solver
+iterations"`), so their logs show none. Same pinned set on Colab v3 (pip_freeze.txt) and Vast (requirements-train.txt):
+mujoco 4.0.1, warp-lang 1.19.0, playground 0.2.0, jax 0.12.1, brax 0.14.2 -> same physics. Vast's own freeze was not
+in the tarball (not verified). GPU model changes per-episode results (chaos), not the physics.
+
+### v5 (ONE root-cause fix; gated on the pending replays)
+Fix: **action low-pass** a_f = beta * a_f_prev + (1 - beta) * a on the leg motor targets (env + exported runtime; flag
+in the export metadata, default off for older policies). Base: v4a, warm start from `full_v4a` checkpoint 000006389760.
+Pilots (only beta varies): v5a beta 0.3 (~9.6 Hz cut-off at 50 Hz), v5b 0.5 (~5.5 Hz), v5c 0.7 (~2.8 Hz; may cut into
+the stride band). Expected ceiling, honestly: if ALL >3.2 Hz yaw went away, v3's pooled wz would be 0.182 (from 0.237);
+partial removal less. Bias (in-place under-turn) is not addressed by v5.
+Tooling fix first (own commit, test first): early stop uses falls + wz only (drift removed; probe noise >> 0.05 m).
+Gates before renting (CPU replays, need the lock - see PENDING):
+- P2 shows a post-hoc filter on the v4a policy (no retraining) lowers >3.2 Hz wz without falls -> v5 as above.
+- P1 shows the >3.2 Hz wz mostly disappears with solver iterations 10 -> it is solver jitter, the filter is the wrong
+  fix: do not run v5; document and decide with the user.
+Cost (4090 at 43,774 steps/s, $0.398/h as on 2026-12-01): 3 x 20M + 120M = 180M steps = 1.14 h + compile ->
+projection 1.33 h + 4 x 0.25 h = 2.33 h = **$0.93 (Rs ~87)** upper bound; v4 cost ~$0.49. Spent on cloud so far: ~$0.49.
+Stop rule: v5, at most v6; if wz or drift still FAIL on DEV, document honestly and move on to stage 2.
+
+### PENDING - needs the lock (CPU, `nice -n 19`, only when `scripts/gpu_lock.sh status` is free and `docker ps` shows no Gazebo run)
+P=rl_runs/review/sweep_v4a_v4b_v4c_20261201T071853/sweep_v4a_v4b_v4c/full_v4a/export/policy.json
+- P3 fall + full per-step DEV replay of v4a: `nice -n 19 .venv-train/bin/python scripts/rl_diag_stage1.py rl_runs/diag/v4a_devall.npz --policy $P --variant v4a --suite devall`
+  (the GPU fall may not reproduce on CPU, as v3's 6.38 s fall did not).
+- P4 turn bias / oscillation split + reward terms vs wz: `... rl_diag_stage1.py rl_runs/diag/v4a_turn.npz --policy $P --variant v4a --suite turn` and `--suite sweep` (-> v4a_sweep.npz).
+- P2 post-hoc action filter (needs a `--action-ema BETA` replay flag, test first, default off): `... --suite devturn --action-ema 0.5` (and 0.3 / 0.7).
+- P1 solver jitter (needs a `--solver-iterations N` replay flag, test first, default = model's 3): `... --suite devturn --solver-iterations 10`.
