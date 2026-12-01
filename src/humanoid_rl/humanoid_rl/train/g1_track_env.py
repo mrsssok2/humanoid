@@ -46,7 +46,8 @@ def default_config(variant: str):
     cfg.stage2 = dict(track_joint=2.0, track_joint_sigma=0.3, track_keypoint=2.0, track_keypoint_sigma=0.10,
                       track_height=0.5, track_height_sigma=0.05, speed_cap=-1.0,
                       term_keypoint_m=0.60, term_keypoint_per_level=0.05,
-                      root_pos=0.0, root_heading=0.0, stand_drift=0.0)   # root tracking: OFF (--root-track)
+                      root_pos=0.0, root_heading=0.0, stand_drift=0.0,   # root tracking: OFF (--root-track)
+                      root_pos_lin=0.0, root_heading_lin=0.0)            # linear root penalty: OFF (--root-track-linear)
     return cfg
 
 
@@ -163,7 +164,7 @@ class G1TrackEnv(G1LegsJoystick):
         info["ref_xy"], info["ref_yaw"] = q0[0:2], 2.0 * jp.arctan2(q0[6], q0[3])
         metrics = dict(state.metrics)                 # same pytree structure in reset and step (jax requirement)
         for key in ("track_joint", "track_keypoint", "track_height", "speed_cap", "track_root_pos", "track_root_heading",
-                    "stand_drift"):
+                    "stand_drift", "root_pos_err", "root_heading_err"):
             metrics[f"reward/{key}"] = jp.zeros(())
         metrics["level"] = jp.ones(())
         state = state.replace(metrics=metrics)
@@ -219,7 +220,8 @@ class G1TrackEnv(G1LegsJoystick):
             **rt.terms(jp, data.qpos[0:2], 2.0 * jp.arctan2(data.qpos[6], data.qpos[3]), info["ref_xy"], info["ref_yaw"],
                        data.qvel[0:2], standing),
         }
-        s = dict(s, track_root_pos=s["root_pos"], track_root_heading=s["root_heading"])
+        s = dict(s, track_root_pos=s["root_pos"], track_root_heading=s["root_heading"],
+                 root_pos_err=s["root_pos_lin"], root_heading_err=s["root_heading_lin"])
         reward = state.reward + self.dt * sum(s[k] * v for k, v in terms.items())
         for k, v in terms.items():
             state.metrics[f"reward/{k}"] = v

@@ -21,7 +21,10 @@ def terms(xp, xy, yaw, ref_xy, ref_yaw, base_v_xy, standing, sig_pos=0.3, sig_he
     e_yaw = wrap(xp, yaw - ref_yaw)
     return {"track_root_pos": xp.exp(-e_pos / sig_pos ** 2),
             "track_root_heading": xp.exp(-xp.square(e_yaw) / sig_heading ** 2),
-            "stand_drift": xp.where(standing, xp.sum(xp.square(base_v_xy)), 0.0)}
+            "stand_drift": xp.where(standing, xp.sum(xp.square(base_v_xy)), 0.0),
+            # linear errors (never saturate; --root-track-linear scales them negative)
+            "root_pos_err": xp.sqrt(e_pos + 1e-12),          # eps: finite gradient at zero error
+            "root_heading_err": xp.abs(e_yaw)}
 
 
 def is_standing(xp, v_body_xy, yaw_rate):

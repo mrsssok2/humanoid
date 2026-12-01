@@ -47,6 +47,7 @@ while [ $# -gt 0 ]; do
     --banks) BANKS_TAR=$2; shift 2 ;;
     --cmu) CMU_TAR=$2; shift 2 ;;
     --root-track) TRAIN_EXTRA+=(--root-track); shift ;;   # stage-2 root tracking rewards (default off)
+    --root-track-linear) TRAIN_EXTRA+=(--root-track-linear); shift ;;   # linear root penalties (default off)
     *) echo "unknown argument $1"; exit 2 ;;
   esac
 done

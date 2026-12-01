@@ -91,6 +91,8 @@ def main():
     ap.add_argument("--export-warm-start", action="store_true", help="export the step-0 stage-2 policy, no training")
     ap.add_argument("--root-track", action="store_true",
                     help="root position / heading tracking + standing-still drift rewards (default off; plan section 22)")
+    ap.add_argument("--root-track-linear", action="store_true",
+                    help="root tracking with LINEAR position / heading penalties (no saturation) + standing drift (default off)")
     a = ap.parse_args()
     if not a.bank and not a.export_warm_start:
         ap.error("--bank is required for training")
@@ -138,7 +140,7 @@ def main():
     remaining = cfg.num_timesteps - done
     check_base_variant(a.warm_start, a.base_variant)
     warm = None if prev else warm_start_checkpoint(a.warm_start)
-    meta = {"env": "G1Track", "base_variant": a.base_variant, "root_track": a.root_track, "total": cfg.num_timesteps, "num_envs": cfg.num_envs, "smoke": a.smoke,
+    meta = {"env": "G1Track", "base_variant": a.base_variant, "root_track": a.root_track, "root_track_linear": a.root_track_linear, "total": cfg.num_timesteps, "num_envs": cfg.num_envs, "smoke": a.smoke,
             "done_before": done, "warm_start": warm, "bank": a.bank, "devices": [str(d) for d in jax.devices()],
             "started": time.strftime("%Y-%m-%dT%H:%M:%S")}
     print(json.dumps(meta))
@@ -152,6 +154,8 @@ def main():
         c = default_config(a.base_variant)
         if a.root_track:
             c.stage2.update(root_pos=1.0, root_heading=0.5, stand_drift=-1.0)
+        if a.root_track_linear:
+            c.stage2.update(root_pos=0.0, root_heading=0.0, root_pos_lin=-1.0, root_heading_lin=-0.5, stand_drift=-1.0)
         return c
 
     env, eval_env = (G1TrackEnv(bank=bank, config=env_config()) for _ in range(2))
@@ -180,7 +184,8 @@ def main():
     s1.export(trained, env.action_size, ckpt, cfg)
     pj = ckpt / "export/policy.json"
     exp = json.loads(pj.read_text())
-    exp.setdefault("meta", {}).update(base_variant=a.base_variant, root_track=a.root_track)
+    exp.setdefault("meta", {}).update(base_variant=a.base_variant, root_track=a.root_track,
+                                      root_track_linear=a.root_track_linear)
     pj.write_text(json.dumps(exp))
     (ckpt / "DONE").write_text(json.dumps({**meta, "finished": time.strftime("%Y-%m-%dT%H:%M:%S")}))
 
