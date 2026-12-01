@@ -91,3 +91,32 @@ webcam (Windows) -> MediaPipe -> UDP 9871 -> landmark_bridge_node -> retarget (a
   - in-place turn dead zone;
   - wz 0.225 vs the 0.20 limit.
 - **Stage-2 quality is unknown** until its DEV and held-out results exist; this plan starts only after them.
+
+## Status of version A (= L1), 2026-12-01: host-tested only, NOTHING run
+- **Built (tests first: 8e42c8e, wrong-test fix 4bdd70b, code 9dc4c15; flag `rl_stage2_live`, default off):**
+  - `runtime/obs_layout.py`: layout 86 + 109 = 195, stock 29 joints in Playground order, neck excluded.
+  - `runtime/live_obs.py`: builds the observation in the env's order of operations.
+    - The phase is read before its update and freezes at zero command (v4a).
+    - `command` comes from the frame before the push.
+    - The obs carries the leg action from k-2 and the upper-body action from k-1.
+  - `runtime/live_reference.py`: G1+ retarget -> stock 29 joints (the neck is split off); root velocity from the
+    foot-lock base in the motion bank's convention.
+  - `runtime/stage2_policy.py`: numpy actor; targets built as in `G1TrackEnv.step`; stop -> stand (latched);
+    fall -> off.
+  - `humanoid_safety/rl_gate.py`: limits from the URDF + safety.yaml; stop always wins; after a stop only "stand"
+    targets stamped later pass; a fall freezes at the measured pose. The safety node is the only publisher of
+    `/humanoid/rl/actuator_cmd`, and with the flag on it skips the kinematic camera outputs.
+  - `live/stage2_policy_node.py`: publishes only to the safety node.
+  - Caption string. Version B thresholds pre-registered: `src/humanoid_rl/eval/gazebo_policy_thresholds.yaml`.
+- **Needs the lock (JAX / MuJoCo / Gazebo; CPU parts at nice 19):**
+  1. `scripts/gen_live_defaults.py` -> the stock-G1 defaults JSON (builds the env, no stepping).
+  2. `HUMANOID_LOCK_TESTS=1` obs-parity test against `G1TrackEnv` (tolerance 1e-5).
+  3. `mujoco_sim_node` (not written yet): stock G1 Playground model with gravity, the same actuators **including the
+     v4a wrist kp 20**, 50 Hz control, publishing `/humanoid/rl/sim/*`. Its host test: same trajectory as the env.
+  4. Gazebo display: the safety node forwards the MEASURED MuJoCo state (plus the neck through the stream gate) to
+     the Gazebo controllers / set_pose, so the "only the safety node drives controllers" rule holds; caption overlay.
+  5. Mock live session (recorded webcam). Its thresholds (step 4) are pre-registered before it runs.
+- **Known risk, to be measured at step 4, not fixed by loosening caps:**
+  - The gate rate-limits the policy's leg targets to the safety.yaml caps. Training never did that (the final DEV
+    speed_caps value is 0.895: leg targets exceed the caps in most frames), so live balance may suffer.
+  - The live command lags the reference by one frame, exactly as in training.
