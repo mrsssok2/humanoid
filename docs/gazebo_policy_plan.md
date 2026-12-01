@@ -73,11 +73,12 @@ webcam (Windows) -> MediaPipe -> UDP 9871 -> landmark_bridge_node -> retarget (a
      capped.
 6. **(Optional) L2 sim-to-sim gate**, as above.
 
+## Decisions
+- **Robot model (user, 2026-12-01): physics on the STOCK G1** (the model the policy was trained on, 29 DoF), with the
+  G1+ neck moved kinematically (not part of the policy). Every scene is captioned honestly ("stock G1 physics, G1+ neck
+  kinematic"). Porting the policy to G1+ masses comes later (plan section 11.3).
+
 ## Open decisions for the user
-- **Robot model.** The policy is trained on the stock G1 (29 DoF). Our Gazebo robot is G1+ (31 DoF; the two neck
-  joints are not in the policy). Options:
-  - (a) Physics on the stock G1, with the G1+ neck driven kinematically: the fastest route.
-  - (b) Port the policy to G1+ masses first, as plan section 11.3 intended "after it passes".
 - **L2 or not.** L1 already gives a physics-based live demo. L2 costs real effort and may fail.
 - **GPU budget (one heavy job at a time).** Gazebo rendering takes the lock. MediaPipe runs on Windows. Policy and
   MuJoCo run on the CPU (numpy MLP, a 2 ms step). The whole live demo therefore needs one lock slot.
