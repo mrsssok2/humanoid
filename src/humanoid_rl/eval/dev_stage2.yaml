@@ -1,0 +1,128 @@
+_about: 'Stage-2 DEV set (pre-registered 2026-12-01, before any stage-2 run). Rule: per category, every 10th clip of the SORTED
+  motion-set train list, starting at index 0. A DEV clip is removed from training in EVERY category (it may also be listed
+  under another category''s train list) and is scored only under the category that selected it here. Never a held-out clip.
+  Judged with the same stage2 thresholds as the held-out set (no separate DEV numbers).'
+_dev_total: 91
+categories:
+  side_step:
+    level: 1
+    dev:
+    - '05_03'
+    - '69_42'
+    - '69_59'
+    - '83_06'
+    - '83_67'
+  turn:
+    level: 1
+    dev:
+    - '05_03'
+    - '36_02'
+    - '69_12'
+    - '69_25'
+    - '69_37'
+    - '69_48'
+    - '69_60'
+    - '83_38'
+    - '83_60'
+  walk:
+    level: 1
+    dev:
+    - '02_01'
+    - '07_05'
+    - 08_06
+    - '105_01'
+    - '113_06'
+    - '120_11'
+    - '131_09'
+    - '132_10'
+    - '132_30'
+    - '132_44'
+    - '133_06'
+    - '133_18'
+    - '136_05'
+    - '136_16'
+    - '136_29'
+    - '137_42'
+    - '141_19'
+    - '143_14'
+    - '15_03'
+    - '17_06'
+    - '20_03'
+    - '22_22'
+    - '27_01'
+    - '36_07'
+    - '36_17'
+    - '36_27'
+    - '37_01'
+    - '39_08'
+    - '40_05'
+    - '54_20'
+    - '69_05'
+    - '69_21'
+    - '69_34'
+    - '69_44'
+    - '69_55'
+    - '69_68'
+    - '74_20'
+    - '77_32'
+    - '82_09'
+    - '83_39'
+    - '90_27'
+  arm_gestures:
+    level: 2
+    dev:
+    - '02_05'
+    - '113_16'
+    - '132_11'
+    - '141_21'
+    - '14_20'
+    - '18_09'
+    - '21_02'
+    - '23_07'
+    - '49_20'
+    - '80_73'
+    - '91_35'
+  wave:
+    level: 2
+    dev:
+    - '111_37'
+  lunge:
+    level: 3
+    dev:
+    - '144_11'
+  squat:
+    level: 3
+    dev:
+    - '136_09'
+    - '69_71'
+  dance:
+    level: 4
+    dev:
+    - '05_02'
+    - '05_16'
+    - '120_07'
+    - '49_10'
+    - '60_01'
+    - '60_14'
+    - '61_11'
+  kick:
+    level: 4
+    dev:
+    - '111_19'
+    - '87_01'
+  small_hops:
+    level: 5
+    dev:
+    - '02_04'
+    - '105_50'
+    - '118_13'
+    - '118_25'
+    - '132_25'
+    - '13_13'
+    - '143_05'
+    - '23_16'
+    - '75_11'
+    - '83_47'
+    - '83_58'
+    - '86_05'
+    - '91_42'
