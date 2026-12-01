@@ -11,7 +11,9 @@ level). --fetch downloads only the listed clip files from the CMU BVH mirror (li
 """
 import argparse
 import json
+import os
 import sys
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 import urllib.request
 from pathlib import Path
 
@@ -44,6 +46,39 @@ def clip_ids(split, motion_set=None, dev_set=None):
     return split_ids(motion_set, split, dev_set=dev_set or load_dev_set())
 
 
+def fetch_all(cids, cmu_dir, jobs, download=None):
+    """Fetch the clips not yet in cmu_dir, `jobs` at a time (network-bound: threads). Atomic: <cid>.bvh.part, renamed
+    when complete. Returns {cid: error} for the clips that could not be fetched."""
+    download = download or urllib.request.urlretrieve
+    cmu = Path(cmu_dir)
+    cmu.mkdir(parents=True, exist_ok=True)
+
+    def one(cid):
+        f = cmu / f"{cid}.bvh"
+        if f.exists():
+            return cid, None
+        part = cmu / f"{cid}.bvh.part"
+        try:
+            download(f"{MIRROR}/{int(cid.split('_')[0]):03d}/{cid}.bvh", str(part))
+            os.replace(part, f)
+            return cid, None
+        except Exception as e:  # noqa: BLE001
+            part.unlink(missing_ok=True)
+            return cid, str(e)
+
+    with ThreadPoolExecutor(max_workers=max(1, jobs)) as ex:
+        return {c: e for c, e in ex.map(one, cids) if e}
+
+
+def retarget_all(paths, jobs):
+    """[(Clip | None, error | None)] in the order of `paths` (processes; jobs=1 in process): same bank for any jobs."""
+    from humanoid_rl.stage2.bank_build import retarget_file
+    if jobs <= 1:
+        return [retarget_file(p) for p in paths]
+    with ProcessPoolExecutor(max_workers=jobs) as ex:
+        return list(ex.map(retarget_file, [str(p) for p in paths], chunksize=4))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("out")
@@ -55,9 +90,8 @@ def main():
     ap.add_argument("--max-s", type=float, default=10.0)
     ap.add_argument("--max-per-category", type=int, default=None)
     ap.add_argument("--categories", default=None)
+    ap.add_argument("--jobs", type=int, default=8, help="parallel downloads and retarget processes")
     a = ap.parse_args()
-    from humanoid_rl.mocap.bvh import parse
-    from humanoid_rl.mocap.retarget_clip import MocapConfig, bvh_to_clip
     from humanoid_rl.stage2.bank_build import build_bank
     mset = yaml.safe_load(open(a.motion_set))
     dev_set = load_dev_set()
@@ -70,6 +104,7 @@ def main():
     names = [n for n in names if not n.startswith("neck")]
     cmu = Path(a.cmu_dir)
     cmu.mkdir(parents=True, exist_ok=True)
+    selected = []                                  # (cid, category), selected BEFORE fetching (motion-set order)
     for cid in ids:
         cats = categories_of_dev(dev_set, cid) if a.split == "dev" else categories_of(mset, cid, a.split)
         cat = max(cats, key=lambda c: cat_level[c])
@@ -77,21 +112,14 @@ def main():
             continue
         if a.max_per_category and per_cat.get(cat, 0) >= a.max_per_category:
             continue
-        f = cmu / f"{cid}.bvh"
-        if not f.exists() and a.fetch:
-            subj = int(cid.split("_")[0])
-            try:
-                urllib.request.urlretrieve(f"{MIRROR}/{subj:03d}/{cid}.bvh", f)
-            except Exception as e:  # noqa: BLE001
-                missing.append((cid, str(e)))
-                continue
-        if not f.exists():
-            missing.append((cid, "not fetched"))
-            continue
-        try:
-            clip = bvh_to_clip(parse(f.read_text()), MocapConfig(drop_first_frame=True))
-        except Exception as e:  # noqa: BLE001
-            missing.append((cid, f"retarget: {e}"))
+        selected.append((cid, cat))
+        per_cat[cat] = per_cat.get(cat, 0) + 1
+    per_cat = {}
+    failed = fetch_all([c for c, _ in selected], cmu, a.jobs) if a.fetch else {}
+    loaded = retarget_all([cmu / f"{c}.bvh" for c, _ in selected], a.jobs)
+    for (cid, cat), (clip, err) in zip(selected, loaded):
+        if clip is None:
+            missing.append((cid, failed.get(cid) or err))
             continue
         items.append((cid, clip, cat, cat_level[cat]))
         per_cat[cat] = per_cat.get(cat, 0) + 1

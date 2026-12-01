@@ -59,12 +59,12 @@ mkdir -p "$S"
 # toy sizes for the CPU dry run; the real run uses the full sets
 if [ "$DRY" = 1 ]; then
   TARGET=6400
-  CMU=(--cmu-dir "$WORK/data/mocap/cmu" --max-per-category 1)
+  CMU=(--cmu-dir "$WORK/data/mocap/cmu" --max-per-category 1 --jobs 2)
   TINY=(--cpu-tiny)
   SMOKE=(--cpu-tiny) SPEED_ARGS=(--cpu-tiny) FULL_ARGS=(--cpu-tiny --timesteps 6400)
   EVAL_ALL=(--max-segments 2 --seeds 1) EVAL_PART=(--max-segments 2 --seeds 1)
 else
-  CMU=(--cmu-dir "$BASE/cmu" --fetch)
+  CMU=(--cmu-dir "$BASE/cmu" --fetch --jobs 16)   # 16 parallel downloads / retarget processes
   TINY=()
   SMOKE=(--smoke) SPEED_ARGS=(--smoke --timesteps 3000000) FULL_ARGS=(--timesteps "${TARGET%.*}")
   EVAL_ALL=() EVAL_PART=(--max-segments 40 --seeds 1)

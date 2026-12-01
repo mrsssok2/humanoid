@@ -92,3 +92,17 @@ def build_bank(items, model, names, dt=0.02, max_s=10.0, lo=None, hi=None):
         category=np.array([x[6] for x in segs], np.int32), level=np.array([x[7] for x in segs], np.int32),
         ids=np.array([x[0] for x in segs]), dt=dt)
     return bank, report
+
+
+def retarget_file(path):
+    """One CMU .bvh -> (Clip, None) or (None, error). Top-level (picklable) for the parallel bank build."""
+    from pathlib import Path
+    from ..mocap.bvh import parse
+    from ..mocap.retarget_clip import MocapConfig, bvh_to_clip
+    p = Path(path)
+    if not p.exists():
+        return None, "not fetched"
+    try:
+        return bvh_to_clip(parse(p.read_text()), MocapConfig(drop_first_frame=True)), None
+    except Exception as e:  # noqa: BLE001
+        return None, f"retarget: {e}"
