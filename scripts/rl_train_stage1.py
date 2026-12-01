@@ -32,6 +32,17 @@ def abs_path(p) -> Path:
     return Path(p).expanduser().resolve()
 
 
+def parse_steps(s):
+    """--timesteps: an integer step count, also in scientific notation ("200e6"; cloud scripts pass the target that way)."""
+    try:
+        v = float(s)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"not a step count: {s!r}")
+    if v <= 0 or v != int(v):
+        raise argparse.ArgumentTypeError(f"step count must be a positive integer: {s!r}")
+    return int(v)
+
+
 def newest_checkpoint(run_dir) -> str:
     """Absolute path of the newest checkpoint of a run dir (session dirs s000, s001, ...), or None.
     A single checkpoint folder (orbax: _CHECKPOINT_METADATA inside, e.g. an uploaded s000/000121405440) is returned as is."""
@@ -81,7 +92,7 @@ def main():
     ap.add_argument("--clip-bank", default=None, help="npz (K, T, 17) of slowed training upper-body clips (optional)")
     ap.add_argument("--variant", default="v1", choices=VARIANTS, help="env / reward variant (g1_legs_env.py)")
     ap.add_argument("--init-from", default=None, help="fine-tune: start from the newest checkpoint of this run dir")
-    ap.add_argument("--timesteps", type=int, default=None, help="total (default: Playground's tuned value, 200M)")
+    ap.add_argument("--timesteps", type=parse_steps, default=None, help="total (default: Playground's tuned value, 200M)")
     ap.add_argument("--num-envs", type=int, default=None)
     ap.add_argument("--num-evals", type=int, default=None,
                     help="evals (= checkpoints, probes) per run (default: Playground's 20; pilots use fewer)")

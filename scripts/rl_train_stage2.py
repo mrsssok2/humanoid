@@ -83,7 +83,7 @@ def main():
     ap.add_argument("--bank", default=None, help="training motion bank (--split train); required unless --export-warm-start")
     ap.add_argument("--warm-start", required=True, help="stage-1 run dir (DONE exported_from, else its newest checkpoint)")
     ap.add_argument("--base-variant", required=True, help="the stage-1 variant of --warm-start (e.g. v4a)")
-    ap.add_argument("--timesteps", type=int, default=None)
+    ap.add_argument("--timesteps", type=s1.parse_steps, default=None, help="total steps (200e6 or 200000000)")
     ap.add_argument("--num-envs", type=int, default=2048)
     ap.add_argument("--smoke", action="store_true")
     ap.add_argument("--cpu-tiny", action="store_true")
