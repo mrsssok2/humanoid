@@ -8,6 +8,8 @@ run - only with the user's OK, via scripts/runpod_train.sh). RESUMABLE like stag
 
 --base-variant: the stage-1 variant of the warm-start run (checked against its DONE); the stage-2 env is built on that
 variant's stage-1 settings (g1_track_env.default_config(variant)) and the export records it (meta.base_variant).
+--export-warm-start (off by default): export the stage-2 policy AS IT IS AT STEP 0 (stage-1 legs, upper residual 0) to
+CKPT/export/policy.json + CKPT/WARM_EXPORT (never DONE), train nothing - the zero-policy DEV sanity check (--bank unused).
 Warm start: the checkpoint the stage-1 DEV eval judged (DONE exported_from; else the newest) -> policy_surgery / value_surgery / extend_normalizer
 (humanoid_rl/stage2/warmstart.py): at step 0 the legs act exactly like stage 1 and the upper body is the kinematic copy.
 On a resume (own checkpoints exist) the warm start is NOT re-applied. Export: 29 outputs (legs 12 + upper residual 17).
@@ -78,7 +80,7 @@ def warm_start_params(stage1_ckpt: str, n_new_obs: int):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--ckpt-dir", required=True)
-    ap.add_argument("--bank", required=True)
+    ap.add_argument("--bank", default=None, help="training motion bank (--split train); required unless --export-warm-start")
     ap.add_argument("--warm-start", required=True, help="stage-1 run dir (DONE exported_from, else its newest checkpoint)")
     ap.add_argument("--base-variant", required=True, help="the stage-1 variant of --warm-start (e.g. v4a)")
     ap.add_argument("--timesteps", type=int, default=None)
@@ -86,7 +88,10 @@ def main():
     ap.add_argument("--smoke", action="store_true")
     ap.add_argument("--cpu-tiny", action="store_true")
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--export-warm-start", action="store_true", help="export the step-0 stage-2 policy, no training")
     a = ap.parse_args()
+    if not a.bank and not a.export_warm_start:
+        ap.error("--bank is required for training")
     os.environ.setdefault("XLA_PYTHON_CLIENT_PREALLOCATE", "false")
     import jax
     s1.jax_compat()
@@ -99,8 +104,21 @@ def main():
     from humanoid_rl.train.g1_track_env import N_NEW_OBS, G1TrackEnv, default_config
 
     ckpt = s1.abs_path(a.ckpt_dir)
-    a.bank, a.warm_start = str(s1.abs_path(a.bank)), str(s1.abs_path(a.warm_start))
+    a.warm_start = str(s1.abs_path(a.warm_start))
     ckpt.mkdir(parents=True, exist_ok=True)
+    if a.export_warm_start:
+        check_base_variant(a.warm_start, a.base_variant)
+        warm = warm_start_checkpoint(a.warm_start)
+        s1.export(warm_start_params(warm, N_NEW_OBS), 29, ckpt, {})
+        pj = ckpt / "export/policy.json"
+        exp = json.loads(pj.read_text())
+        exp.setdefault("meta", {}).update(base_variant=a.base_variant, step0=True, warm_start=warm)
+        pj.write_text(json.dumps(exp))
+        (ckpt / "WARM_EXPORT").write_text(json.dumps({"base_variant": a.base_variant, "warm_start": warm,
+                                                      "made": time.strftime("%Y-%m-%dT%H:%M:%S")}))
+        print(f"step-0 stage-2 policy (stage-1 legs, upper residual 0) exported to {pj}")
+        return
+    a.bank = str(s1.abs_path(a.bank))
     base_env = "G1JoystickFlatTerrain"
     cfg = locomotion_params.brax_ppo_config(base_env)                    # same network sizes as stage 1 (surgery)
     cfg.num_timesteps, cfg.num_envs = 400_000_000, a.num_envs
