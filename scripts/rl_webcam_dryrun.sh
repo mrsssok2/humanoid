@@ -4,6 +4,7 @@
 # webcam (status line every 2 s), records the session (scripts/live_record.py -> record.jsonl) and sends one stop
 # 12 s before the end. Not a judged run.
 #   scripts/rl_webcam_dryrun.sh                 # DURATION=300 s; WALK_XY=1 turns on rl_live_walk_xy
+#   EVENTS=1: the safety node runs rclpy's experimental EventsExecutor (INC-0070: ~20-30 % CPU instead of ~55 %)
 #   SYNTH=1 GUI=false DURATION=60 scripts/rl_webcam_dryrun.sh   # self-test with the synthetic landmark stream
 # Windows side (operator): body_cam.py --camera 0 --host 127.0.0.1   (UDP 9871, published with --service-ports)
 # Output (git-ignored, derived from the operator's body): rl_runs/live/webcam/<UTC stamp>/ (probe.json, record.jsonl,
@@ -36,6 +37,7 @@ SYNTH_CMD=""
 setsid timeout --kill-after=10 $((DURATION + 120)) docker compose run --rm -T --service-ports --name "$NAME" sim bash -c "
   cd ~/humanoid; source /opt/ros/jazzy/setup.bash; source install/setup.bash
   export HUMANOID_FLAGS=\$HOME/humanoid/$OUT/flags.yaml
+  [ \"${EVENTS:-0}\" = 1 ] && export HUMANOID_EVENTS_EXECUTOR=1
   ros2 launch humanoid_bringup sim.launch.py gui:=$GUI mock:=false rl_live:=true full_body:=true teleop:=true bridge:=true \
     brain:=false rl_policy:=$POLICY flags_file:=\$HUMANOID_FLAGS > $OUT/launch.log 2>&1 &
   for i in \$(seq 1 90); do timeout 3 ros2 topic echo --once /humanoid/rl/sim/joint_states >/dev/null 2>&1 && break; sleep 2; done
