@@ -1010,3 +1010,16 @@ waist from `op_waist` and holds every other joint at the stand pose, 10 s, deter
 The lean alone does not reproduce the fall. The cap equals the training clip (0.5 rad), so "capped" is identical to
 "recorded" - that condition tested nothing new. Still open: the operator's legs / arms reference and live timing.
 Needed to go further: record the landmark stream in every dry run (then a full-reference replay is possible).
+**v7 box, interim (2026-12-02, user's report) + CPU check of the path term.** Box: Vast 4090 (Quebec, CUDA 13.2),
+20,815 env steps/s, projected 1.8 h / $1.17; the first box (driver 12.7) failed every physics call while the old pre-flight
+said OK -> `scripts/cloud_preflight.py` (6617d99). All three pilots early-stopped on probe stand drift with the BEST probe
+= step 0, so every pilot export and DEV eval is v4a's (wz 0.2264 / 0.2252 / 0.2254); the stage-1 rank key then picked
+v7b among three copies of v4a. Probe stand drift (max over 6 from-rest stand episodes; INC-0062: very noisy) is NOT the
+stage-2 root drift (moving path, per 10 s). v7a (no path term) also rose 0.215 -> 0.513, v7c (speed -4) worst (0.75, 2 falls):
+the leg speed-cap cost, not the path term, is the likelier driver (hypothesis: holding a stance against arm disturbances
+needs fast leg corrections). CPU rollout (v4a policy in the v7b env, arms held, no pushes, 5 s each): stand |p - ref|
+0.029 m, path_track 0.986; walk vx 0.4: reference 1.99 m (= 5 s x 0.4), robot 1.24 m, error 0.79 m at the end; turn 0.6:
+reference yaw +2.99 (= 5 x 0.6), robot +2.79; walk 0.3 + turn 0.4: reference 1.26 m / +1.99 rad, robot 0.78 m / +1.88 rad.
+-> no sign / frame / yaw-integration bug: the reference integrates the command exactly and the error is the robot's
+under-speed (~60 % of 0.4 m/s from rest). v4a's leg_speed_cap term is 0.205-0.254 (20-25 % of leg joint-steps over a
+cap) even standing. Section-27 judgement needs the real v7 checkpoints (keep every `s000/*`), not the probe-chosen exports.
