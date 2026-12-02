@@ -29,9 +29,10 @@ from launch_ros.parameter_descriptions import ParameterValue
 def _setup(context):
     lc = lambda n: LaunchConfiguration(n).perform(context)  # noqa: E731
     mock = lc("mock") == "true"
-    kwalk = lc("kinematic_walk") == "true"
+    rl = lc("rl_live") == "true"                   # version A: MuJoCo physics, Gazebo display (flag rl_stage2_live)
+    kwalk = lc("kinematic_walk") == "true" or rl
     full = kwalk and lc("full_body") == "true"
-    legs = kwalk and (lc("leg_animation") == "true" or full)
+    legs = kwalk and (lc("leg_animation") == "true" or full or rl)
     fixed_base = "false" if kwalk else lc("fixed_base")
     world = (os.path.join(get_package_share_directory("humanoid_bringup"), "worlds", "kinematic_walk.sdf")
              if kwalk else lc("world"))
@@ -87,12 +88,17 @@ def _setup(context):
         acts.append(Node(package="humanoid_teleop", executable="teleop_node", output="screen", parameters=[p]))
     if lc("brain") == "true":
         acts.append(Node(package="humanoid_brain", executable="brain_node", output="screen", parameters=[p]))
-    if kwalk and not full:                          # full-body v2: the base comes from the feet (teleop), not walk_node
+    if kwalk and not full and not rl:               # full-body v2: the base comes from the feet (teleop), not walk_node
         acts.append(Node(package="humanoid_teleop", executable="walk_node", output="screen", parameters=[p]))
     if kwalk:
         acts.append(Node(package="humanoid_control", executable="kinematic_base_node", output="screen",
-                         parameters=[{**p, "gazebo": not mock, "world": "kinematic_walk", "pose_mode": full}]))
-    if legs and not full:
+                         parameters=[{**p, "gazebo": not mock, "world": "kinematic_walk", "pose_mode": full or rl}]))
+    if rl:                                          # same clock as the safety node (its gate compares target stamps)
+        acts.append(Node(package="humanoid_rl", executable="mujoco_sim_node", output="screen",
+                         parameters=[{**p, "model_mjb": lc("rl_model"), "ctrl_dt": 0.02}]))
+        acts.append(Node(package="humanoid_rl", executable="stage2_policy_node", output="screen",
+                         parameters=[{**p, "policy_json": lc("rl_policy"), "defaults_json": lc("rl_defaults")}]))
+    if legs and not full and not rl:
         acts.append(Node(package="humanoid_control", executable="gait_node", output="screen", parameters=[p]))
     if lc("rviz") == "true":
         acts.append(Node(package="rviz2", executable="rviz2", output="screen", parameters=[p]))
@@ -118,5 +124,12 @@ def generate_launch_description():
                               description="with kinematic_walk: legs in ros2_control + gait_node (KINEMATIC animation; flag walk_leg_animation)"),
         DeclareLaunchArgument("kinematic_walk", default_value="false",
                               description="KINEMATIC walking MVP: unwelded base set by kinematic_base_node (needs camera_walk_kinematic)"),
+        DeclareLaunchArgument("rl_live", default_value="false",
+                              description="Gazebo integration version A: MuJoCo sim node + stage-2 policy node, Gazebo renders "
+                                          "the measured MuJoCo state (needs flag rl_stage2_live + camera_walk_kinematic)"),
+        DeclareLaunchArgument("rl_model", default_value="rl_runs/live/g1_v4a.mjb", description="scripts/gen_live_sim_model.py output"),
+        DeclareLaunchArgument("rl_policy", default_value="", description="stage-2 policy.json (version A)"),
+        DeclareLaunchArgument("rl_defaults", default_value="src/humanoid_rl/config/live_defaults_v4a.json",
+                              description="scripts/gen_live_defaults.py output"),
         OpaqueFunction(function=_setup),
     ])

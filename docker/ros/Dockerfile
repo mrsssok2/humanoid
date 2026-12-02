@@ -29,6 +29,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       python3-numpy python3-yaml python3-pytest python3-pip \
     && rm -rf /var/lib/apt/lists/*
 
+# 3) Gazebo integration version A (flag rl_stage2_live): CPU MuJoCo for the sim node. Pinned to the version the training
+#    venv exports the MJB with (MJB files are MuJoCo-version specific); apt numpy 1.26 is kept (constraint).
+RUN echo "numpy==$(python3 -c 'import numpy; print(numpy.__version__)')" > /tmp/c.txt \
+ && pip3 install --break-system-packages --no-cache-dir -c /tmp/c.txt mujoco==4.0.1 \
+ && python3 -c "import mujoco, numpy; print('mujoco', mujoco.__version__, 'numpy', numpy.__version__)" && rm /tmp/c.txt
+
 COPY entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
 
