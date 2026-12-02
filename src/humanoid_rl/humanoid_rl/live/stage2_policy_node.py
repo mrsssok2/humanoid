@@ -22,20 +22,13 @@ from std_msgs.msg import Empty, String
 
 from humanoid_common.flags import enabled
 from humanoid_rl.live import topics as T
+from humanoid_rl.runtime.frames import gravity_body
 from humanoid_rl.runtime.live_obs import LiveObsBuilder, RefFrame, RobotState
 from humanoid_rl.runtime.live_reference import body_velocity, split_g1plus
 from humanoid_rl.runtime.obs_layout import STOCK_G1_JOINTS
 from humanoid_rl.runtime.stage2_policy import LivePolicyLoop, Stage2Policy
 
 LATCHED = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
-
-
-def gravity_body(w, x, y, z):
-    """World gravity direction [0, 0, -1] in the body frame of orientation quaternion (w, x, y, z)."""
-    R = np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y)],
-                  [2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x)],
-                  [2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)]])
-    return R.T @ np.array([0.0, 0.0, -1.0])
 
 
 class Stage2PolicyNode(Node):

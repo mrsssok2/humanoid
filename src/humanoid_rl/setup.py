@@ -16,5 +16,6 @@ setup(
     description="RL phase 2 prep (flag rl_balance_policy)",
     license="Apache-2.0",
     tests_require=["pytest"],
-    entry_points={"console_scripts": ["stage2_policy_node = humanoid_rl.live.stage2_policy_node:main"]},
+    entry_points={"console_scripts": ["stage2_policy_node = humanoid_rl.live.stage2_policy_node:main",
+                                     "mujoco_sim_node = humanoid_rl.live.mujoco_sim_node:main"]},
 )

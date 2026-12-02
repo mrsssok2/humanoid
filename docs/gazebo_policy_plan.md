@@ -92,7 +92,7 @@ webcam (Windows) -> MediaPipe -> UDP 9871 -> landmark_bridge_node -> retarget (a
   - wz 0.225 vs the 0.20 limit.
 - **Stage-2 quality is unknown** until its DEV and held-out results exist; this plan starts only after them.
 
-## Status of version A (= L1), 2026-12-01: host-tested only, NOTHING run
+## Status of version A (= L1), 2026-12-02: cores + gated parity tests done; no ROS / Gazebo run yet
 - **Built (tests first: 8e42c8e, wrong-test fix 4bdd70b, code 9dc4c15; flag `rl_stage2_live`, default off):**
   - `runtime/obs_layout.py`: layout 86 + 109 = 195, stock 29 joints in Playground order, neck excluded.
   - `runtime/live_obs.py`: builds the observation in the env's order of operations.
@@ -108,11 +108,17 @@ webcam (Windows) -> MediaPipe -> UDP 9871 -> landmark_bridge_node -> retarget (a
     `/humanoid/rl/actuator_cmd`, and with the flag on it skips the kinematic camera outputs.
   - `live/stage2_policy_node.py`: publishes only to the safety node.
   - Caption string. Version B thresholds pre-registered: `src/humanoid_rl/eval/gazebo_policy_thresholds.yaml`.
-- **Needs the lock (JAX / MuJoCo / Gazebo; CPU parts at nice 19):**
-  1. `scripts/gen_live_defaults.py` -> the stock-G1 defaults JSON (builds the env, no stepping).
-  2. `HUMANOID_LOCK_TESTS=1` obs-parity test against `G1TrackEnv` (tolerance 1e-5).
-  3. `mujoco_sim_node` (not written yet): stock G1 Playground model with gravity, the same actuators **including the
-     v4a wrist kp 20**, 50 Hz control, publishing `/humanoid/rl/sim/*`. Its host test: same trajectory as the env.
+- **Done under our lock, 2026-12-02 (CPU, nice 19; still no ROS / Gazebo run):**
+  1. `scripts/gen_live_defaults.py` -> `src/humanoid_rl/config/live_defaults_v4a.json` (joint order = STOCK_G1_JOINTS).
+  2. Obs-parity test (`HUMANOID_LOCK_TESTS=1`) PASSED: 12 `G1TrackEnv` steps, atol 1e-5. Limits: zero actions and a
+     constant command; the action-history order is covered by host tests only.
+  3. MuJoCo sim (tests first aecfde1; wrong-test fix 7fd0bd2): `runtime/mujoco_sim.py` (CPU MuJoCo, ctrl = targets,
+     10 substeps as the env), `live/mujoco_sim_node.py` (listens only to `/humanoid/rl/actuator_cmd`, publishes only
+     `/humanoid/rl/sim/*`), `scripts/gen_live_sim_model.py` (exports the env's own model as MJB under `rl_runs/live/`,
+     git-ignored; wrist kp 20 on all 6 wrist actuators checked). Gated parity vs the training backend (warp), 50
+     steps from the keyframe (standing + small leg sine): PASSED, measured max |dq| 0.0097 rad (limit 0.05), max
+     |dz| 0.0001 m (limit 0.01). Not measured: long horizons, contacts while stepping, the policy in the loop.
+- **Still needs the lock:**
   4. Gazebo display: the safety node forwards the MEASURED MuJoCo state (plus the neck through the stream gate) to
      the Gazebo controllers / set_pose, so the "only the safety node drives controllers" rule holds; caption overlay.
   5. Mock live session (recorded webcam). Its thresholds (step 4) are pre-registered before it runs.
