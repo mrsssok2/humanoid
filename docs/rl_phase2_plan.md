@@ -891,3 +891,28 @@ dance 0.77, small_hops 1.00; stand 0 falls, drift 0.275 m; joint_rms 0.194, keyp
 drift, so rule 2 decides it and rule 3 is never reached. The later checkpoints track better (joint_rms 0.168-0.178 vs
 0.185) but drift more while standing and break speed caps more often. Every candidate, step 0 included, has the DEV verdict
 FAIL. Held-out has not been run; it waits for the user's DEV review.
+
+**DEV review (user, 2026-12-02):** p021M accepted as the stage-2 policy, with known limits root_drift 0.555 (target 0.30)
+and speed_caps 0.895 (target 0), both from the stage-1 legs. Thresholds unchanged.
+
+## 26. Stage-2 held-out, ONE shot on p021M (2026-12-02, local CPU under the lock, nice 19)
+
+Bank `data/mocap/banks/heldout.npz`: 1337 segments, 144 clips, 0 missing; 3 seeds = 4011 episodes (3865 completed, 146
+fell or strayed). Run 02:50-04:23 UTC; `rl_runs/heldout/stage2_p021M/result.json` (not committed: derived from mocap).
+**Verdict: held-out FAIL** on the same two checks as DEV; every other check passes.
+
+| check | held-out | DEV (p021M) |
+|---|---|---|
+| completion walk / turn / side_step | 0.982 / 0.979 / 0.972 PASS | close 10/10 |
+| completion wave / arm_gestures | 0.997 / 0.989 PASS | |
+| completion squat / lunge / kick | 0.957 / 0.967 / 0.969 PASS | |
+| completion dance / small_hops | 0.923 / 0.849 PASS | |
+| joint_rms (worst category dance 0.195) | 0.175 PASS | 0.185 |
+| keypoint_mpjpe | 0.071 PASS | 0.071 |
+| root_drift_per_10s | **0.477 FAIL** (target 0.30) | 0.555 |
+| stand_20s | 0 falls, 0.274 m PASS | 0 / 0.274 |
+| targets_in_limits | 0 PASS | 0 |
+| speed_caps | **0.895 FAIL** (target 0) | 0.895 |
+
+Not run by this evaluator: randomised falls (DR + pushes), the stop test, measured joint over-limit (targets only). The
+stop test is covered by the version A mock session (thresholds 9f4e9cf). No re-run, no retraining, no threshold change.
