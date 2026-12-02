@@ -22,3 +22,16 @@ def body_velocity(xy0, xy1, yaw0, yaw1, z0, z1, z_first, dt):
     v = np.array([c * vw[0] + s * vw[1], -s * vw[0] + c * vw[1], (z1 - z0) / dt])
     dyaw = float(np.arctan2(np.sin(yaw1 - yaw0), np.cos(yaw1 - yaw0)))
     return v, float(z1 - z_first), dyaw / dt
+
+
+def walk_xy(prev_xy, raw_xy, raw_age_s, stale_s):
+    """Operator walking xy (flag rl_live_walk_xy): the raw foot-lock base when fresh, else hold (zero velocity)."""
+    if raw_xy is not None and raw_age_s <= stale_s:
+        return np.asarray(raw_xy, float)[:2].copy()
+    return np.zeros(2) if prev_xy is None else np.asarray(prev_xy, float).copy()
+
+
+def base_dt(t0, t1, nominal):
+    """Time between two base messages (camera rate); the nominal period when the stamps are equal, reversed or far apart."""
+    d = float(t1) - float(t0)
+    return d if 0.0 < d <= 5.0 * nominal else float(nominal)

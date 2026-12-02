@@ -25,7 +25,7 @@ from humanoid_common.flags import enabled
 from humanoid_rl.live import topics as T
 from humanoid_rl.runtime.frames import gravity_body
 from humanoid_rl.runtime.live_obs import LiveObsBuilder, RefFrame, RobotState
-from humanoid_rl.runtime.live_reference import body_velocity, split_g1plus
+from humanoid_rl.runtime.live_reference import base_dt, body_velocity, split_g1plus, walk_xy
 from humanoid_rl.runtime.obs_layout import STOCK_G1_JOINTS
 from humanoid_rl.runtime.stage2_policy import LivePolicyLoop, Stage2Policy
 
@@ -60,6 +60,10 @@ class Stage2PolicyNode(Node):
         self.create_subscription(JointState, "/humanoid/teleop/target", self._on_op, 5)
         self.create_subscription(JointState, "/humanoid/legs/target", self._on_op, 5)
         self.create_subscription(PoseStamped, "/humanoid/base/pose_request", self._on_base, 5)
+        self.raw_xy, self.raw_t, self.period = None, None, 1.0 / self.rate
+        self.walk_xy_on = enabled("rl_live_walk_xy")
+        if self.walk_xy_on:          # operator walking xy from the raw foot-lock base (default off)
+            self.create_subscription(PoseStamped, "/humanoid/base/raw", self._on_raw, 5)
         self.create_subscription(Empty, "/humanoid/stop", self._on_stop, 10)
         self.create_subscription(String, "/humanoid/mode", self._on_mode, LATCHED)
 
@@ -85,10 +89,18 @@ class Stage2PolicyNode(Node):
         self.op.update({n: float(p) for n, p in zip(m.name, m.position)})
         self.op_t = self._now()
 
+    def _on_raw(self, m):
+        self.raw_xy, self.raw_t = np.array([m.pose.position.x, m.pose.position.y]), self._now()
+
     def _on_base(self, m):
         p, o = m.pose.position, m.pose.orientation
         yaw = float(np.arctan2(2 * (o.w * o.z + o.x * o.y), 1 - 2 * (o.y * o.y + o.z * o.z)))
-        self.base_prev, self.base = self.base, (np.array([p.x, p.y]), yaw, p.z)
+        t = m.header.stamp.sec + m.header.stamp.nanosec * 1e-9
+        xy = np.array([p.x, p.y])
+        if self.walk_xy_on:
+            age = float("inf") if self.raw_t is None else self._now() - self.raw_t
+            xy = walk_xy(None if self.base is None else self.base[0], self.raw_xy, age, self.stale)
+        self.base_prev, self.base = self.base, (xy, yaw, p.z, t)
         if self.z_first is None:
             self.z_first = p.z
 
@@ -106,8 +118,8 @@ class Stage2PolicyNode(Node):
         if self.op_t is None or now - self.op_t > self.stale or self.base is None or self.base_prev is None:
             return None
         q, _neck = split_g1plus(self.op, self.default, self.lo, self.hi)    # neck: kinematic display path, not here
-        (xy0, yaw0, z0), (xy1, yaw1, z1) = self.base_prev, self.base
-        v, h, wz = body_velocity(xy0, xy1, yaw0, yaw1, z0, z1, self.z_first, 1.0 / self.rate)
+        (xy0, yaw0, z0, t0), (xy1, yaw1, z1, t1) = self.base_prev, self.base
+        v, h, wz = body_velocity(xy0, xy1, yaw0, yaw1, z0, z1, self.z_first, base_dt(t0, t1, self.period))
         return RefFrame(q=q, root_vel=v, height=h, yaw_rate=wz)
 
     def _tick(self):
