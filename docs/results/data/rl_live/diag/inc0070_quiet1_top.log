@@ -1,0 +1,149 @@
+top - 06:02:38 up 16:16,  0 user,  load average: 3.20, 2.10, 2.96
+Tasks:  17 total,   3 running,  14 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 24.4 us,  4.6 sy,  9.2 ni, 55.7 id,  0.0 wa,  0.0 hi,  6.1 si,  0.0 st 
+MiB Mem :   7942.8 total,     83.9 free,   5694.8 used,   2381.3 buff/cache     
+MiB Swap:   8192.0 total,   7758.3 free,    433.7 used.   2247.9 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+     70 ubuntu    20   0  806836  78964  38148 R  63.6   1.0   0:09.20 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_teleop/lib/humanoid_teleop/teleop_node --ros-args --params-file /tmp/launch_params_f36k3mgo
+     55 ubuntu    20   0 1963360  63680  34980 S  54.5   0.8   0:16.80 /opt/ros/jazzy/lib/controller_manager/ros2_control_node --ros-args --params-file /home/ubuntu/humanoid/install/humanoid_control/share/humanoid_control/config/controllers.yaml -r+
+     66 ubuntu    20   0  809508  80016  37580 R  36.4   1.0   0:12.11 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_safety/lib/humanoid_safety/safety_node --ros-args --params-file /tmp/launch_params_i8r9231a
+    299 ubuntu    20   0  812772  83736  37224 S  27.3   1.0   0:05.17 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_rl/lib/humanoid_rl/stage2_policy_node --ros-args --params-file /tmp/launch_params_tfqrea24
+    364 ubuntu    20   0  881704  79212  36216 S  27.3   1.0   0:04.11 python3 scripts/rl_loop_probe.py rl_runs/live/diag/quiet1/result.json src/humanoid_rl/config/live_defaults_v4a.json
+     75 ubuntu    20   0  807132  77956  36508 S  18.2   1.0   0:05.83 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_control/lib/humanoid_control/kinematic_base_node --ros-args --params-file /tmp/launch_params_hje30mgm
+    298 ubuntu    20   0  934400 181356  50024 S  18.2   2.2   0:06.69 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_rl/lib/humanoid_rl/mujoco_sim_node --ros-args --params-file /tmp/launch_params_amt1859z
+     53 ubuntu    20   0  613620  36448  26196 S   9.1   0.4   0:03.92 /opt/ros/jazzy/lib/robot_state_publisher/robot_state_publisher --ros-args --params-file /tmp/launch_params_63vvj5i7
+     69 ubuntu    20   0  878624  75324  36180 S   9.1   0.9   0:03.70 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_teleop/lib/humanoid_teleop/landmark_bridge --ros-args --params-file /tmp/launch_params_ykbwodvr
+    357 ubuntu    20   0    9400   5360   3224 R   9.1   0.1   0:00.05 top -b -c -d 5 -n 6 -w 250
+    360 ubuntu    20   0   55508  34564  16420 S   9.1   0.4   0:01.12 python3 scripts/landmark_stream.py synth --seconds 60 --fps 30 --noise 0.0005
+      1 ubuntu    20   0    1016    656    636 S   0.0   0.0   0:00.16 /sbin/docker-init -- /entrypoint.sh bash -c    cd ~/humanoid; source /opt/ros/jazzy/setup.bash; source install/setup.bash   export HUMANOID_FLAGS=$HOME/humanoid/rl_runs/live/dia+
+      7 ubuntu    20   0    4896   3708   3360 S   0.0   0.0   0:00.11 bash -c    cd ~/humanoid; source /opt/ros/jazzy/setup.bash; source install/setup.bash   export HUMANOID_FLAGS=$HOME/humanoid/rl_runs/live/diag/quiet1/flags.yaml   [ -n "" ] && e+
+     40 ubuntu    20   0  197896  41200  15972 S   0.0   0.5   0:01.53 /usr/bin/python3 /opt/ros/jazzy/bin/ros2 launch humanoid_bringup sim.launch.py mock:=true rl_live:=true teleop:=true bridge:=true full_body:=true brain:=false rviz:=false rl_pol+
+     63 ubuntu    20   0  802888  73308  35240 S   0.0   0.9   0:03.37 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_control/lib/humanoid_control/mode_manager_node --ros-args --params-file /tmp/launch_params_eyplk40o
+    332 ubuntu    20   0  802836  73168  34928 S   0.0   0.9   0:00.91 /usr/bin/python3 -c from ros2cli.daemon.daemonize import main; main() --name ros2-daemon --ros-domain-id 43 --rmw-implementation rmw_fastrtps_cpp
+    358 ubuntu    20   0    4896   2020   1680 S   0.0   0.0   0:00.00 bash -c    cd ~/humanoid; source /opt/ros/jazzy/setup.bash; source install/setup.bash   export HUMANOID_FLAGS=$HOME/humanoid/rl_runs/live/diag/quiet1/flags.yaml   [ -n "" ] && e+
+
+top - 06:02:43 up 16:16,  0 user,  load average: 3.66, 2.21, 2.99
+Tasks:  17 total,   3 running,  14 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 25.3 us,  4.1 sy,  8.2 ni, 57.0 id,  0.0 wa,  0.0 hi,  5.5 si,  0.0 st 
+MiB Mem :   7942.8 total,     82.2 free,   5711.0 used,   2366.8 buff/cache     
+MiB Swap:   8192.0 total,   7757.6 free,    434.4 used.   2231.7 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+     70 ubuntu    20   0  806836  78916  38100 R  86.4   1.0   0:13.52 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_teleop/lib/humanoid_teleop/teleop_node --ros-args --params-file /tmp/launch_params_f36k3mgo
+     55 ubuntu    20   0 1963360  63684  34980 S  75.2   0.8   0:20.56 /opt/ros/jazzy/lib/controller_manager/ros2_control_node --ros-args --params-file /home/ubuntu/humanoid/install/humanoid_control/share/humanoid_control/config/controllers.yaml -r+
+     66 ubuntu    20   0  809508  80016  37580 S  59.6   1.0   0:15.09 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_safety/lib/humanoid_safety/safety_node --ros-args --params-file /tmp/launch_params_i8r9231a
+    299 ubuntu    20   0  812772  83736  37224 S  37.2   1.0   0:07.03 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_rl/lib/humanoid_rl/stage2_policy_node --ros-args --params-file /tmp/launch_params_tfqrea24
+    364 ubuntu    20   0  882728  80680  36216 S  34.6   1.0   0:05.84 python3 scripts/rl_loop_probe.py rl_runs/live/diag/quiet1/result.json src/humanoid_rl/config/live_defaults_v4a.json
+    298 ubuntu    20   0  934400 181356  50024 R  28.2   2.2   0:08.10 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_rl/lib/humanoid_rl/mujoco_sim_node --ros-args --params-file /tmp/launch_params_amt1859z
+     53 ubuntu    20   0  613620  36448  26196 S  16.2   0.4   0:04.73 /opt/ros/jazzy/lib/robot_state_publisher/robot_state_publisher --ros-args --params-file /tmp/launch_params_63vvj5i7
+     75 ubuntu    20   0  807132  77956  36508 S  14.8   1.0   0:06.57 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_control/lib/humanoid_control/kinematic_base_node --ros-args --params-file /tmp/launch_params_hje30mgm
+    360 ubuntu    20   0   55508  34564  16420 S  12.6   0.4   0:01.75 python3 scripts/landmark_stream.py synth --seconds 60 --fps 30 --noise 0.0005
+     69 ubuntu    20   0  878624  75324  36132 S   6.4   0.9   0:04.02 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_teleop/lib/humanoid_teleop/landmark_bridge --ros-args --params-file /tmp/launch_params_ykbwodvr
+     40 ubuntu    20   0  197896  41204  15972 S   0.4   0.5   0:01.55 /usr/bin/python3 /opt/ros/jazzy/bin/ros2 launch humanoid_bringup sim.launch.py mock:=true rl_live:=true teleop:=true bridge:=true full_body:=true brain:=false rviz:=false rl_pol+
+    332 ubuntu    20   0  802836  73168  34928 S   0.4   0.9   0:00.93 /usr/bin/python3 -c from ros2cli.daemon.daemonize import main; main() --name ros2-daemon --ros-domain-id 43 --rmw-implementation rmw_fastrtps_cpp
+     63 ubuntu    20   0  802888  73308  35240 S   0.2   0.9   0:03.38 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_control/lib/humanoid_control/mode_manager_node --ros-args --params-file /tmp/launch_params_eyplk40o
+      1 ubuntu    20   0    1016    656    636 S   0.0   0.0   0:00.16 /sbin/docker-init -- /entrypoint.sh bash -c    cd ~/humanoid; source /opt/ros/jazzy/setup.bash; source install/setup.bash   export HUMANOID_FLAGS=$HOME/humanoid/rl_runs/live/dia+
+      7 ubuntu    20   0    4896   3708   3360 S   0.0   0.0   0:00.11 bash -c    cd ~/humanoid; source /opt/ros/jazzy/setup.bash; source install/setup.bash   export HUMANOID_FLAGS=$HOME/humanoid/rl_runs/live/diag/quiet1/flags.yaml   [ -n "" ] && e+
+    357 ubuntu    20   0    9368   5492   3352 R   0.0   0.1   0:00.05 top -b -c -d 5 -n 6 -w 250
+    358 ubuntu    20   0    4896   2020   1680 S   0.0   0.0   0:00.00 bash -c    cd ~/humanoid; source /opt/ros/jazzy/setup.bash; source install/setup.bash   export HUMANOID_FLAGS=$HOME/humanoid/rl_runs/live/diag/quiet1/flags.yaml   [ -n "" ] && e+
+
+top - 06:02:48 up 16:16,  0 user,  load average: 3.61, 2.23, 2.99
+Tasks:  17 total,   4 running,  13 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 22.9 us,  3.5 sy,  8.5 ni, 59.6 id,  0.0 wa,  0.0 hi,  5.5 si,  0.0 st 
+MiB Mem :   7942.8 total,     80.0 free,   5716.6 used,   2363.4 buff/cache     
+MiB Swap:   8192.0 total,   7757.6 free,    434.4 used.   2226.2 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+     70 ubuntu    20   0  806836  78916  38100 R  82.6   1.0   0:17.66 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_teleop/lib/humanoid_teleop/teleop_node --ros-args --params-file /tmp/launch_params_f36k3mgo
+     55 ubuntu    20   0 1963360  63696  34980 S  68.7   0.8   0:24.00 /opt/ros/jazzy/lib/controller_manager/ros2_control_node --ros-args --params-file /home/ubuntu/humanoid/install/humanoid_control/share/humanoid_control/config/controllers.yaml -r+
+     66 ubuntu    20   0  809508  80020  37580 R  57.3   1.0   0:17.96 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_safety/lib/humanoid_safety/safety_node --ros-args --params-file /tmp/launch_params_i8r9231a
+    299 ubuntu    20   0  812772  83736  37224 S  35.3   1.0   0:08.80 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_rl/lib/humanoid_rl/stage2_policy_node --ros-args --params-file /tmp/launch_params_tfqrea24
+    364 ubuntu    20   0  883752  82140  36216 S  32.7   1.0   0:07.48 python3 scripts/rl_loop_probe.py rl_runs/live/diag/quiet1/result.json src/humanoid_rl/config/live_defaults_v4a.json
+    298 ubuntu    20   0  934400 181356  50024 R  27.1   2.2   0:09.46 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_rl/lib/humanoid_rl/mujoco_sim_node --ros-args --params-file /tmp/launch_params_amt1859z
+     53 ubuntu    20   0  613620  36448  26196 S  14.6   0.4   0:05.46 /opt/ros/jazzy/lib/robot_state_publisher/robot_state_publisher --ros-args --params-file /tmp/launch_params_63vvj5i7
+     75 ubuntu    20   0  807132  77956  36508 S  14.2   1.0   0:07.28 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_control/lib/humanoid_control/kinematic_base_node --ros-args --params-file /tmp/launch_params_hje30mgm
+    360 ubuntu    20   0   55508  34564  16420 S  12.2   0.4   0:02.36 python3 scripts/landmark_stream.py synth --seconds 60 --fps 30 --noise 0.0005
+     69 ubuntu    20   0  878624  75344  36132 S   6.0   0.9   0:04.32 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_teleop/lib/humanoid_teleop/landmark_bridge --ros-args --params-file /tmp/launch_params_ykbwodvr
+     40 ubuntu    20   0  197896  41204  15972 S   0.4   0.5   0:01.57 /usr/bin/python3 /opt/ros/jazzy/bin/ros2 launch humanoid_bringup sim.launch.py mock:=true rl_live:=true teleop:=true bridge:=true full_body:=true brain:=false rviz:=false rl_pol+
+    332 ubuntu    20   0  802836  73168  34928 S   0.2   0.9   0:00.94 /usr/bin/python3 -c from ros2cli.daemon.daemonize import main; main() --name ros2-daemon --ros-domain-id 43 --rmw-implementation rmw_fastrtps_cpp
+      1 ubuntu    20   0    1016    656    636 S   0.0   0.0   0:00.16 /sbin/docker-init -- /entrypoint.sh bash -c    cd ~/humanoid; source /opt/ros/jazzy/setup.bash; source install/setup.bash   export HUMANOID_FLAGS=$HOME/humanoid/rl_runs/live/dia+
+      7 ubuntu    20   0    4896   3708   3360 S   0.0   0.0   0:00.11 bash -c    cd ~/humanoid; source /opt/ros/jazzy/setup.bash; source install/setup.bash   export HUMANOID_FLAGS=$HOME/humanoid/rl_runs/live/diag/quiet1/flags.yaml   [ -n "" ] && e+
+     63 ubuntu    20   0  802888  73308  35240 S   0.0   0.9   0:03.38 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_control/lib/humanoid_control/mode_manager_node --ros-args --params-file /tmp/launch_params_eyplk40o
+    357 ubuntu    20   0    9368   5492   3352 R   0.0   0.1   0:00.05 top -b -c -d 5 -n 6 -w 250
+    358 ubuntu    20   0    4896   2020   1680 S   0.0   0.0   0:00.00 bash -c    cd ~/humanoid; source /opt/ros/jazzy/setup.bash; source install/setup.bash   export HUMANOID_FLAGS=$HOME/humanoid/rl_runs/live/diag/quiet1/flags.yaml   [ -n "" ] && e+
+
+top - 06:02:53 up 16:16,  0 user,  load average: 3.48, 2.22, 2.99
+Tasks:  17 total,   4 running,  13 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 25.1 us,  4.1 sy,  7.9 ni, 57.7 id,  0.0 wa,  0.0 hi,  5.1 si,  0.0 st 
+MiB Mem :   7942.8 total,     86.1 free,   5725.3 used,   2348.7 buff/cache     
+MiB Swap:   8192.0 total,   7757.6 free,    434.4 used.   2217.5 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+     70 ubuntu    20   0  806836  78916  38100 R  81.4   1.0   0:21.73 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_teleop/lib/humanoid_teleop/teleop_node --ros-args --params-file /tmp/launch_params_f36k3mgo
+     55 ubuntu    20   0 1963360  63696  34980 S  69.8   0.8   0:27.49 /opt/ros/jazzy/lib/controller_manager/ros2_control_node --ros-args --params-file /home/ubuntu/humanoid/install/humanoid_control/share/humanoid_control/config/controllers.yaml -r+
+     66 ubuntu    20   0  809508  80020  37580 R  55.8   1.0   0:20.75 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_safety/lib/humanoid_safety/safety_node --ros-args --params-file /tmp/launch_params_i8r9231a
+    299 ubuntu    20   0  812772  83736  37224 S  35.8   1.0   0:10.59 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_rl/lib/humanoid_rl/stage2_policy_node --ros-args --params-file /tmp/launch_params_tfqrea24
+    364 ubuntu    20   0  884776  83608  36216 S  32.0   1.0   0:09.08 python3 scripts/rl_loop_probe.py rl_runs/live/diag/quiet1/result.json src/humanoid_rl/config/live_defaults_v4a.json
+    298 ubuntu    20   0  934400 181356  50024 S  26.0   2.2   0:10.76 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_rl/lib/humanoid_rl/mujoco_sim_node --ros-args --params-file /tmp/launch_params_amt1859z
+     53 ubuntu    20   0  613620  36448  26196 S  15.2   0.4   0:06.22 /opt/ros/jazzy/lib/robot_state_publisher/robot_state_publisher --ros-args --params-file /tmp/launch_params_63vvj5i7
+     75 ubuntu    20   0  807132  77956  36508 R  14.4   1.0   0:08.00 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_control/lib/humanoid_control/kinematic_base_node --ros-args --params-file /tmp/launch_params_hje30mgm
+    360 ubuntu    20   0   55508  34564  16420 S  11.8   0.4   0:02.95 python3 scripts/landmark_stream.py synth --seconds 60 --fps 30 --noise 0.0005
+     69 ubuntu    20   0  878624  75364  36132 S   5.4   0.9   0:04.59 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_teleop/lib/humanoid_teleop/landmark_bridge --ros-args --params-file /tmp/launch_params_ykbwodvr
+    332 ubuntu    20   0  802836  73168  34928 S   0.2   0.9   0:00.95 /usr/bin/python3 -c from ros2cli.daemon.daemonize import main; main() --name ros2-daemon --ros-domain-id 43 --rmw-implementation rmw_fastrtps_cpp
+      1 ubuntu    20   0    1016    656    636 S   0.0   0.0   0:00.16 /sbin/docker-init -- /entrypoint.sh bash -c    cd ~/humanoid; source /opt/ros/jazzy/setup.bash; source install/setup.bash   export HUMANOID_FLAGS=$HOME/humanoid/rl_runs/live/dia+
+      7 ubuntu    20   0    4896   3708   3360 S   0.0   0.0   0:00.11 bash -c    cd ~/humanoid; source /opt/ros/jazzy/setup.bash; source install/setup.bash   export HUMANOID_FLAGS=$HOME/humanoid/rl_runs/live/diag/quiet1/flags.yaml   [ -n "" ] && e+
+     40 ubuntu    20   0  197896  41204  15972 S   0.0   0.5   0:01.57 /usr/bin/python3 /opt/ros/jazzy/bin/ros2 launch humanoid_bringup sim.launch.py mock:=true rl_live:=true teleop:=true bridge:=true full_body:=true brain:=false rviz:=false rl_pol+
+     63 ubuntu    20   0  802888  73308  35240 S   0.0   0.9   0:03.38 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_control/lib/humanoid_control/mode_manager_node --ros-args --params-file /tmp/launch_params_eyplk40o
+    357 ubuntu    20   0    9368   5492   3352 R   0.0   0.1   0:00.05 top -b -c -d 5 -n 6 -w 250
+    358 ubuntu    20   0    4896   2020   1680 S   0.0   0.0   0:00.00 bash -c    cd ~/humanoid; source /opt/ros/jazzy/setup.bash; source install/setup.bash   export HUMANOID_FLAGS=$HOME/humanoid/rl_runs/live/diag/quiet1/flags.yaml   [ -n "" ] && e+
+
+top - 06:02:58 up 16:16,  0 user,  load average: 3.36, 2.22, 2.98
+Tasks:  17 total,   4 running,  13 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 21.1 us,  2.9 sy,  8.2 ni, 61.9 id,  0.0 wa,  0.0 hi,  6.0 si,  0.0 st 
+MiB Mem :   7942.8 total,     85.9 free,   5725.5 used,   2348.8 buff/cache     
+MiB Swap:   8192.0 total,   7757.6 free,    434.4 used.   2217.2 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+     55 ubuntu    20   0 1963360  63696  34980 S  62.6   0.8   0:30.62 /opt/ros/jazzy/lib/controller_manager/ros2_control_node --ros-args --params-file /home/ubuntu/humanoid/install/humanoid_control/share/humanoid_control/config/controllers.yaml -r+
+     70 ubuntu    20   0  806836  78916  38100 S  62.0   1.0   0:24.83 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_teleop/lib/humanoid_teleop/teleop_node --ros-args --params-file /tmp/launch_params_f36k3mgo
+     66 ubuntu    20   0  809508  80020  37580 R  46.4   1.0   0:23.07 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_safety/lib/humanoid_safety/safety_node --ros-args --params-file /tmp/launch_params_i8r9231a
+    299 ubuntu    20   0  812772  83736  37224 S  29.6   1.0   0:12.07 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_rl/lib/humanoid_rl/stage2_policy_node --ros-args --params-file /tmp/launch_params_tfqrea24
+    364 ubuntu    20   0  885800  85064  36216 S  27.4   1.0   0:10.45 python3 scripts/rl_loop_probe.py rl_runs/live/diag/quiet1/result.json src/humanoid_rl/config/live_defaults_v4a.json
+    298 ubuntu    20   0  934400 181360  50024 S  23.0   2.2   0:11.91 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_rl/lib/humanoid_rl/mujoco_sim_node --ros-args --params-file /tmp/launch_params_amt1859z
+     53 ubuntu    20   0  613620  36448  26196 S  13.8   0.4   0:06.91 /opt/ros/jazzy/lib/robot_state_publisher/robot_state_publisher --ros-args --params-file /tmp/launch_params_63vvj5i7
+     75 ubuntu    20   0  807132  77956  36508 S  12.0   1.0   0:08.60 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_control/lib/humanoid_control/kinematic_base_node --ros-args --params-file /tmp/launch_params_hje30mgm
+    360 ubuntu    20   0   55508  34564  16420 R  10.4   0.4   0:03.47 python3 scripts/landmark_stream.py synth --seconds 60 --fps 30 --noise 0.0005
+     69 ubuntu    20   0  878624  75380  36132 R   5.0   0.9   0:04.84 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_teleop/lib/humanoid_teleop/landmark_bridge --ros-args --params-file /tmp/launch_params_ykbwodvr
+     63 ubuntu    20   0  802888  73308  35240 S   0.4   0.9   0:03.40 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_control/lib/humanoid_control/mode_manager_node --ros-args --params-file /tmp/launch_params_eyplk40o
+     40 ubuntu    20   0  197896  41204  15972 S   0.2   0.5   0:01.58 /usr/bin/python3 /opt/ros/jazzy/bin/ros2 launch humanoid_bringup sim.launch.py mock:=true rl_live:=true teleop:=true bridge:=true full_body:=true brain:=false rviz:=false rl_pol+
+    332 ubuntu    20   0  802836  73168  34928 S   0.2   0.9   0:00.96 /usr/bin/python3 -c from ros2cli.daemon.daemonize import main; main() --name ros2-daemon --ros-domain-id 43 --rmw-implementation rmw_fastrtps_cpp
+      1 ubuntu    20   0    1016    656    636 S   0.0   0.0   0:00.16 /sbin/docker-init -- /entrypoint.sh bash -c    cd ~/humanoid; source /opt/ros/jazzy/setup.bash; source install/setup.bash   export HUMANOID_FLAGS=$HOME/humanoid/rl_runs/live/dia+
+      7 ubuntu    20   0    4896   3708   3360 S   0.0   0.0   0:00.11 bash -c    cd ~/humanoid; source /opt/ros/jazzy/setup.bash; source install/setup.bash   export HUMANOID_FLAGS=$HOME/humanoid/rl_runs/live/diag/quiet1/flags.yaml   [ -n "" ] && e+
+    357 ubuntu    20   0    9368   5492   3352 R   0.0   0.1   0:00.05 top -b -c -d 5 -n 6 -w 250
+    358 ubuntu    20   0    4896   2020   1680 S   0.0   0.0   0:00.00 bash -c    cd ~/humanoid; source /opt/ros/jazzy/setup.bash; source install/setup.bash   export HUMANOID_FLAGS=$HOME/humanoid/rl_runs/live/diag/quiet1/flags.yaml   [ -n "" ] && e+
+
+top - 06:03:03 up 16:17,  0 user,  load average: 3.49, 2.27, 2.99
+Tasks:  17 total,   3 running,  14 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 26.5 us,  4.0 sy,  8.1 ni, 56.5 id,  0.0 wa,  0.0 hi,  4.9 si,  0.0 st 
+MiB Mem :   7942.8 total,    101.9 free,   5709.4 used,   2348.8 buff/cache     
+MiB Swap:   8192.0 total,   7757.6 free,    434.4 used.   2233.3 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+     70 ubuntu    20   0  806836  78916  38100 R  82.6   1.0   0:28.97 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_teleop/lib/humanoid_teleop/teleop_node --ros-args --params-file /tmp/launch_params_f36k3mgo
+     55 ubuntu    20   0 1963360  63700  34980 S  70.1   0.8   0:34.13 /opt/ros/jazzy/lib/controller_manager/ros2_control_node --ros-args --params-file /home/ubuntu/humanoid/install/humanoid_control/share/humanoid_control/config/controllers.yaml -r+
+     66 ubuntu    20   0  809508  80020  37580 R  56.1   1.0   0:25.88 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_safety/lib/humanoid_safety/safety_node --ros-args --params-file /tmp/launch_params_i8r9231a
+    299 ubuntu    20   0  812772  83736  37224 S  35.9   1.0   0:13.87 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_rl/lib/humanoid_rl/stage2_policy_node --ros-args --params-file /tmp/launch_params_tfqrea24
+    364 ubuntu    20   0  886824  86524  36216 S  32.9   1.1   0:12.10 python3 scripts/rl_loop_probe.py rl_runs/live/diag/quiet1/result.json src/humanoid_rl/config/live_defaults_v4a.json
+    298 ubuntu    20   0  934400 181360  50024 S  27.3   2.2   0:13.28 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_rl/lib/humanoid_rl/mujoco_sim_node --ros-args --params-file /tmp/launch_params_amt1859z
+     53 ubuntu    20   0  613620  36448  26196 S  14.8   0.4   0:07.65 /opt/ros/jazzy/lib/robot_state_publisher/robot_state_publisher --ros-args --params-file /tmp/launch_params_63vvj5i7
+     75 ubuntu    20   0  807132  77956  36508 S  14.2   1.0   0:09.31 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_control/lib/humanoid_control/kinematic_base_node --ros-args --params-file /tmp/launch_params_hje30mgm
+    360 ubuntu    20   0   55508  34564  16420 S  12.2   0.4   0:04.08 python3 scripts/landmark_stream.py synth --seconds 60 --fps 30 --noise 0.0005
+     69 ubuntu    20   0  878624  75400  36132 S   6.0   0.9   0:05.14 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_teleop/lib/humanoid_teleop/landmark_bridge --ros-args --params-file /tmp/launch_params_ykbwodvr
+    332 ubuntu    20   0  802836  73168  34928 S   0.4   0.9   0:00.98 /usr/bin/python3 -c from ros2cli.daemon.daemonize import main; main() --name ros2-daemon --ros-domain-id 43 --rmw-implementation rmw_fastrtps_cpp
+     40 ubuntu    20   0  197896  41204  15972 S   0.2   0.5   0:01.59 /usr/bin/python3 /opt/ros/jazzy/bin/ros2 launch humanoid_bringup sim.launch.py mock:=true rl_live:=true teleop:=true bridge:=true full_body:=true brain:=false rviz:=false rl_pol+
+      1 ubuntu    20   0    1016    656    636 S   0.0   0.0   0:00.16 /sbin/docker-init -- /entrypoint.sh bash -c    cd ~/humanoid; source /opt/ros/jazzy/setup.bash; source install/setup.bash   export HUMANOID_FLAGS=$HOME/humanoid/rl_runs/live/dia+
+      7 ubuntu    20   0    4896   3708   3360 S   0.0   0.0   0:00.11 bash -c    cd ~/humanoid; source /opt/ros/jazzy/setup.bash; source install/setup.bash   export HUMANOID_FLAGS=$HOME/humanoid/rl_runs/live/diag/quiet1/flags.yaml   [ -n "" ] && e+
+     63 ubuntu    20   0  802888  73308  35240 S   0.0   0.9   0:03.40 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_control/lib/humanoid_control/mode_manager_node --ros-args --params-file /tmp/launch_params_eyplk40o
+    357 ubuntu    20   0    9368   5492   3352 R   0.0   0.1   0:00.05 top -b -c -d 5 -n 6 -w 250
+    358 ubuntu    20   0    4896   2020   1680 S   0.0   0.0   0:00.00 bash -c    cd ~/humanoid; source /opt/ros/jazzy/setup.bash; source install/setup.bash   export HUMANOID_FLAGS=$HOME/humanoid/rl_runs/live/diag/quiet1/flags.yaml   [ -n "" ] && e+

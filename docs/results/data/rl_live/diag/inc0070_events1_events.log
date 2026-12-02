@@ -1,0 +1,7 @@
+[safety_node-8] [INFO] [1796191476.593266691] [safety_node]: EventsExecutor (experimental)
+[stage2_policy_node-13] [WARN] [1796191495.097575788] [stage2_policy]: sim state gap 346 ms
+[mujoco_sim_node-12] [WARN] [1796191495.098879599] [mujoco_sim]: sim tick gap 329 ms
+[mujoco_sim_node-12] [INFO] [1796191495.253864837] [mujoco_sim]: first actuator command: physics running
+[safety_node-8] [WARN] [1796191495.417115105] [safety_node]: RL gate FALLBACK #1: no fresh stand target for 0.10 s -> PD hold at the last command (last target 123 ms ago; watchdog gap 20 ms)
+[stage2_policy_node-13] [WARN] [1796191495.645594905] [stage2_policy]: sim state gap 353 ms
+[mujoco_sim_node-12] [WARN] [1796191495.645832204] [mujoco_sim]: sim tick gap 337 ms

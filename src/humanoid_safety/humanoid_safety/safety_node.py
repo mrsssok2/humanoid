@@ -583,7 +583,14 @@ def main():
         node.create_timer(10.0, dump, clock=Clock(clock_type=ClockType.STEADY_TIME))
         prof.enable()
     try:
-        rclpy.spin(node)
+        if os.environ.get("HUMANOID_EVENTS_EXECUTOR") == "1":      # diagnostics (INC-0070): rclpy's experimental executor
+            from rclpy.experimental import EventsExecutor
+            ex = EventsExecutor()
+            ex.add_node(node)
+            node.get_logger().info("EventsExecutor (experimental)")
+            ex.spin()
+        else:
+            rclpy.spin(node)
     except KeyboardInterrupt:
         pass
     node.destroy_node()

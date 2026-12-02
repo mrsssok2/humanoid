@@ -30,6 +30,7 @@ trap 'cleanup; exit 130' INT TERM
 setsid timeout --kill-after=10 300 docker compose run --rm -T --name "$NAME" mock bash -c "
   cd ~/humanoid; source /opt/ros/jazzy/setup.bash; source install/setup.bash
   export HUMANOID_FLAGS=\$HOME/humanoid/$FLAGS
+  [ -n \"${EVENTS:-}\" ] && export HUMANOID_EVENTS_EXECUTOR=1
   [ -n \"${PROFILE:-}\" ] && export HUMANOID_PROFILE_OUT=\$HOME/humanoid/$OUT/safety.prof
   FE=\$( [ -n \"${FRONTEND:-}\" ] && echo true || echo false )
   ros2 launch humanoid_bringup sim.launch.py mock:=true rl_live:=true teleop:=\$FE bridge:=\$FE full_body:=\$FE brain:=false rviz:=false \
