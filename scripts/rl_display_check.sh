@@ -10,6 +10,10 @@ cd "$(dirname "$0")/.."
 MODE=gazebo; POLICY=${1:?usage: rl_display_check.sh POLICY_JSON}; SVC=sim
 NAME=humanoid_rl_display_check
 OUT=docs/results/data/rl_live/display
+# REPLAY=stream.npz (DIAGNOSTIC): no policy / MuJoCo node; the probe replays a recorded MuJoCo state stream
+# (scripts/rl_record_stream.py) into the safety node's display path, to see whether the display path alone loads Gazebo.
+RL_SIM=true; PROBE_ARGS=""; LOCK_NAME=humanoid:rl_display_check
+if [ -n "${REPLAY:-}" ]; then RL_SIM=false; PROBE_ARGS=$REPLAY; OUT=docs/results/data/rl_live/display_replay; LOCK_NAME=humanoid:rl_display_replay; fi
 RUN_TIMEOUT=${RUN_TIMEOUT:-900}
 mkdir -p "$OUT"
 FLAGS=$OUT/flags.yaml
@@ -47,7 +51,7 @@ if [ "$MODE" = gazebo ]; then
     [ $LOCK_T -gt 0 ] || { echo "not started: too late for DEADLINE $DEADLINE (needs ${RUN_TIMEOUT}s)"; exit 1; }
   fi
   echo "== waiting for the shared GPU lock (max ${LOCK_T}s; 0 = forever): $(gpu_lock_status)"
-  gpu_lock_acquire "humanoid:rl_display_check" "$LOCK_T" || { echo "not started: GPU lock busy"; exit 1; }
+  gpu_lock_acquire "$LOCK_NAME" "$LOCK_T" || { echo "not started: GPU lock busy"; exit 1; }
   if [ -n "$(timeout 5 docker ps -q)" ]; then
     echo "note: other containers running while we hold the lock: $(timeout 5 docker ps --format '{{.Names}}' | tr '\n' ' ')"
   fi
@@ -58,12 +62,12 @@ echo "== $MODE run (timeout ${RUN_TIMEOUT}s) -> $OUT"
 setsid timeout --kill-after=10 "$RUN_TIMEOUT" docker compose run --rm -T --name "$NAME" "$SVC" bash -c "
   cd ~/humanoid; source /opt/ros/jazzy/setup.bash; source install/setup.bash
   export HUMANOID_FLAGS=\$HOME/humanoid/$FLAGS
-  ros2 launch humanoid_bringup sim.launch.py gui:=false mock:=false rl_live:=true teleop:=false bridge:=false brain:=false rl_policy:=$POLICY flags_file:=\$HUMANOID_FLAGS \
+  ros2 launch humanoid_bringup sim.launch.py gui:=false mock:=false rl_live:=true rl_sim:=$RL_SIM teleop:=false bridge:=false brain:=false rl_policy:=$POLICY flags_file:=\$HUMANOID_FLAGS \
     > $OUT/launch.log 2>&1 &
   for i in \$(seq 1 90); do timeout 3 ros2 topic echo --once /joint_states >/dev/null 2>&1 && break; sleep 2; done
   sleep 5
   ros2 control list_controllers > $OUT/controllers.txt 2>&1
-  python3 scripts/rl_display_probe.py $OUT/result.json; rc=\$?
+  python3 scripts/rl_display_probe.py $OUT/result.json $PROBE_ARGS; rc=\$?
   kill -INT %1 2>/dev/null; sleep 3; exit \$rc" > "$OUT/console.log" 2>&1 < /dev/null &
 PID=$!
 wait $PID; rc=$?

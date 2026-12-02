@@ -13,6 +13,7 @@ Session (wall clock): mode camera; 10 s no operator (stand); 20 s synthetic oper
 constant base pose); stop; 10 s.  python3 scripts/rl_loop_probe.py OUT.json DEFAULTS_JSON"""
 import json
 import math
+import os
 import sys
 import threading
 import time
@@ -152,7 +153,8 @@ def main():
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(res, indent=1, default=float))
     print(json.dumps({k: res[k] for k in ("rate_hz", "hops", "e2e_ticks", "policy_status")}, indent=1, default=float))
-    rclpy.try_shutdown()
+    sys.stdout.flush()
+    os._exit(0)              # the spin thread is a daemon: skip rclpy teardown (it aborts on exit)
 
 
 if __name__ == "__main__":

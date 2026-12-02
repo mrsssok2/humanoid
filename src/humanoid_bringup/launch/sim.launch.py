@@ -93,7 +93,7 @@ def _setup(context):
     if kwalk:
         acts.append(Node(package="humanoid_control", executable="kinematic_base_node", output="screen",
                          parameters=[{**p, "gazebo": not mock, "world": "kinematic_walk", "pose_mode": full or rl}]))
-    if rl:          # the RL loop runs on the WALL clock; Gazebo only displays and never paces it (INC-0068)
+    if rl and lc("rl_sim") == "true":          # the RL loop runs on the WALL clock; Gazebo only displays and never paces it (INC-0068)
         acts.append(Node(package="humanoid_rl", executable="mujoco_sim_node", output="screen",
                          parameters=[{"use_sim_time": False, "model_mjb": lc("rl_model"), "ctrl_dt": 0.02}]))
         acts.append(Node(package="humanoid_rl", executable="stage2_policy_node", output="screen",
@@ -128,6 +128,8 @@ def generate_launch_description():
         DeclareLaunchArgument("rl_live", default_value="false",
                               description="Gazebo integration version A: MuJoCo sim node + stage-2 policy node, Gazebo renders "
                                           "the measured MuJoCo state (needs flag rl_stage2_live + camera_walk_kinematic)"),
+        DeclareLaunchArgument("rl_sim", default_value="true",
+                              description="false: no MuJoCo sim / policy node (display-only diagnostic: a replayed stream)"),
         DeclareLaunchArgument("rl_model", default_value="rl_runs/live/g1_v4a.mjb", description="scripts/gen_live_sim_model.py output"),
         DeclareLaunchArgument("rl_policy", default_value="", description="stage-2 policy.json (version A)"),
         DeclareLaunchArgument("rl_defaults", default_value="src/humanoid_rl/config/live_defaults_v4a.json",

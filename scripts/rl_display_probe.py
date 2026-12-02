@@ -97,11 +97,39 @@ class Probe(Node):
         self.p_base.publish(ps)
 
 
+def replay(node, path):
+    """DIAGNOSTIC (REPLAY=... in rl_display_check.sh): publish a recorded MuJoCo state stream (scripts/rl_record_stream.py)
+    as the sim node would, at 50 Hz wall, last frame held; no policy / sim node runs."""
+    import numpy as np
+    d = np.load(path)
+    names = [str(x) for x in d["names"]]
+    pj = node.create_publisher(JointState, RL_SIM_JOINTS, 5)
+    po = node.create_publisher(Odometry, RL_SIM_ODOM, 5)
+    i, n, t_next = 0, len(d["t"]), time.time()
+    while True:
+        k = min(i, n - 1)
+        js = JointState(name=names, position=[float(x) for x in d["q"][k]], velocity=[float(x) for x in d["qd"][k]])
+        js.header.stamp = node.get_clock().now().to_msg()
+        pj.publish(js)
+        od = Odometry()
+        od.header.stamp, od.header.frame_id, od.child_frame_id = js.header.stamp, "world", "pelvis"
+        p, q = d["pos"][k], d["quat"][k]
+        od.pose.pose.position.x, od.pose.pose.position.y, od.pose.pose.position.z = (float(v) for v in p)
+        o = od.pose.pose.orientation
+        o.w, o.x, o.y, o.z = (float(v) for v in q)
+        po.publish(od)
+        i += 1
+        t_next += 0.02
+        time.sleep(max(0.0, t_next - time.time()))
+
+
 def main():
     out = Path(sys.argv[1])
     rclpy.init()
     n = Probe()
     threading.Thread(target=rclpy.spin, args=(n,), daemon=True).start()
+    if len(sys.argv) > 2:
+        threading.Thread(target=replay, args=(n, sys.argv[2]), daemon=True).start()
     log = []
     end = time.time() + 60
     while time.time() < end and not (n.mj_js and n.gz_js and n.gz_pose):
