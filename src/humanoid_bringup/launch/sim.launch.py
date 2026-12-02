@@ -93,11 +93,12 @@ def _setup(context):
     if kwalk:
         acts.append(Node(package="humanoid_control", executable="kinematic_base_node", output="screen",
                          parameters=[{**p, "gazebo": not mock, "world": "kinematic_walk", "pose_mode": full or rl}]))
-    if rl:                                          # same clock as the safety node (its gate compares target stamps)
+    if rl:          # the RL loop runs on the WALL clock; Gazebo only displays and never paces it (INC-0068)
         acts.append(Node(package="humanoid_rl", executable="mujoco_sim_node", output="screen",
-                         parameters=[{**p, "model_mjb": lc("rl_model"), "ctrl_dt": 0.02}]))
+                         parameters=[{"use_sim_time": False, "model_mjb": lc("rl_model"), "ctrl_dt": 0.02}]))
         acts.append(Node(package="humanoid_rl", executable="stage2_policy_node", output="screen",
-                         parameters=[{**p, "policy_json": lc("rl_policy"), "defaults_json": lc("rl_defaults")}]))
+                         parameters=[{"use_sim_time": False, "policy_json": lc("rl_policy"),
+                                      "defaults_json": lc("rl_defaults")}]))
     if legs and not full and not rl:
         acts.append(Node(package="humanoid_control", executable="gait_node", output="screen", parameters=[p]))
     if lc("rviz") == "true":

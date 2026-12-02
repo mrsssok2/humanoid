@@ -1,5 +1,6 @@
-"""Stage-2 policy node (version A; flag rl_stage2_live, default off). NOT RUN YET (needs the GPU lock for the MuJoCo sim
-node + Gazebo display).
+"""Stage-2 policy node (version A; flag rl_stage2_live, default off). WALL clock, event-driven: one policy step per sim
+state (on RL_SIM_ODOM, the last of the sim's three messages per step), no timer (INC-0068). Tracks the operator only in
+camera mode; otherwise (and after a stop) it stands - the gate lets only fresh "stand" targets through then (INC-0067).
 
   in : RL_SIM_JOINTS (JointState, stock G1 29 joints), RL_SIM_IMU (Imu: pelvis gyro + orientation), RL_SIM_ODOM
        (Odometry: pelvis height, body-frame linear velocity) - the MEASURED state from the MuJoCo sim node
@@ -50,6 +51,7 @@ class Stage2PolicyNode(Node):
         self.op, self.op_t = {}, None
         self.base, self.base_prev, self.z_first = None, None, None
         self.stop = False
+        self.mode = None
         self.pub = self.create_publisher(JointState, T.RL_TARGET, 5)
         self.status = self.create_publisher(String, T.RL_STATUS, 5)
         self.create_subscription(JointState, T.RL_SIM_JOINTS, self._on_js, 5)
@@ -60,7 +62,6 @@ class Stage2PolicyNode(Node):
         self.create_subscription(PoseStamped, "/humanoid/base/pose_request", self._on_base, 5)
         self.create_subscription(Empty, "/humanoid/stop", self._on_stop, 10)
         self.create_subscription(String, "/humanoid/mode", self._on_mode, LATCHED)
-        self.create_timer(1.0 / self.rate, self._tick)
 
     def _now(self):
         return self.get_clock().now().nanoseconds * 1e-9
@@ -78,6 +79,7 @@ class Stage2PolicyNode(Node):
     def _on_odom(self, m):
         v = m.twist.twist.linear
         self.linvel, self.z = np.array([v.x, v.y, v.z]), m.pose.pose.position.z
+        self._tick()            # event-driven: odom is the last of the sim's three state messages per step (INC-0068)
 
     def _on_op(self, m):
         self.op.update({n: float(p) for n, p in zip(m.name, m.position)})
@@ -93,11 +95,14 @@ class Stage2PolicyNode(Node):
     def _on_stop(self, _):
         self.stop = True
 
-    def _on_mode(self, _):
+    def _on_mode(self, m):
+        self.mode = m.data
         if self.loop.stopped:
             self.loop.clear_stop()
 
     def _reference(self, now):
+        if self.mode != "camera":                    # the operator is tracked only in camera mode; else the policy stands
+            return None
         if self.op_t is None or now - self.op_t > self.stale or self.base is None or self.base_prev is None:
             return None
         q, _neck = split_g1plus(self.op, self.default, self.lo, self.hi)    # neck: kinematic display path, not here

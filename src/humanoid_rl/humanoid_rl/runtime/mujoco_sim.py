@@ -87,3 +87,32 @@ class MujocoSim:
                         gyro=d.sensordata[self._gyr].copy(), gravity=R.T @ DOWN, quat=quat_from_mat(R),
                         pelvis_z=float(d.xpos[self._root][2]), t=float(d.time),
                         xy=d.qpos[:2].copy())
+
+
+class SimDriver:
+    """Free-running sim at the control rate with the latest command (version A live loop, INC-0067): no physics before
+    the first accepted command (the G1 falls on a PD hold), then each tick() steps with the last command held."""
+
+    def __init__(self, sim, names):
+        self.sim = sim
+        self.idx = {n: i for i, n in enumerate(names)}
+        self.u = np.asarray(sim.data.ctrl, float).copy()
+        self.started = False
+        self.n_bad = 0
+
+    def command(self, names, positions) -> bool:
+        u = self.u.copy()
+        for n, p in zip(names, positions):
+            if n in self.idx:
+                u[self.idx[n]] = p
+        if not np.all(np.isfinite(u)):
+            self.n_bad += 1
+            return False
+        self.u, self.started = u, True
+        return True
+
+    def tick(self) -> bool:
+        if not self.started:
+            return False
+        self.sim.step(self.u)
+        return True

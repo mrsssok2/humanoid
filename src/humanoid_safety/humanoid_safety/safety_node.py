@@ -133,7 +133,7 @@ class SafetyNode(Node):
             self.get_logger().info("base pose gate on (full-body emulator v2, KINEMATIC)")
         self.rl = bool(fl.get("rl_stage2_live", False))           # Gazebo integration version A
         self.rl_target, self.rl_target_t, self.rl_mode, self.rl_measured = None, None, "track", {}
-        self.rl_fallen, self.rl_counts = False, Counter()
+        self.rl_fallen, self.rl_counts, self.rl_last_step = False, Counter(), 0.0
         if self.rl:
             from humanoid_common.joints import LEG_JOINTS
             from humanoid_common.kinematics import URDFModel
@@ -309,11 +309,31 @@ class SafetyNode(Node):
         self._publish_base((0.0, 0.0, 0.0))
 
     # ------------------------------------------------------------------ RL policy (flag rl_stage2_live)
+    def _rl_now(self):
+        """The RL loop's clock: monotonic WALL time (the MuJoCo + policy nodes run on the wall clock; Gazebo is display
+        only and must not pace the loop, INC-0068)."""
+        return time.monotonic()
+
     def _on_rl_target(self, m):
-        st = m.header.stamp.sec + m.header.stamp.nanosec * 1e-9
+        """Event-driven: gate each target as it arrives (no timer phase between policy and sim, INC-0068)."""
         self.rl_target = {n: float(p) for n, p in zip(m.name, m.position)}
-        self.rl_target_t = st if st > 0 else self._now()
+        self.rl_target_t = self._rl_now()                       # receive time on our own clock
         self.rl_mode = m.header.frame_id or "track"
+        self._rl_gate_step()
+
+    def _rl_gate_step(self, stop=False):
+        if len(self.rl_measured) < len(self.rl_names):
+            return
+        now = self._rl_now()
+        out = self.rl_gate.step(self.rl_target, self.rl_target_t, self.rl_mode, now, self.rl_measured,
+                                self.mode == "camera", stop, self.rl_fallen or self.rl_mode == "off")
+        self.rl_counts[out.status] += 1
+        self.rl_last_step = now
+        if not self.rl_gate.engaged:       # nothing reaches the sim before the policy's first passed target (INC-0067)
+            return
+        msg = JointState(name=list(self.rl_names), position=[out.q[n] for n in self.rl_names])
+        msg.header.stamp = self.get_clock().now().to_msg()
+        self.rl_pub.publish(msg)
 
     def _on_rl_status(self, m):
         try:
@@ -354,19 +374,17 @@ class SafetyNode(Node):
 
     def _rl_tick(self, now, d):
         self._rl_display_tick(now, d)
-        if len(self.rl_measured) < len(self.rl_names):
-            return
-        out = self.rl_gate.step(self.rl_target, self.rl_target_t, self.rl_mode, now, self.rl_measured,
-                                self.mode == "camera", d.stop, self.rl_fallen)
-        self.rl_counts[out.status] += 1
-        msg = JointState(name=list(self.rl_names), position=[out.q[n] for n in self.rl_names])
-        msg.header.stamp = self.get_clock().now().to_msg()
-        self.rl_pub.publish(msg)
+        if d.stop:                                             # latched already in _on_stop; re-latching is harmless
+            self._rl_gate_step(stop=True)
+        elif self._rl_now() - self.rl_last_step > 1.5 / self.get_parameter("rate_hz").value:
+            self._rl_gate_step()                               # no target lately: the gate's stale / hold path
 
     def _on_stop(self, _):
         """Acts at once (no waiting for the tick) AND marks the tick, so nothing else in it can undo the stop."""
         self.inbox.push_stop()
         self._apply_stop()
+        if self.rl:                                   # latch the RL gate's stop at once (stop always wins)
+            self._rl_gate_step(stop=True)
 
     # ------------------------------------------------------------------ applied from the tick
     def _apply_stop(self):
