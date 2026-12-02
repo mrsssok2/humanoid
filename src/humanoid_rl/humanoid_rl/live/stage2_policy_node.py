@@ -11,6 +11,7 @@ camera mode; otherwise (and after a stop) it stands - the gate lets only fresh "
        never to an actuator; RL_STATUS (String, JSON)
 Cores: humanoid_rl.runtime.{live_obs, live_reference, stage2_policy} (host-tested)."""
 import json
+import time
 
 import numpy as np
 import rclpy
@@ -61,6 +62,7 @@ class Stage2PolicyNode(Node):
         self.create_subscription(JointState, "/humanoid/legs/target", self._on_op, 5)
         self.create_subscription(PoseStamped, "/humanoid/base/pose_request", self._on_base, 5)
         self.raw_xy, self.raw_t, self.period = None, None, 1.0 / self.rate
+        self.t_odom = None
         self.walk_xy_on = enabled("rl_live_walk_xy")
         if self.walk_xy_on:          # operator walking xy from the raw foot-lock base (default off)
             self.create_subscription(PoseStamped, "/humanoid/base/raw", self._on_raw, 5)
@@ -83,6 +85,10 @@ class Stage2PolicyNode(Node):
     def _on_odom(self, m):
         v = m.twist.twist.linear
         self.linvel, self.z = np.array([v.x, v.y, v.z]), m.pose.pose.position.z
+        t = time.monotonic()
+        if self.t_odom is not None and t - self.t_odom > 3 * self.period:            # diagnostics: loop gaps
+            self.get_logger().warn(f"sim state gap {(t - self.t_odom) * 1e3:.0f} ms")
+        self.t_odom = t
         self._tick()            # event-driven: odom is the last of the sim's three state messages per step (INC-0068)
 
     def _on_op(self, m):

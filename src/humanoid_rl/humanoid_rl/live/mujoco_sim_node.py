@@ -11,6 +11,8 @@ G1TrackEnv v4a incl. wrist kp 20). Gazebo only displays (forwarded by the safety
 Core: humanoid_rl.runtime.mujoco_sim (host-tested)."""
 from __future__ import annotations
 
+import time
+
 import rclpy
 from nav_msgs.msg import Odometry
 from rclpy.node import Node
@@ -34,6 +36,7 @@ class MujocoSimNode(Node):
             raise SystemExit("model actuator order differs from STOCK_G1_JOINTS")
         self.sim.reset()
         self.drv = SimDriver(self.sim, names)
+        self.t_last = None
         self.js = self.create_publisher(JointState, T.RL_SIM_JOINTS, 5)
         self.imu = self.create_publisher(Imu, T.RL_SIM_IMU, 5)
         self.odom = self.create_publisher(Odometry, T.RL_SIM_ODOM, 5)
@@ -49,6 +52,10 @@ class MujocoSimNode(Node):
             self.get_logger().info("first actuator command: physics running")
 
     def _tick(self):
+        t = time.monotonic()
+        if self.t_last is not None and t - self.t_last > 3 * self.sim.ctrl_dt:      # diagnostics: loop gaps
+            self.get_logger().warn(f"sim tick gap {(t - self.t_last) * 1e3:.0f} ms")
+        self.t_last = t
         self.drv.tick()
         self._publish()
 

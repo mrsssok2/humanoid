@@ -32,6 +32,7 @@ Cores (host-tested): humanoid_safety.{arbiter, config, trajectory_filter, stream
 """
 import json
 import math
+import os
 import time
 from collections import Counter, deque
 
@@ -90,7 +91,12 @@ class SafetyNode(Node):
         self.pub = self.create_publisher(JointTrajectory, g("controller_topic"), 10)
         self.ev = self.create_publisher(String, "/humanoid/safety/events", 20)
         self.stats = self.create_publisher(String, "/humanoid/safety/stream_stats", 5)
-        self.create_subscription(JointState, "/joint_states", self._on_js, 20)
+        from humanoid_common.flags import load_flags
+        # version A: the RL gate + display use the MuJoCo state; Gazebo's /joint_states (~190-390 / s) is not needed
+        # and its wakeups starved the node (INC-0070)
+        self.rl = bool(load_flags().get("rl_stage2_live", False))
+        if not self.rl:
+            self.create_subscription(JointState, "/joint_states", self._on_js, 20)
         self.create_subscription(JointState, "/humanoid/teleop/target", self._on_target, 5)
         self.create_subscription(JointTrajectory, "/humanoid/cmd/brain", self._on_brain, 5)
         self.create_subscription(String, "/humanoid/mode", self._on_mode, LATCHED)
@@ -114,7 +120,8 @@ class SafetyNode(Node):
             self.leg_names = LEG_JOINTS
             self.leg_gate = LegGate(scfg, leg_limits(scfg, URDFModel(G1PL_URDF)), g("rate_hz"))
             self.leg_pub = self.create_publisher(JointTrajectory, "/leg_trajectory_controller/joint_trajectory", 10)
-            self.create_subscription(JointState, "/humanoid/legs/target", self._on_legs, 5)
+            if not self.rl:                                   # unused in RL mode (INC-0070)
+                self.create_subscription(JointState, "/humanoid/legs/target", self._on_legs, 5)
             self.get_logger().info("leg gate on (KINEMATIC leg animation)")
         self.full = bool(fl.get("camera_full_body", False))
         self.fb_task = None                                   # running full-body teach clip (legs / base parts)
@@ -130,11 +137,12 @@ class SafetyNode(Node):
             from humanoid_common.foot_lock import FootLock, load_foot_lock_config
             self.footlock = FootLock(load_foot_lock_config())     # on the MEASURED legs: feet stay planted
             self.pose_pub = self.create_publisher(PoseStamped, "/humanoid/base/pose_cmd", 10)
-            self.create_subscription(PoseStamped, "/humanoid/base/pose_request", self._on_pose_req, 10)
+            if not self.rl:                                   # unused in RL mode (INC-0070)
+                self.create_subscription(PoseStamped, "/humanoid/base/pose_request", self._on_pose_req, 10)
             self.get_logger().info("base pose gate on (full-body emulator v2, KINEMATIC)")
-        self.rl = bool(fl.get("rl_stage2_live", False))           # Gazebo integration version A
         self.rl_target, self.rl_target_t, self.rl_mode, self.rl_measured = None, None, "track", {}
         self.rl_fallen, self.rl_counts, self.rl_last_step = False, Counter(), 0.0
+        self.rl_wd_t, self.rl_wd_gap = time.monotonic(), 0.0
         if self.rl:
             from humanoid_common.joints import LEG_JOINTS
             from humanoid_common.kinematics import URDFModel
@@ -334,8 +342,10 @@ class SafetyNode(Node):
                                 self.mode == "camera", stop, self.rl_fallen or self.rl_mode == "off")
         self.rl_counts[out.status] += 1
         if self.rl_gate.fallback_events != nfb:
+            age = float("nan") if self.rl_target_t is None else now - self.rl_target_t
             self.get_logger().warn(f"RL gate FALLBACK #{self.rl_gate.fallback_events}: no fresh stand target for "
-                                   f"{self.get_parameter('rl_stand_fresh_s').value:.2f} s -> PD hold at the last command")
+                                   f"{self.get_parameter('rl_stand_fresh_s').value:.2f} s -> PD hold at the last command "
+                                   f"(last target {age * 1e3:.0f} ms ago; watchdog gap {self.rl_wd_gap * 1e3:.0f} ms)")
         self.rl_last_step = now
         if not self.rl_gate.engaged:       # nothing reaches the sim before the policy's first passed target (INC-0067)
             return
@@ -387,6 +397,8 @@ class SafetyNode(Node):
 
     def _rl_watchdog(self):
         """No target lately (wall clock): step the gate so its stale / fallback path acts within stand_fresh_s."""
+        t = self._rl_now()
+        self.rl_wd_gap, self.rl_wd_t = t - self.rl_wd_t, t        # > 1 period: this node itself was stalled
         if self._rl_now() - self.rl_last_step > 1.5 / self.get_parameter("rate_hz").value:
             self._rl_gate_step()
 
@@ -400,6 +412,12 @@ class SafetyNode(Node):
     # ------------------------------------------------------------------ applied from the tick
     def _apply_stop(self):
         self._publish_base_zero()
+        if self.rl:            # version A: the RL display path handles the stop (MuJoCo state forwarded, neck held)
+            self.stopped = True
+            self.target, self.target_t = None, None
+            self._cancel_task("stopped")
+            self.get_logger().warn("STOP: RL gate latched; the policy stands (display keeps the MuJoCo state)")
+            return
         self._hold_base_pose()
         self._hold_legs()
         self.stopped = True
@@ -554,6 +572,16 @@ class SafetyNode(Node):
 def main():
     rclpy.init()
     node = SafetyNode()
+    out = os.environ.get("HUMANOID_PROFILE_OUT")        # diagnostics: cProfile, dumped every 10 s
+    if out:
+        import cProfile
+        prof = cProfile.Profile()
+
+        def dump():
+            prof.dump_stats(out)
+            prof.enable()
+        node.create_timer(10.0, dump, clock=Clock(clock_type=ClockType.STEADY_TIME))
+        prof.enable()
     try:
         rclpy.spin(node)
     except KeyboardInterrupt:

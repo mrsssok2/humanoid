@@ -95,11 +95,19 @@ def _setup(context):
         acts.append(Node(package="humanoid_control", executable="kinematic_base_node", output="screen",
                          parameters=[{**p, "gazebo": not mock, "world": "kinematic_walk", "pose_mode": full or rl}]))
     if rl and lc("rl_sim") == "true":          # the RL loop runs on the WALL clock; Gazebo only displays and never paces it (INC-0068)
-        acts.append(Node(package="humanoid_rl", executable="mujoco_sim_node", output="screen",
-                         parameters=[{"use_sim_time": False, "model_mjb": lc("rl_model"), "ctrl_dt": 0.02}]))
-        acts.append(Node(package="humanoid_rl", executable="stage2_policy_node", output="screen",
-                         parameters=[{"use_sim_time": False, "policy_json": lc("rl_policy"),
-                                      "defaults_json": lc("rl_defaults")}]))
+        # ... and starts only once EVERY controller spawner has exited: pauses fell in the start-up window (INC-0070)
+        rl_nodes = [
+            Node(package="humanoid_rl", executable="mujoco_sim_node", output="screen",
+                 parameters=[{"use_sim_time": False, "model_mjb": lc("rl_model"), "ctrl_dt": 0.02}]),
+            Node(package="humanoid_rl", executable="stage2_policy_node", output="screen",
+                 parameters=[{"use_sim_time": False, "policy_json": lc("rl_policy"), "defaults_json": lc("rl_defaults")}])]
+        exited = set()
+
+        def _after_spawners(event, _context):
+            exited.add(event.pid)
+            return rl_nodes if len(exited) == len(spawners) else []
+        for s in spawners:
+            acts.append(RegisterEventHandler(OnProcessExit(target_action=s, on_exit=_after_spawners)))
     if legs and not full and not rl:
         acts.append(Node(package="humanoid_control", executable="gait_node", output="screen", parameters=[p]))
     if lc("rviz") == "true":

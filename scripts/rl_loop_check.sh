@@ -3,6 +3,7 @@
 # (sim.launch.py mock:=true rl_live:=true: ros2_control mock hardware, every node on the WALL clock). No GPU, no lock
 # (short CPU run, ~2 min). Writes OUT/{launch.log,console.log,top.log,result.json} (default rl_runs/live/diag/ros_loop).
 #   scripts/rl_loop_check.sh POLICY_JSON [OUT]
+# PROFILE=1: the safety node profiles itself (cProfile, env HUMANOID_PROFILE_OUT) -> OUT/safety.prof.
 # WALK_XY=1: flag rl_live_walk_xy on (policy xy from /humanoid/base/raw).
 # FRONTEND=1: the operator is the SYNTHETIC landmark stream (scripts/landmark_stream.py synth, UDP 9871) through the
 #   landmark bridge -> teleop (camera_full_body) -> policy; tests the front end without a webcam (not MediaPipe).
@@ -29,13 +30,14 @@ trap 'cleanup; exit 130' INT TERM
 setsid timeout --kill-after=10 300 docker compose run --rm -T --name "$NAME" mock bash -c "
   cd ~/humanoid; source /opt/ros/jazzy/setup.bash; source install/setup.bash
   export HUMANOID_FLAGS=\$HOME/humanoid/$FLAGS
+  [ -n \"${PROFILE:-}\" ] && export HUMANOID_PROFILE_OUT=\$HOME/humanoid/$OUT/safety.prof
   FE=\$( [ -n \"${FRONTEND:-}\" ] && echo true || echo false )
   ros2 launch humanoid_bringup sim.launch.py mock:=true rl_live:=true teleop:=\$FE bridge:=\$FE full_body:=\$FE brain:=false rviz:=false \
     rl_policy:=$POLICY flags_file:=\$HUMANOID_FLAGS > $OUT/launch.log 2>&1 &
   for i in \$(seq 1 60); do timeout 3 ros2 topic echo --once /humanoid/rl/sim/joint_states >/dev/null 2>&1 && break; sleep 2; done
   (sleep 15; top -b -c -d 5 -n 6 -w 250) > $OUT/top.log 2>&1 &
   [ -n \"${FRONTEND:-}\" ] && (sleep 5; python3 scripts/landmark_stream.py synth --seconds 60 --fps 30 --noise 0.0005) > $OUT/synth.log 2>&1 &
-  RL_PROBE_FRONTEND=${FRONTEND:-} python3 scripts/rl_loop_probe.py $OUT/result.json src/humanoid_rl/config/live_defaults_v4a.json; rc=\$?
+  sleep ${PROBE_DELAY:-0}; echo PROBE_START \$(date +%s.%N); RL_PROBE_FRONTEND=${FRONTEND:-} python3 scripts/rl_loop_probe.py $OUT/result.json src/humanoid_rl/config/live_defaults_v4a.json; rc=\$?
   kill -INT %1 2>/dev/null; sleep 3; exit \$rc" > "$OUT/console.log" 2>&1 < /dev/null
 rc=$?
 cleanup
