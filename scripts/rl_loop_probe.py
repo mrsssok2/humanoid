@@ -48,6 +48,9 @@ class Probe(Node):
         self.create_subscription(JointState, T.RL_ACTUATOR, lambda m: self._add(self.ac, m, False), 200)
         self.create_subscription(String, "/humanoid/mode", lambda m: setattr(self, "mode", m.data), LATCHED)
         self.create_subscription(String, T.RL_STATUS, lambda m: self.status.update([json.loads(m.data)["status"]]), 200)
+        self.n_teleop, self.n_base = 0, 0
+        self.create_subscription(JointState, "/humanoid/teleop/target", lambda m: setattr(self, "n_teleop", self.n_teleop + 1), 50)
+        self.create_subscription(PoseStamped, "/humanoid/base/pose_request", lambda m: setattr(self, "n_base", self.n_base + 1), 50)
         self.create_subscription(String, "/humanoid/safety/stream_stats", lambda m: setattr(self, "stats", json.loads(m.data)), 5)
         self.p_mode = self.create_publisher(String, "/humanoid/mode_request", 10)
         self.p_op = self.create_publisher(JointState, "/humanoid/teleop/target", 10)
@@ -102,7 +105,8 @@ def main():
     t0 = time.time()
     time.sleep(10.0)
     while time.time() - t0 < 30.0:
-        n.operator(time.time() - t0 - 10.0)
+        if not os.environ.get("RL_PROBE_FRONTEND"):      # front-end mode: the operator comes from bridge -> teleop
+            n.operator(time.time() - t0 - 10.0)
         time.sleep(0.02)
     n.p_stop.publish(Empty())
     t_stop = time.time()
@@ -149,7 +153,8 @@ def main():
            "hops": {"policy": pct(hop_pol), "safety": pct(hop_saf), "sim": pct(hop_sim), "e2e": pct(e2e)},
            "e2e_ticks": {"p50": float(np.percentile(e2e_ticks, 50)), "p95": float(np.percentile(e2e_ticks, 95)),
                          "max": float(e2e_ticks.max())} if len(e2e_ticks) else None,
-           "policy_status": dict(n.status), "stream_stats": n.stats, "after_stop": after, "stop_at_s": t_stop - t0}
+           "policy_status": dict(n.status), "frontend": bool(os.environ.get("RL_PROBE_FRONTEND")),
+           "operator_msgs": {"teleop_target": n.n_teleop, "base_pose_request": n.n_base}, "stream_stats": n.stats, "after_stop": after, "stop_at_s": t_stop - t0}
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(res, indent=1, default=float))
     print(json.dumps({k: res[k] for k in ("rate_hz", "hops", "e2e_ticks", "policy_status")}, indent=1, default=float))

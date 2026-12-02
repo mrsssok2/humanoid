@@ -1,0 +1,125 @@
+top - 04:42:19 up 14:56,  0 user,  load average: 1.08, 0.83, 0.99
+Tasks:  13 total,   2 running,  11 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 10.7 us,  1.7 sy,  0.0 ni, 83.5 id,  0.0 wa,  0.0 hi,  4.1 si,  0.0 st 
+MiB Mem :   7942.8 total,   1348.8 free,   2777.7 used,   4121.5 buff/cache     
+MiB Swap:   8192.0 total,   7890.0 free,    302.0 used.   5165.1 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+     73 ubuntu    20   0  808412  79520  37156 R  60.0   1.0   0:08.71 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_safety/lib/humanoid_safety/safety_node --ros-args --params-file /tmp/launch_params_88nbq3d4
+     67 ubuntu    20   0 1964580  62696  34804 S  40.0   0.8   0:06.52 /opt/ros/jazzy/lib/controller_manager/ros2_control_node --ros-args --params-file /home/ubuntu/humanoid/install/humanoid_control/share/humanoid_control/config/controllers.yaml -r+
+     74 ubuntu    20   0  805884  77408  35996 S  20.0   1.0   0:02.96 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_control/lib/humanoid_control/kinematic_base_node --ros-args --params-file /tmp/launch_params_62zwc1yl
+     76 ubuntu    20   0  811548  83152  36748 S  20.0   1.0   0:04.22 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_rl/lib/humanoid_rl/stage2_policy_node --ros-args --params-file /tmp/launch_params__gmlqn_v
+    247 ubuntu    20   0  880368  79136  36024 S  20.0   1.0   0:02.58 python3 scripts/rl_loop_probe.py rl_runs/live/diag/ros_loop2/result.json src/humanoid_rl/config/live_defaults_v4a.json
+     66 ubuntu    20   0  612328  35740  25604 S  10.0   0.4   0:01.00 /opt/ros/jazzy/lib/robot_state_publisher/robot_state_publisher --ros-args --params-file /tmp/launch_params_h6y161nn
+     75 ubuntu    20   0  933156 181948  50700 S  10.0   2.2   0:04.33 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_rl/lib/humanoid_rl/mujoco_sim_node --ros-args --params-file /tmp/launch_params_nvoqvghe
+      1 ubuntu    20   0    1016    688    636 S   0.0   0.0   0:00.06 /sbin/docker-init -- /entrypoint.sh bash -c    cd ~/humanoid; source /opt/ros/jazzy/setup.bash; source install/setup.bash   export HUMANOID_FLAGS=$HOME/humanoid/rl_runs/live/dia+
+      7 ubuntu    20   0    4896   3852   3388 S   0.0   0.0   0:00.03 bash -c    cd ~/humanoid; source /opt/ros/jazzy/setup.bash; source install/setup.bash   export HUMANOID_FLAGS=$HOME/humanoid/rl_runs/live/diag/ros_loop2/flags.yaml   ros2 launch+
+     39 ubuntu    20   0  197964  41044  15768 S   0.0   0.5   0:00.53 /usr/bin/python3 /opt/ros/jazzy/bin/ros2 launch humanoid_bringup sim.launch.py mock:=true rl_live:=true teleop:=false bridge:=false brain:=false rviz:=false rl_policy:=rl_runs/s+
+     52 ubuntu    20   0  801876  72968  34532 S   0.0   0.9   0:01.13 /usr/bin/python3 -c from ros2cli.daemon.daemonize import main; main() --name ros2-daemon --ros-domain-id 43 --rmw-implementation rmw_fastrtps_cpp
+     72 ubuntu    20   0  801532  72908  34920 S   0.0   0.9   0:01.31 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_control/lib/humanoid_control/mode_manager_node --ros-args --params-file /tmp/launch_params_ad8vreuz
+    245 ubuntu    20   0    9396   5396   3260 R   0.0   0.1   0:00.00 top -b -c -d 5 -n 6 -w 250
+
+top - 04:42:24 up 14:56,  0 user,  load average: 1.32, 0.88, 1.00
+Tasks:  13 total,   1 running,  12 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 12.3 us,  1.9 sy,  0.0 ni, 81.5 id,  0.0 wa,  0.0 hi,  4.3 si,  0.0 st 
+MiB Mem :   7942.8 total,   1350.4 free,   2776.1 used,   4121.5 buff/cache     
+MiB Swap:   8192.0 total,   7890.0 free,    302.0 used.   5166.7 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+     73 ubuntu    20   0  808412  79548  37156 S  83.0   1.0   0:12.87 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_safety/lib/humanoid_safety/safety_node --ros-args --params-file /tmp/launch_params_88nbq3d4
+     67 ubuntu    20   0 1964580  62708  34804 S  57.7   0.8   0:09.41 /opt/ros/jazzy/lib/controller_manager/ros2_control_node --ros-args --params-file /home/ubuntu/humanoid/install/humanoid_control/share/humanoid_control/config/controllers.yaml -r+
+     76 ubuntu    20   0  811548  83152  36748 S  26.3   1.0   0:05.54 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_rl/lib/humanoid_rl/stage2_policy_node --ros-args --params-file /tmp/launch_params__gmlqn_v
+    247 ubuntu    20   0  881392  80628  36024 S  20.6   1.0   0:03.61 python3 scripts/rl_loop_probe.py rl_runs/live/diag/ros_loop2/result.json src/humanoid_rl/config/live_defaults_v4a.json
+     75 ubuntu    20   0  933156 181948  50700 S  19.4   2.2   0:05.30 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_rl/lib/humanoid_rl/mujoco_sim_node --ros-args --params-file /tmp/launch_params_nvoqvghe
+     66 ubuntu    20   0  612328  35740  25604 S  12.8   0.4   0:01.64 /opt/ros/jazzy/lib/robot_state_publisher/robot_state_publisher --ros-args --params-file /tmp/launch_params_h6y161nn
+     74 ubuntu    20   0  805884  77408  35996 S  10.4   1.0   0:03.48 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_control/lib/humanoid_control/kinematic_base_node --ros-args --params-file /tmp/launch_params_62zwc1yl
+      1 ubuntu    20   0    1016    688    636 S   0.2   0.0   0:00.07 /sbin/docker-init -- /entrypoint.sh bash -c    cd ~/humanoid; source /opt/ros/jazzy/setup.bash; source install/setup.bash   export HUMANOID_FLAGS=$HOME/humanoid/rl_runs/live/dia+
+     52 ubuntu    20   0  801876  72968  34532 S   0.2   0.9   0:01.14 /usr/bin/python3 -c from ros2cli.daemon.daemonize import main; main() --name ros2-daemon --ros-domain-id 43 --rmw-implementation rmw_fastrtps_cpp
+      7 ubuntu    20   0    4896   3852   3388 S   0.0   0.0   0:00.03 bash -c    cd ~/humanoid; source /opt/ros/jazzy/setup.bash; source install/setup.bash   export HUMANOID_FLAGS=$HOME/humanoid/rl_runs/live/diag/ros_loop2/flags.yaml   ros2 launch+
+     39 ubuntu    20   0  197964  41044  15768 S   0.0   0.5   0:00.53 /usr/bin/python3 /opt/ros/jazzy/bin/ros2 launch humanoid_bringup sim.launch.py mock:=true rl_live:=true teleop:=false bridge:=false brain:=false rviz:=false rl_policy:=rl_runs/s+
+     72 ubuntu    20   0  801532  72908  34920 S   0.0   0.9   0:01.31 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_control/lib/humanoid_control/mode_manager_node --ros-args --params-file /tmp/launch_params_ad8vreuz
+    245 ubuntu    20   0    9364   5532   3388 R   0.0   0.1   0:00.00 top -b -c -d 5 -n 6 -w 250
+
+top - 04:42:29 up 14:56,  0 user,  load average: 1.21, 0.86, 1.00
+Tasks:  13 total,   2 running,  11 sleeping,   0 stopped,   0 zombie
+%Cpu(s):  8.4 us,  1.4 sy,  0.0 ni, 86.8 id,  0.0 wa,  0.0 hi,  3.4 si,  0.0 st 
+MiB Mem :   7942.8 total,   1352.7 free,   2773.7 used,   4121.6 buff/cache     
+MiB Swap:   8192.0 total,   7890.0 free,    302.0 used.   5169.0 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+     73 ubuntu    20   0  808412  79552  37156 R  70.0   1.0   0:16.37 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_safety/lib/humanoid_safety/safety_node --ros-args --params-file /tmp/launch_params_88nbq3d4
+     67 ubuntu    20   0 1964580  62708  34804 S  44.2   0.8   0:11.62 /opt/ros/jazzy/lib/controller_manager/ros2_control_node --ros-args --params-file /home/ubuntu/humanoid/install/humanoid_control/share/humanoid_control/config/controllers.yaml -r+
+     76 ubuntu    20   0  811548  83152  36748 S  21.4   1.0   0:06.61 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_rl/lib/humanoid_rl/stage2_policy_node --ros-args --params-file /tmp/launch_params__gmlqn_v
+    247 ubuntu    20   0  882416  82076  36024 S  16.2   1.0   0:04.42 python3 scripts/rl_loop_probe.py rl_runs/live/diag/ros_loop2/result.json src/humanoid_rl/config/live_defaults_v4a.json
+     75 ubuntu    20   0  933156 181952  50700 S  15.8   2.2   0:06.09 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_rl/lib/humanoid_rl/mujoco_sim_node --ros-args --params-file /tmp/launch_params_nvoqvghe
+     66 ubuntu    20   0  612328  35740  25604 S  10.0   0.4   0:02.14 /opt/ros/jazzy/lib/robot_state_publisher/robot_state_publisher --ros-args --params-file /tmp/launch_params_h6y161nn
+     74 ubuntu    20   0  805884  77408  35996 S   8.6   1.0   0:03.91 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_control/lib/humanoid_control/kinematic_base_node --ros-args --params-file /tmp/launch_params_62zwc1yl
+     52 ubuntu    20   0  801876  72968  34532 S   0.2   0.9   0:01.15 /usr/bin/python3 -c from ros2cli.daemon.daemonize import main; main() --name ros2-daemon --ros-domain-id 43 --rmw-implementation rmw_fastrtps_cpp
+     72 ubuntu    20   0  801532  72908  34920 S   0.2   0.9   0:01.32 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_control/lib/humanoid_control/mode_manager_node --ros-args --params-file /tmp/launch_params_ad8vreuz
+      1 ubuntu    20   0    1016    688    636 S   0.0   0.0   0:00.07 /sbin/docker-init -- /entrypoint.sh bash -c    cd ~/humanoid; source /opt/ros/jazzy/setup.bash; source install/setup.bash   export HUMANOID_FLAGS=$HOME/humanoid/rl_runs/live/dia+
+      7 ubuntu    20   0    4896   3852   3388 S   0.0   0.0   0:00.03 bash -c    cd ~/humanoid; source /opt/ros/jazzy/setup.bash; source install/setup.bash   export HUMANOID_FLAGS=$HOME/humanoid/rl_runs/live/diag/ros_loop2/flags.yaml   ros2 launch+
+     39 ubuntu    20   0  197964  41044  15768 S   0.0   0.5   0:00.53 /usr/bin/python3 /opt/ros/jazzy/bin/ros2 launch humanoid_bringup sim.launch.py mock:=true rl_live:=true teleop:=false bridge:=false brain:=false rviz:=false rl_policy:=rl_runs/s+
+    245 ubuntu    20   0    9364   5532   3388 R   0.0   0.1   0:00.00 top -b -c -d 5 -n 6 -w 250
+
+top - 04:42:34 up 14:56,  0 user,  load average: 1.28, 0.88, 1.00
+Tasks:  13 total,   1 running,  12 sleeping,   0 stopped,   0 zombie
+%Cpu(s):  7.7 us,  1.5 sy,  0.0 ni, 87.4 id,  0.0 wa,  0.0 hi,  3.4 si,  0.0 st 
+MiB Mem :   7942.8 total,   1350.4 free,   2776.0 used,   4121.6 buff/cache     
+MiB Swap:   8192.0 total,   7890.0 free,    302.0 used.   5166.7 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+     73 ubuntu    20   0  808412  79552  37156 S  67.4   1.0   0:19.74 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_safety/lib/humanoid_safety/safety_node --ros-args --params-file /tmp/launch_params_88nbq3d4
+     67 ubuntu    20   0 1964580  62712  34804 S  42.4   0.8   0:13.74 /opt/ros/jazzy/lib/controller_manager/ros2_control_node --ros-args --params-file /home/ubuntu/humanoid/install/humanoid_control/share/humanoid_control/config/controllers.yaml -r+
+     76 ubuntu    20   0  811548  83152  36748 S  21.0   1.0   0:07.66 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_rl/lib/humanoid_rl/stage2_policy_node --ros-args --params-file /tmp/launch_params__gmlqn_v
+    247 ubuntu    20   0  883440  83548  36024 S  15.4   1.0   0:05.19 python3 scripts/rl_loop_probe.py rl_runs/live/diag/ros_loop2/result.json src/humanoid_rl/config/live_defaults_v4a.json
+     75 ubuntu    20   0  933156 181952  50700 S  14.6   2.2   0:06.82 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_rl/lib/humanoid_rl/mujoco_sim_node --ros-args --params-file /tmp/launch_params_nvoqvghe
+     66 ubuntu    20   0  612328  35740  25604 S   9.8   0.4   0:02.63 /opt/ros/jazzy/lib/robot_state_publisher/robot_state_publisher --ros-args --params-file /tmp/launch_params_h6y161nn
+     74 ubuntu    20   0  805884  77408  35996 S   8.4   1.0   0:04.33 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_control/lib/humanoid_control/kinematic_base_node --ros-args --params-file /tmp/launch_params_62zwc1yl
+     39 ubuntu    20   0  197964  41048  15768 S   0.2   0.5   0:00.54 /usr/bin/python3 /opt/ros/jazzy/bin/ros2 launch humanoid_bringup sim.launch.py mock:=true rl_live:=true teleop:=false bridge:=false brain:=false rviz:=false rl_policy:=rl_runs/s+
+      1 ubuntu    20   0    1016    688    636 S   0.0   0.0   0:00.07 /sbin/docker-init -- /entrypoint.sh bash -c    cd ~/humanoid; source /opt/ros/jazzy/setup.bash; source install/setup.bash   export HUMANOID_FLAGS=$HOME/humanoid/rl_runs/live/dia+
+      7 ubuntu    20   0    4896   3852   3388 S   0.0   0.0   0:00.03 bash -c    cd ~/humanoid; source /opt/ros/jazzy/setup.bash; source install/setup.bash   export HUMANOID_FLAGS=$HOME/humanoid/rl_runs/live/diag/ros_loop2/flags.yaml   ros2 launch+
+     52 ubuntu    20   0  801876  72968  34532 S   0.0   0.9   0:01.15 /usr/bin/python3 -c from ros2cli.daemon.daemonize import main; main() --name ros2-daemon --ros-domain-id 43 --rmw-implementation rmw_fastrtps_cpp
+     72 ubuntu    20   0  801532  72908  34920 S   0.0   0.9   0:01.32 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_control/lib/humanoid_control/mode_manager_node --ros-args --params-file /tmp/launch_params_ad8vreuz
+    245 ubuntu    20   0    9364   5532   3388 R   0.0   0.1   0:00.00 top -b -c -d 5 -n 6 -w 250
+
+top - 04:42:39 up 14:56,  0 user,  load average: 1.17, 0.87, 1.00
+Tasks:  13 total,   4 running,   9 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 11.8 us,  1.7 sy,  0.0 ni, 82.9 id,  0.0 wa,  0.0 hi,  3.6 si,  0.0 st 
+MiB Mem :   7942.8 total,   1349.9 free,   2776.5 used,   4121.6 buff/cache     
+MiB Swap:   8192.0 total,   7890.0 free,    302.0 used.   5166.3 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+     73 ubuntu    20   0  808412  79552  37156 R  80.6   1.0   0:23.78 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_safety/lib/humanoid_safety/safety_node --ros-args --params-file /tmp/launch_params_88nbq3d4
+     67 ubuntu    20   0 1964580  62732  34804 S  57.9   0.8   0:16.64 /opt/ros/jazzy/lib/controller_manager/ros2_control_node --ros-args --params-file /home/ubuntu/humanoid/install/humanoid_control/share/humanoid_control/config/controllers.yaml -r+
+     76 ubuntu    20   0  811548  83152  36748 R  20.4   1.0   0:08.68 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_rl/lib/humanoid_rl/stage2_policy_node --ros-args --params-file /tmp/launch_params__gmlqn_v
+     75 ubuntu    20   0  933156 181952  50700 S  19.0   2.2   0:07.77 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_rl/lib/humanoid_rl/mujoco_sim_node --ros-args --params-file /tmp/launch_params_nvoqvghe
+    247 ubuntu    20   0  885488  85012  36024 S  18.6   1.0   0:06.12 python3 scripts/rl_loop_probe.py rl_runs/live/diag/ros_loop2/result.json src/humanoid_rl/config/live_defaults_v4a.json
+     66 ubuntu    20   0  612328  35740  25604 S  12.6   0.4   0:03.26 /opt/ros/jazzy/lib/robot_state_publisher/robot_state_publisher --ros-args --params-file /tmp/launch_params_h6y161nn
+     74 ubuntu    20   0  805884  77408  35996 R  10.6   1.0   0:04.86 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_control/lib/humanoid_control/kinematic_base_node --ros-args --params-file /tmp/launch_params_62zwc1yl
+     52 ubuntu    20   0  801876  72968  34532 S   0.2   0.9   0:01.16 /usr/bin/python3 -c from ros2cli.daemon.daemonize import main; main() --name ros2-daemon --ros-domain-id 43 --rmw-implementation rmw_fastrtps_cpp
+     72 ubuntu    20   0  801532  72908  34920 S   0.2   0.9   0:01.33 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_control/lib/humanoid_control/mode_manager_node --ros-args --params-file /tmp/launch_params_ad8vreuz
+      1 ubuntu    20   0    1016    688    636 S   0.0   0.0   0:00.07 /sbin/docker-init -- /entrypoint.sh bash -c    cd ~/humanoid; source /opt/ros/jazzy/setup.bash; source install/setup.bash   export HUMANOID_FLAGS=$HOME/humanoid/rl_runs/live/dia+
+      7 ubuntu    20   0    4896   3852   3388 S   0.0   0.0   0:00.03 bash -c    cd ~/humanoid; source /opt/ros/jazzy/setup.bash; source install/setup.bash   export HUMANOID_FLAGS=$HOME/humanoid/rl_runs/live/diag/ros_loop2/flags.yaml   ros2 launch+
+     39 ubuntu    20   0  197964  41048  15768 S   0.0   0.5   0:00.54 /usr/bin/python3 /opt/ros/jazzy/bin/ros2 launch humanoid_bringup sim.launch.py mock:=true rl_live:=true teleop:=false bridge:=false brain:=false rviz:=false rl_policy:=rl_runs/s+
+    245 ubuntu    20   0    9364   5532   3388 R   0.0   0.1   0:00.00 top -b -c -d 5 -n 6 -w 250
+
+top - 04:42:44 up 14:56,  0 user,  load average: 1.24, 0.89, 1.00
+Tasks:  13 total,   2 running,  11 sleeping,   0 stopped,   0 zombie
+%Cpu(s):  9.6 us,  1.4 sy,  0.0 ni, 85.1 id,  0.0 wa,  0.0 hi,  3.8 si,  0.0 st 
+MiB Mem :   7942.8 total,   1350.4 free,   2776.1 used,   4121.7 buff/cache     
+MiB Swap:   8192.0 total,   7890.0 free,    302.0 used.   5166.7 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+     73 ubuntu    20   0  808412  79552  37156 R  74.4   1.0   0:27.50 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_safety/lib/humanoid_safety/safety_node --ros-args --params-file /tmp/launch_params_88nbq3d4
+     67 ubuntu    20   0 1964580  62732  34804 S  52.8   0.8   0:19.28 /opt/ros/jazzy/lib/controller_manager/ros2_control_node --ros-args --params-file /home/ubuntu/humanoid/install/humanoid_control/share/humanoid_control/config/controllers.yaml -r+
+     75 ubuntu    20   0  933156 181952  50700 S  17.6   2.2   0:08.65 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_rl/lib/humanoid_rl/mujoco_sim_node --ros-args --params-file /tmp/launch_params_nvoqvghe
+     76 ubuntu    20   0  811548  83152  36748 S  17.6   1.0   0:09.56 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_rl/lib/humanoid_rl/stage2_policy_node --ros-args --params-file /tmp/launch_params__gmlqn_v
+    247 ubuntu    20   0  886512  86480  36024 S  15.4   1.1   0:06.89 python3 scripts/rl_loop_probe.py rl_runs/live/diag/ros_loop2/result.json src/humanoid_rl/config/live_defaults_v4a.json
+     66 ubuntu    20   0  612328  35740  25604 S  11.6   0.4   0:03.84 /opt/ros/jazzy/lib/robot_state_publisher/robot_state_publisher --ros-args --params-file /tmp/launch_params_h6y161nn
+     74 ubuntu    20   0  805884  77408  35996 S   9.8   1.0   0:05.35 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_control/lib/humanoid_control/kinematic_base_node --ros-args --params-file /tmp/launch_params_62zwc1yl
+     52 ubuntu    20   0  801876  72968  34532 S   0.2   0.9   0:01.17 /usr/bin/python3 -c from ros2cli.daemon.daemonize import main; main() --name ros2-daemon --ros-domain-id 43 --rmw-implementation rmw_fastrtps_cpp
+      1 ubuntu    20   0    1016    688    636 S   0.0   0.0   0:00.07 /sbin/docker-init -- /entrypoint.sh bash -c    cd ~/humanoid; source /opt/ros/jazzy/setup.bash; source install/setup.bash   export HUMANOID_FLAGS=$HOME/humanoid/rl_runs/live/dia+
+      7 ubuntu    20   0    4896   3852   3388 S   0.0   0.0   0:00.03 bash -c    cd ~/humanoid; source /opt/ros/jazzy/setup.bash; source install/setup.bash   export HUMANOID_FLAGS=$HOME/humanoid/rl_runs/live/diag/ros_loop2/flags.yaml   ros2 launch+
+     39 ubuntu    20   0  197964  41048  15768 S   0.0   0.5   0:00.54 /usr/bin/python3 /opt/ros/jazzy/bin/ros2 launch humanoid_bringup sim.launch.py mock:=true rl_live:=true teleop:=false bridge:=false brain:=false rviz:=false rl_policy:=rl_runs/s+
+     72 ubuntu    20   0  801532  72908  34920 S   0.0   0.9   0:01.33 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_control/lib/humanoid_control/mode_manager_node --ros-args --params-file /tmp/launch_params_ad8vreuz
+    245 ubuntu    20   0    9364   5532   3388 R   0.0   0.1   0:00.00 top -b -c -d 5 -n 6 -w 250
