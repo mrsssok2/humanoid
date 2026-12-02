@@ -1,0 +1,27 @@
+# Version A (MuJoCo physics, Gazebo display) MOCK LIVE SESSION + DISPLAY CHECK for the stage-2 policy. PRE-REGISTERED
+# 2026-12-02, before any run (docs/gazebo_policy_plan.md step 5). Never edit to make a run pass (CLAUDE.md rule 2).
+# HONEST LIMIT: no recorded webcam session with landmarks exists in the repo, so the operator is STOOD IN for by the
+# DEV mocap clips (already retarget + cap-slowed into stock-G1 joints): this tests policy -> RLGate -> MuJoCo, NOT the
+# webcam -> MediaPipe -> retarget front end and not a human operator.
+version: A
+policy: p021M (rl_runs/stage2_final_20261201/stage2_v4a/pilot20m_scb/export/policy.json, sha256 6f4d0f98...acb2)
+segments: dev_partial_40          # the DEV bank, round-robin over categories as rl_eval_stage2.py --max-segments 40
+seeds: 1                          # no observation noise, no pushes
+conditions:
+  gated: RLGate with the safety.yaml limits and speed caps (the live path)
+  ungated: the same runner, limits = the training env's clip limits, speed caps infinite (reference)
+mock_session:
+  completion_drop_max: 0.15         # per category: gated completion >= ungated completion - 0.15
+  stand_20s_falls_max: 0            # 20 s, no operator (stand reference), gated
+  stand_20s_drift_max_m: 0.5        # pelvis xy distance from the start, as version B / stage 2
+  safety_violations_max: 0          # actuator commands outside the limits, or a step above cap / rate_hz (+1e-9)
+  track_after_stop_max: 0           # actuator commands from a "track" target after the stop (gate status ok/clamped/rate_limited)
+  stop_falls_max: 0                 # stop at 2.0 s into each of the first 10 segments, then 3 s more
+  stop_settle_s_max: 1.0            # stop -> all 29 joints within 0.05 rad of the stand pose (default), no fall (as version B)
+  policy_latency_p99_ms_max: 20.0   # policy + gate compute per tick (CPU, nice 19)
+display_check:                      # Gazebo renders the MEASURED MuJoCo state (safety node forwards it); 60 s session
+  caption_published: true           # /humanoid/display/caption carries the exact CAPTION string
+  display_joint_err_p95_rad_max: 0.05   # Gazebo /joint_states vs the MuJoCo state forwarded at the same tick, 29 joints
+  display_base_err_p95_m_max: 0.03      # Gazebo pelvis position vs MuJoCo pelvis position
+  neck_violations_max: 0            # neck commands outside the safety.yaml limits / caps
+  real_time_factor_min: 0.9
