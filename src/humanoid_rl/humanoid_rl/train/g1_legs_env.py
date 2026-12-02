@@ -40,7 +40,12 @@ def default_config(variant: str = "v1"):
     cfg.v4 = dict(feet_min_dist=0.15, ang_hard_k=10.0, ang_hard_lin=0.2)
     for k in ("feet_distance", "tracking_ang_vel_hard", "hip_pos_sq", "foot_contact_vel"):
         cfg.reward_config.scales[k] = 0.0
-    apply = {"v1": None, "v2": apply_v2, "v3": apply_v3, "v4a": apply_v4a, "v4b": apply_v4b, "v4c": apply_v4c}
+    # stage-1 v7 terms (plan section 27; tests test_stage1_v7.py); 0 for v1-v4. None touches the observation (v4a -> v7)
+    cfg.v7 = dict(leg_speed_sigma=1.0, path_sigma=0.25, path_clip_m=1.0)
+    for k in ("leg_speed_cap", "path_track"):
+        cfg.reward_config.scales[k] = 0.0
+    apply = {"v1": None, "v2": apply_v2, "v3": apply_v3, "v4a": apply_v4a, "v4b": apply_v4b, "v4c": apply_v4c,
+             "v7a": apply_v7a, "v7b": apply_v7b, "v7c": apply_v7c}
     if variant not in apply:
         raise ValueError(f"unknown variant {variant!r}")
     if apply[variant]:
@@ -72,6 +77,45 @@ def apply_v4a(cfg):
     cfg.v3["heading_sigma"] = 1.0
     cfg.reward_config.scales["feet_distance"] = -20.0
     cfg.reward_config.scales["tracking_ang_vel_hard"] = 0.5
+
+
+def apply_v7a(cfg):
+    """v7a = v4a + a BOUNDED leg speed-cap cost (stage-2 speed_caps 0.895 from the v4a leg chatter, INC-0066):
+    mean over the 12 legs of 1 - exp(-excess / leg_speed_sigma), excess over the safety.yaml caps. In [0, 1], so at
+    -2.0 x dt it costs at most 0.04 per step: staying alive always pays (INC-0065 / 0066)."""
+    apply_v4a(cfg)
+    cfg.reward_config.scales["leg_speed_cap"] = -2.0
+
+
+def apply_v7b(cfg):
+    """v7b = v7a + commanded-PATH tracking (stage-2 root_drift: the reference path integrates the commanded velocity
+    along the commanded yaw, so turn under-shoot and xy error both add up): exp(-|p - p_ref|^2 / path_sigma^2)."""
+    apply_v7a(cfg)
+    cfg.reward_config.scales["path_track"] = 0.5
+
+
+def apply_v7c(cfg):
+    """v7c = v7b with the leg speed-cap weight doubled (p021M kept speed_caps 0.895 under a bounded weight of 1)."""
+    apply_v7b(cfg)
+    cfg.reward_config.scales["leg_speed_cap"] = -4.0
+
+
+def leg_speed_excess(a, last_a, scale, dt, caps):
+    """Per-leg-joint target speed over its cap (rad/s, >= 0); target = default + scale * a (Playground)."""
+    return jp.maximum(0.0, scale * jp.abs(a - last_a) / dt - caps)
+
+
+def path_update(ref, yaw_ref, pos, yaw, cmd, new_cmd, dt, clip):
+    """Commanded path: on a new command restart at the robot (pos, its yaw); else integrate the commanded yaw rate,
+    then move along the commanded body velocity at the new yaw. |ref - pos| is clipped to `clip` (toward the robot)."""
+    yaw_ref = jp.where(new_cmd, yaw, yaw_ref + dt * cmd[2])
+    c, s = jp.cos(yaw_ref), jp.sin(yaw_ref)
+    adv = dt * jp.array([c * cmd[0] - s * cmd[1], s * cmd[0] + c * cmd[1]])
+    ref = jp.where(new_cmd, pos, ref + adv)
+    d = ref - pos
+    n = jp.linalg.norm(d)
+    ref = pos + d * jp.minimum(1.0, clip / jp.maximum(n, 1e-9))
+    return ref, yaw_ref
 
 
 def apply_v4b(cfg):
@@ -137,6 +181,9 @@ class G1LegsJoystick(g1j.Joystick):
         hi = np.array([min(hi_m[names.index(n)], ours[n][1]) for n in self.up_names])
         self._up_lo, self._up_hi = jp.array(lo), jp.array(hi)
         self._up_caps = jp.array([dist.speed_cap(n) for n in self.up_names])
+        self._leg_caps = jp.array([dist.speed_cap(names[i]) for i in np.asarray(self._leg_idx)])
+        self._v7 = dict(self._config.v7) if "v7" in self._config else dict(leg_speed_sigma=1.0, path_sigma=0.25,
+                                                                             path_clip_m=1.0)
         self._up_default = jp.clip(self._default_pose[self._up_idx], self._up_lo, self._up_hi)
         ub = self._config.upper_body
         mp = list(ub["mode_probs"]) + [0.0] * (4 - len(ub["mode_probs"]))      # v1: 3 modes, v2: 4
@@ -221,6 +268,9 @@ class G1LegsJoystick(g1j.Joystick):
         info["heading_err"] = jp.zeros(())                               # v3 terms (computed always, scaled 0 before v3)
         info["stand_anchor"] = state.data.qpos[0:2]
         info["last_wz"] = self.get_gyro(state.data, "pelvis")[2]
+        q0 = state.data.qpos
+        info["path_ref"] = q0[0:2]                                         # v7 commanded path (scaled 0 before v7)
+        info["path_yaw"] = 2 * jp.arctan2(q0[6], q0[3])
         contact = jp.array([state.data.sensordata[self._mj_model.sensor_adr[s]] > 0
                             for s in self._feet_floor_found_sensor])
         return state.replace(info=info, obs=self._get_obs(state.data, info, contact))
@@ -262,6 +312,10 @@ class G1LegsJoystick(g1j.Joystick):
         still = jp.linalg.norm(cmd) < 0.01
         info["stand_anchor"] = jp.where(still, info["stand_anchor"], state.data.qpos[0:2])   # fixed while told to stand
         info["last_wz"] = wz
+        q = state.data.qpos
+        info["path_ref"], info["path_yaw"] = path_update(info["path_ref"], info["path_yaw"], q[0:2],
+                                                         2 * jp.arctan2(q[6], q[3]), cmd, jp.any(info["command"] != cmd),
+                                                         self.dt, float(self._v7["path_clip_m"]))
         info["last_last_act"], info["last_act"] = prev, action              # leg actions only
         if self._v2.get("freeze_phase_at_zero_cmd"):                       # Playground's own (commented) fix
             still = jp.linalg.norm(info["command"]) < 0.01
@@ -310,6 +364,12 @@ class G1LegsJoystick(g1j.Joystick):
         r["hip_pos_sq"] = jp.sum(jp.square(q[self._hip_indices] - self._default_pose[self._hip_indices]))
         fv = data.sensordata[self._foot_linvel_sensor_adr].reshape(2, 3)
         r["foot_contact_vel"] = jp.sum(jp.sum(jp.square(fv), axis=-1) * contact)
+        # v7 (scaled 0 before v7)
+        a = action[self._leg_idx] if action.shape[-1] != 12 else action
+        ex = leg_speed_excess(a, info["last_act"], self._config.action_scale, self.dt, self._leg_caps)
+        r["leg_speed_cap"] = jp.mean(1.0 - jp.exp(-ex / float(self._v7["leg_speed_sigma"])))
+        r["path_track"] = jp.exp(-jp.sum(jp.square(data.qpos[0:2] - info["path_ref"]))
+                                 / float(self._v7["path_sigma"]) ** 2)
         return r
 
     # ------------------------------------------------------------------ leg-only regularisers
