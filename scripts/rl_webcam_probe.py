@@ -20,6 +20,7 @@ import numpy as np
 import rclpy
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile
+from rosgraph_msgs.msg import Clock
 from sensor_msgs.msg import JointState
 from std_msgs.msg import Empty, String
 
@@ -47,6 +48,8 @@ class Probe(Node):
         self.create_subscription(String, "/humanoid/mode", lambda m: setattr(self, "mode", m.data), LATCHED)
         self.create_subscription(String, T.RL_STATUS, lambda m: self.status.update([json.loads(m.data)["status"]]), 200)
         self.create_subscription(String, "/humanoid/safety/stream_stats", lambda m: setattr(self, "stats", json.loads(m.data)), 5)
+        self.clock = deque(maxlen=200000)                       # (wall, sim) from Gazebo /clock -> RTF
+        self.create_subscription(Clock, "/clock", lambda m: self.clock.append((time.time(), m.clock.sec + m.clock.nanosec * 1e-9)), 10)
         self.p_mode = self.create_publisher(String, "/humanoid/mode_request", 10)
         self.p_stop = self.create_publisher(Empty, "/humanoid/stop", 10)
 
@@ -120,7 +123,9 @@ def main():
     with n.lock:
         sp = spread_windows(list(n.raw))
         vis = list(n.vis)
-    res = {"diagnostic": "webcam dry run (not a judged run)", "duration_s": time.time() - t0, "frames": n.frames,
+    ck = list(n.clock)
+    rtf = (ck[-1][1] - ck[0][1]) / max(1e-9, ck[-1][0] - ck[0][0]) if len(ck) > 1 else None
+    res = {"diagnostic": "webcam dry run (not a judged run)", "rtf": rtf, "duration_s": time.time() - t0, "frames": n.frames,
            "leg_calibration": {"calibrated": n.t_calib is not None,
                                "t_s": None if n.t_calib is None else n.t_calib - t0,
                                "limit_rad": n.cfg.calib_max_spread_rad, "window_s": n.cfg.calib_s,
@@ -133,6 +138,7 @@ def main():
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(res, indent=1, default=float))
     print(json.dumps(res["leg_calibration"], indent=1, default=float), flush=True)
+    print(f"RTF {rtf}", flush=True)
     sys.stdout.flush()
     os._exit(0)
 

@@ -5,6 +5,7 @@
 # 12 s before the end. Not a judged run.
 #   scripts/rl_webcam_dryrun.sh                 # DURATION=300 s; WALK_XY=1 turns on rl_live_walk_xy
 #   EVENTS=1: the safety node runs rclpy's experimental EventsExecutor (INC-0070: ~20-30 % CPU instead of ~55 %)
+#   WALL=1: display nodes (safety, mode, bridge, teleop, base) on the wall clock, not Gazebo's 1 kHz /clock
 #   SYNTH=1 GUI=false DURATION=60 scripts/rl_webcam_dryrun.sh   # self-test with the synthetic landmark stream
 # Windows side (operator): body_cam.py --camera 0 --host 127.0.0.1   (UDP 9871, published with --service-ports)
 # Output (git-ignored, derived from the operator's body): rl_runs/live/webcam/<UTC stamp>/ (probe.json, record.jsonl,
@@ -39,9 +40,10 @@ setsid timeout --kill-after=10 $((DURATION + 120)) docker compose run --rm -T --
   export HUMANOID_FLAGS=\$HOME/humanoid/$OUT/flags.yaml
   [ \"${EVENTS:-0}\" = 1 ] && export HUMANOID_EVENTS_EXECUTOR=1
   ros2 launch humanoid_bringup sim.launch.py gui:=$GUI mock:=false rl_live:=true full_body:=true teleop:=true bridge:=true \
-    brain:=false rl_policy:=$POLICY flags_file:=\$HUMANOID_FLAGS > $OUT/launch.log 2>&1 &
+    brain:=false rl_display_wall_clock:=$([ "${WALL:-0}" = 1 ] && echo true || echo false) rl_policy:=$POLICY flags_file:=\$HUMANOID_FLAGS > $OUT/launch.log 2>&1 &
   for i in \$(seq 1 90); do timeout 3 ros2 topic echo --once /humanoid/rl/sim/joint_states >/dev/null 2>&1 && break; sleep 2; done
   [ \"$GUI\" = true ] && (bash scripts/gz_follow_cam.sh > $OUT/follow_cam.log 2>&1 &)
+  (sleep 20; top -b -c -d 10 -n 100 -w 250) > $OUT/top.log 2>&1 &
   (python3 scripts/live_record.py $OUT/record.jsonl > $OUT/record.log 2>&1 &)
   $SYNTH_CMD
   echo '== stack up: start body_cam.py on Windows now; stand still, whole body (feet included) in view'
@@ -51,4 +53,23 @@ PID=$!
 wait $PID
 cleanup
 grep -E "FALLBACK|first actuator|STOP" "$OUT/launch.log" | head -20
+python3 - "$OUT" <<'PY'
+import json, re, statistics, sys
+out = sys.argv[1]
+log = open(f"{out}/launch.log").read().splitlines()
+ts = lambda l: float(re.search(r"\[(\d+\.\d+)\]", l).group(1))
+first = next((ts(l) for l in log if "first actuator command" in l), None)
+fb = [l for l in log if "RL gate FALLBACK" in l]
+fb_after = [l for l in fb if first is not None and ts(l) > first]
+cpu = [float(l.split()[8]) for l in open(f"{out}/top.log") if "safety_node --ros" in l]
+gz = [float(l.split()[8]) for l in open(f"{out}/top.log") if "gz sim" in l]
+pr = json.load(open(f"{out}/probe.json"))
+s = {"rtf": pr.get("rtf"), "fallback_total": len(fb), "fallback_after_first_command": len(fb_after),
+     "safety_cpu_pct": {"mean": statistics.mean(cpu) if cpu else None, "max": max(cpu) if cpu else None, "n": len(cpu)},
+     "gz_sim_cpu_pct_mean": statistics.mean(gz) if gz else None,
+     "calibrated": pr["leg_calibration"]["calibrated"], "calib_t_s": pr["leg_calibration"]["t_s"],
+     "spread_p50_rad": pr["leg_calibration"]["spread_1s_windows"]["p50"], "policy_status": pr["policy_status"]}
+json.dump(s, open(f"{out}/summary.json", "w"), indent=1)
+print("SUMMARY", json.dumps(s))
+PY
 echo "== done; output $OUT; containers: $(timeout 5 docker ps --format '{{.Names}}' | tr '\n' ' ')"
