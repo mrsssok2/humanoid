@@ -916,3 +916,59 @@ fell or strayed). Run 02:50-04:23 UTC; `rl_runs/heldout/stage2_p021M/result.json
 
 Not run by this evaluator: randomised falls (DR + pushes), the stop test, measured joint over-limit (targets only). The
 stop test is covered by the version A mock session (thresholds 9f4e9cf). No re-run, no retraining, no threshold change.
+
+## 27. Stage-1 v7 legs retrain (2026-12-02; tests ba6c1aa BEFORE the code; decision rule pre-registered here, BEFORE any run)
+**Why.** p021M (stage 2) fails exactly two checks, on DEV and held-out alike: speed_caps 0.895 (limit 0) and
+root_drift_per_10s 0.555 / 0.477 (limit 0.30). Both come from the stage-1 v4a legs:
+- speed caps: the v4a legs chatter (mean |da| 0.175 per joint per step = ~4.4 rad/s target speed against leg caps of
+  5-6 rad/s; 5.7 % of steps jump > 0.5); stage 1 never saw the caps (only action_rate -0.05, which it pays). Stage-2
+  step 0 already had 0.937. The bounded stage-2 term (weight 1, 29 joints, sigma 50 rad/s) left p021M at 0.895; only the
+  unbounded term fixed it (0.040), and that run collapsed (INC-0066).
+- root drift: the stage-2 reference path integrates the commanded velocity along the COMMANDED yaw, so the v4a turn
+  dead zone (0.2 / 0.4 / 0.6 -> 0.05 / 0.19 / 0.41 rad/s) and vx / vy errors (~0.09 rms) add up. Stage 1 rewarded an
+  integrated HEADING (v3), never the path.
+**Stage-1 v4a held-out (not recorded before; ran 2026-12-01 16:36-16:51 UTC, ONE shot, `rl_runs/heldout/stage1_v4a/`):
+FAIL** - falls 3/350, vx 0.114 PASS, vy 0.106 FAIL (0.10), wz 0.246 FAIL (0.20), stand drift 0.913 FAIL (0.30), upper-body
+copy 0.071 PASS. Worse than DEV (falls 1/196, vy 0.086, drift 0.239): the DEV stand-drift pass was not robust (INC-0062).
+
+**What changes (fine-tune from v4a 000006389760; observation unchanged; every other scale = v4a; `test_stage1_v7.py`):**
+| variant | change | hypothesis |
+|---|---|---|
+| v7a | + `leg_speed_cap` -2.0: mean over 12 legs of 1 - exp(-excess / 1 rad/s), excess over the safety.yaml leg caps | a per-joint, near-count signal (not one summed excess under sigma 50) moves the frame fraction; bounded in [0, 1] -> max 0.04 / step, alive always pays (INC-0065/0066) |
+| v7b | v7a + `path_track` +0.5: exp(-\|p - p_ref\|^2 / 0.25^2), p_ref = command integrated along the commanded yaw, restart on a new command, error clipped 1 m | the stage-2 drift reference, learned in stage 1 (positive, bounded; not the linear cost of INC-0065) |
+| v7c | v7b with `leg_speed_cap` -4.0 | the weight rung |
+One hypothesis per rung, as in v4. Weights are first guesses for pilots.
+
+**Box (Vast.ai).** RTX 4090 24 GB (the v4 sweep box: 43,774 env steps/s at 2048 envs), **>= 8 vCPU** (16 preferred: JIT
+compile + the GPU DEV eval are partly CPU-bound; 4 vCPU is too few), >= 32 GB RAM, >= 50 GB disk, CUDA 12 driver,
+reliability >= 98 %, price <= ~$0.45/h. Stage 1 needs no banks (MJX on the GPU; no bank build, so more cores buy little).
+**Steps.** Pack (local): `scripts/pack_stage1_v7.sh` -> `rl_runs/upload/stage1_v7_pack.tar.gz` + `.sha256` (the v4a
+checkpoint + PACK.txt with the pinned commit and box commands). Box: cloud_setup.sh -> checkout the pinned commit ->
+`sha256sum -c` -> `cloud_run_stage1.sh --variants v7a,v7b,v7c --init-from .../000006389760 --pilot-steps 20e6
+--target-steps 60e6 --num-envs 2048` = pre-flight (checkpoint loads into each variant) -> ~2 min speed test ->
+MEASURED projection vs the shared cap -> **[y/N]** -> 3 pilots x 20M (quick DEV probe, early stop) -> DEV eval of each ->
+the existing rank key picks the winner -> its 60M full run -> DEV -> tarball -> download -> DESTROY.
+**Projected cost (from the v4 measurement; the box re-measures before the y/N):** 3 x 20M + 60M = 120M steps / 43,774 =
+0.76 h + 4 x 0.25 h allowance + ~10 min = ~1.9 h x $0.36-0.45/h = **$0.70-0.85 (Rs ~65-80)** upper bound (early stops only
+shorten it; the v4 sweep projected $0.93 and cost ~$0.49). Shared cap Rs 1000; last recorded spend Rs 270 before the
+stage-2 full run - pass the actual with `--spent-inr`.
+**Decision rule (pre-registered; no threshold changes).**
+1. On the box: the existing stage-1 rank key (failed DEV checks, falls, summed ratios) picks the pilot for the full run.
+   It does not see speed caps or path drift - it is the balance / tracking guard only.
+2. Local (CPU, nice 19, under the lock, after the dry runs): stage-2 step-0 DEV (warm-start surgery, no fine-tune) of
+   each v7 export (3 pilots + full) and of v4a, one evaluator commit. A v7 candidate is ELIGIBLE only if, vs v4a step 0:
+   speed_caps <= 0.5 x v4a's, AND root_drift <= v4a's - 0.10 m / 10 s, AND completion in every category >= v4a's - 0.05,
+   AND stand_20s 0 falls. Among eligible: lowest speed_caps, then lowest root_drift, then fewer steps. None eligible ->
+   report, keep p021M, stop (no v8 without the user).
+3. The eligible winner gets the p021M stage-2 recipe (one 20M pilot, `--root-track --speed-cap-bounded`, section 24
+   go / no-go unchanged; needs the user's OK and its own rental), then the section-25 selection rule on full DEV.
+   It REPLACES p021M only if its stage-2 DEV has speed_caps < 0.895 and root_drift < 0.555 and passes section-25 rule 1
+   and rule 2's 0 falls; the stage-2 thresholds stay the verdict (speed_caps 0 is likely still a FAIL: a penalty
+   reduces, it does not zero; only an in-env rate limit would, which is a metric question for the user, not done here).
+**Held-out check.** Only after the user's DEV review of the replacement, ONE shot each: stage-2 held-out
+(`run_stage2_heldout.sh`) and stage-1 held-out for the v7 legs. Honest limit: both held-out sets were already used once
+(v4a, p021M); the v7 changes were designed from DEV numbers and the held-out FAILs on the same checks, so a second look
+is not fully blind; results are reported as such.
+**Not changed:** thresholds, DEV / held-out sets, the stage-2 recipe, the live loop and the 15:00 dry-run setup.
+**Stage-2 note (later):** `--base-variant v7x` builds the stage-2 env on v7x's stage-1 settings, so the leg speed term
+and the path term carry into stage 2 next to its own terms; check the step-0 reward split (INC-0066) before the pilot.
