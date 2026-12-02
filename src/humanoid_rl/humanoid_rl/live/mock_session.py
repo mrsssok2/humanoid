@@ -25,22 +25,26 @@ class SegOut:
     gate_counts: dict
     lat_ms: list
     xy: list = field(default_factory=list)
+    qs: list = field(default_factory=list)
 
 
-def run_segment(sim, loop, gate, names, frames, limits, caps, rate_hz=50.0, n_steps=None, stop_at=None, default=None):
+def run_segment(sim, loop, gate, names, frames, limits, caps, rate_hz=50.0, n_steps=None, stop_at=None, default=None,
+                still_qd=None):
     dt = 1.0 / rate_hz
     n = len(frames) if n_steps is None else n_steps
     st = sim.state()
     prev = {nm: float(v) for nm, v in zip(names, st.q)}
     gate.reset(prev)
-    counts, lat, xy = Counter(), [], []
+    counts, lat, xy, qs = Counter(), [], [], []
     viol = track_after = 0
     fell, settle, steps = False, None, n
     for k in range(n):
         st = sim.state()
         xy.append(None if st.xy is None else np.asarray(st.xy, float).copy())
+        qs.append(np.asarray(st.q, float).copy())
         if stop_at is not None and k > stop_at and settle is None and default is not None \
-                and np.all(np.abs(np.asarray(st.q) - default) <= SETTLE_TOL):
+                and np.all(np.abs(np.asarray(st.q) - default) <= SETTLE_TOL) \
+                and (still_qd is None or np.all(np.abs(np.asarray(st.qd)) <= still_qd)):
             settle = (k - stop_at) * dt
         t = k * dt
         ref = frames[k] if k < len(frames) else None
@@ -69,7 +73,7 @@ def run_segment(sim, loop, gate, names, frames, limits, caps, rate_hz=50.0, n_st
     completion = 1.0 if not fell else (min(steps, n_ref) / n_ref if n_ref else 0.0)
     if fell:
         settle = None
-    return SegOut(steps, n_ref, fell, completion, viol, track_after, settle, dict(counts), lat, xy)
+    return SegOut(steps, n_ref, fell, completion, viol, track_after, settle, dict(counts), lat, xy, qs)
 
 
 def check(th, gated, ungated, stand, stops, lat_ms, violations):

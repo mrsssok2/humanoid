@@ -101,12 +101,16 @@ def main():
     lat += o.lat_ms
     xy = [p for p in o.xy if p is not None]
     stand = (int(o.fell), float(np.linalg.norm(xy[-1] - xy[0])) if xy else float("nan"))
+    stand_pose = np.mean(np.asarray(o.qs[-int(round(1.0 / dt)):]), axis=0)     # the policy's own stand pose (settle ref)
     print("stand 20 s:", stand, flush=True)
+    M = TH["mock_session"]
+    assert M["stop_settle_reference"] == "policy_stand_pose_dev_stand_20s_last_1s"
 
     stops = []
     for k in order[:a.stop_segments]:
         fr = frames(k)
-        s = go(fr, ramp_s_for(fr[0].q, default, cap_arr), True, n_steps=100 + 150, stop_at=100, default=default)
+        s = go(fr, ramp_s_for(fr[0].q, default, cap_arr), True, n_steps=100 + 150, stop_at=100, default=stand_pose,
+               still_qd=M["stop_settle_still_qd_max_rad_s"])
         viol += s.violations
         lat += s.lat_ms
         stops.append(s)
@@ -119,7 +123,11 @@ def main():
            "policy": a.policy, "policy_sha256": hashlib.sha256(Path(a.policy).read_bytes()).hexdigest(),
            "model": a.model, "bank": a.bank, "segments": [str(bank.ids[k]) for k in order],
            "stops": [{"fell": s.fell, "settle_s": s.settle_s, "track_after_stop": s.track_after_stop,
-                      "gate": s.gate_counts} for s in stops],
+                      "gate": s.gate_counts,
+                      "end_dev_from_stand_pose_rad": float(np.abs(s.qs[-1] - stand_pose).max()) if s.qs else None}
+                     for s in stops],
+           "stand_pose": {n: float(v) for n, v in zip(names, stand_pose)},
+           "stand_pose_vs_default_max_rad": float(np.abs(stand_pose - default).max()),
            "per_segment": per,
            "not_tested": ["webcam / MediaPipe / retarget front end (DEV mocap stands in for the operator)",
                           "ROS transport and timing", "Gazebo display", "noise / pushes"]}
