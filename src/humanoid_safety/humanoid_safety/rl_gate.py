@@ -6,8 +6,10 @@ step(target, target_t, mode, now, measured, allowed, stop, fallen) -> RLCmd(q, s
   stopped  -> a stop this tick is latched at `now` (also when not allowed) and this tick's target is never applied;
               clear_stop() is called for a mode message that arrives after the stop's tick (arbiter rule)
   stand-only (not allowed = wrong mode, or a stop latched): a FRESH "stand" target passes (status "stand"; while stopped
-              it must be stamped after the stop), else hold ("stopped" / "blocked"). The policy's stand is what keeps the
-              MuJoCo G1 up: it falls on a PD hold in ~1.5 s (INC-0067). Track targets never pass here.
+              it must be stamped after the stop); a fresh track / pre-stop target holds ("stopped" / "blocked"); NO fresh
+              target for stand_fresh_s -> "fallback" = PD hold at the last passed command (fallback_events counts each
+              entry; the safety node logs it). The policy's stand is what keeps the MuJoCo G1 up: on the PD hold alone
+              it falls in ~1.5 s (INC-0067), so a stop RELIES on the policy. Track targets never pass here.
   stale    -> no target or older than stale_timeout_s: hold
   clamped / rate_limited / ok -> limits from URDF + safety.yaml, per-tick speed from the safety.yaml caps
 engaged: False until a target has passed; the safety node publishes no actuator command before.
@@ -44,11 +46,13 @@ class RLCmd:
 
 
 class RLGate:
-    def __init__(self, limits: dict, caps: dict, rate_hz: float, stale_timeout_s: float):
+    def __init__(self, limits: dict, caps: dict, rate_hz: float, stale_timeout_s: float, stand_fresh_s: float | None = None):
         self.names = list(limits)
         self.limits = dict(limits)
         self.step_max = {n: caps[n] / rate_hz for n in self.names}
         self.timeout = stale_timeout_s
+        self.fresh = stale_timeout_s if stand_fresh_s is None else stand_fresh_s
+        self.fallback_events, self._in_fallback = 0, False
         self.last = None
         self.stop_t = None
         self.fallen = None
@@ -91,11 +95,16 @@ class RLGate:
             self.stop_t = now
             return RLCmd(dict(self.last), "stopped")
         if not allowed or self.stop_t is not None:     # stand-only: the policy's stand keeps the robot up (INC-0067)
-            hold = "stopped" if self.stop_t is not None else "blocked"
-            if mode != "stand" or target is None or target_t is None or now - target_t > self.timeout \
-                    or (self.stop_t is not None and target_t <= self.stop_t):
-                return RLCmd(dict(self.last), hold)
+            if target is None or target_t is None or now - target_t > self.fresh:
+                if not self._in_fallback:
+                    self.fallback_events += 1
+                self._in_fallback = True               # FALLBACK: PD hold at the last passed command (logged)
+                return RLCmd(dict(self.last), "fallback")
+            self._in_fallback = False
+            if mode != "stand" or (self.stop_t is not None and target_t <= self.stop_t):
+                return RLCmd(dict(self.last), "stopped" if self.stop_t is not None else "blocked")
             return self._move(target, "stand")
+        self._in_fallback = False
         if target is None or target_t is None or now - target_t > self.timeout:
             return RLCmd(dict(self.last), "stale")
         return self._move(target, "ok")

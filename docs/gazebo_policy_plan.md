@@ -140,6 +140,19 @@ webcam (Windows) -> MediaPipe -> UDP 9871 -> landmark_bridge_node -> retarget (a
       (b) the new nodes on sim time load the machine or Gazebo (4 Python nodes on a 1 kHz /clock).
   - Not tested: webcam / MediaPipe (DEV mocap and a synthetic stream stand in), the on-screen caption, walking
     references in Gazebo.
+- **Stand-only gate rule (user-confirmed 2026-12-02, with conditions; tests a5ee7f9, code below).** A STOP NOW RELIES ON
+  THE RL POLICY TO STAY UPRIGHT. That is a physical fact for a humanoid: the stock G1 cannot stand on a PD hold
+  (it falls in ~1.5 s, INC-0067), so "freeze" is not a safe state. After a stop, and whenever the mode is not camera,
+  the gate passes only the policy's "stand" targets:
+  - (a) every joint limit and speed cap in safety.yaml still applies (nothing loosened);
+  - (b) only fresh stand targets pass: none for `rl_stand_fresh_s` = 0.1 s (safety node parameter, checked by a
+    watchdog on the steady wall clock) -> FALLBACK = PD hold at the last command the gate passed, logged ("RL gate
+    FALLBACK #n"); the policy reporting fallen -> freeze at the measured pose. The fallback will not keep the robot up;
+    it only bounds what the actuators are told;
+  - (c) the stand comes from the policy's own stand frame (zero reference), never from operator data (tested: the stand
+    output does not change with the operator reference; the policy node tracks only in camera mode);
+  - (d) a stop latches; tracking resumes only after an explicit release (a mode message after the stop, i.e. the
+    operator selecting camera mode again).
 - **Diagnosis + fix, 2026-12-02 (user's split: CPU first, then Gazebo display-only):**
   - ROS loop WITHOUT Gazebo, wall clock (`scripts/rl_loop_check.sh`): 50 Hz, no starvation; the command reached the
     sim 2 ticks late (hops 19 / 10 / 10 ms, DDS ~1 ms) and the policy was `fallen` on every tick.

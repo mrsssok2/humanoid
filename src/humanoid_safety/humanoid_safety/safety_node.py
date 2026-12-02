@@ -38,6 +38,7 @@ from collections import Counter, deque
 import numpy as np
 import rclpy
 from builtin_interfaces.msg import Duration
+from rclpy.clock import Clock, ClockType
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile
 from geometry_msgs.msg import PoseStamped, TwistStamped
@@ -140,7 +141,10 @@ class SafetyNode(Node):
             scfg = load_safety_config(g("safety_config"))
             self.rl_names = list(LEG_JOINTS) + [n for n in UPPER_BODY_JOINTS if not n.startswith("neck")]
             lim, caps = rl_limits(scfg, URDFModel(G1PL_URDF), self.rl_names)
-            self.rl_gate = RLGate(lim, caps, g("rate_hz"), g("stale_timeout"))
+            self.declare_parameter("rl_stand_fresh_s", 0.1)   # stand targets older than this -> gate fallback (PD hold)
+            self.rl_gate = RLGate(lim, caps, g("rate_hz"), g("stale_timeout"), g("rl_stand_fresh_s"))
+            # watchdog on the STEADY wall clock (the RL loop's clock), not on Gazebo's sim time
+            self.create_timer(1.0 / g("rate_hz"), self._rl_watchdog, clock=Clock(clock_type=ClockType.STEADY_TIME))
             self.rl_pub = self.create_publisher(JointState, RL_ACTUATOR, 10)
             self.create_subscription(JointState, RL_TARGET, self._on_rl_target, 5)
             self.create_subscription(String, RL_STATUS, self._on_rl_status, 5)
@@ -325,9 +329,13 @@ class SafetyNode(Node):
         if len(self.rl_measured) < len(self.rl_names):
             return
         now = self._rl_now()
+        nfb = self.rl_gate.fallback_events
         out = self.rl_gate.step(self.rl_target, self.rl_target_t, self.rl_mode, now, self.rl_measured,
                                 self.mode == "camera", stop, self.rl_fallen or self.rl_mode == "off")
         self.rl_counts[out.status] += 1
+        if self.rl_gate.fallback_events != nfb:
+            self.get_logger().warn(f"RL gate FALLBACK #{self.rl_gate.fallback_events}: no fresh stand target for "
+                                   f"{self.get_parameter('rl_stand_fresh_s').value:.2f} s -> PD hold at the last command")
         self.rl_last_step = now
         if not self.rl_gate.engaged:       # nothing reaches the sim before the policy's first passed target (INC-0067)
             return
@@ -376,8 +384,11 @@ class SafetyNode(Node):
         self._rl_display_tick(now, d)
         if d.stop:                                             # latched already in _on_stop; re-latching is harmless
             self._rl_gate_step(stop=True)
-        elif self._rl_now() - self.rl_last_step > 1.5 / self.get_parameter("rate_hz").value:
-            self._rl_gate_step()                               # no target lately: the gate's stale / hold path
+
+    def _rl_watchdog(self):
+        """No target lately (wall clock): step the gate so its stale / fallback path acts within stand_fresh_s."""
+        if self._rl_now() - self.rl_last_step > 1.5 / self.get_parameter("rate_hz").value:
+            self._rl_gate_step()
 
     def _on_stop(self, _):
         """Acts at once (no waiting for the tick) AND marks the tick, so nothing else in it can undo the stop."""
