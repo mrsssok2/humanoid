@@ -16,7 +16,7 @@ not to be edited) and are judged against the policy's own MuJoCo result on the s
 | # | step | test / gate (committed before the step) |
 |---|---|---|
 | B0 | Gazebo model = the training model: stock G1 29 DoF (G1+ neck fixed), MJCF masses / inertias / armature / joint damping, foot geoms and floor friction copied from the MJCF; a `gz_ros2_control` EFFORT interface with a PD loop = Playground's actuators (kp / kd per joint from the MJCF, torque limits), 500 Hz physics, 50 Hz policy | host test: generated SDF / URDF numbers == the MJCF (no hand copies); gains read from one source |
-| B1 | Open-loop parity: the same recorded 29-target sequence (stand + small leg sine, as the A parity test) into MuJoCo and Gazebo | pre-registered NEW thresholds (TBD before B1: max \|dq\|, base height, foot contact timing); fail -> B2 is not run |
+| B1 | Open-loop parity: the same recorded 29-target sequence (stand + small leg sine, as the A parity test) into MuJoCo and Gazebo | pre-registered NEW thresholds (TBD before B1: max \|dq\|, base height, foot contact timing); fail on both engines (B2) -> B3 is not run |
 | B2 | Engine choice: DART (default) vs bullet-featherstone, ONLY on B1 numbers, decided before B3 | the B1 test on both engines, same thresholds |
 | B3 | Policy in the loop: stand 20 s, then the 40 DEV segments, 1 seed, through the version-A graph (policy node -> RLGate -> Gazebo) | `gazebo_policy_thresholds.yaml` as written (completion drop <= 0.15, stand 0 falls / 0.5 m, rms +0.03, keypoint +0.02, 0 safety violations, RTF >= 0.9, latency p99 <= 20 ms, stop settle <= 1 s) |
 | B4 | Only if B3 passes: a mock webcam session (recorded landmarks) on B, then live, only on the user's say | version-A mock thresholds, unchanged |
