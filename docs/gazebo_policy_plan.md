@@ -140,6 +140,29 @@ webcam (Windows) -> MediaPipe -> UDP 9871 -> landmark_bridge_node -> retarget (a
       (b) the new nodes on sim time load the machine or Gazebo (4 Python nodes on a 1 kHz /clock).
   - Not tested: webcam / MediaPipe (DEV mocap and a synthetic stream stand in), the on-screen caption, walking
     references in Gazebo.
+- **Diagnosis + fix, 2026-12-02 (user's split: CPU first, then Gazebo display-only):**
+  - ROS loop WITHOUT Gazebo, wall clock (`scripts/rl_loop_check.sh`): 50 Hz, no starvation; the command reached the
+    sim 2 ticks late (hops 19 / 10 / 10 ms, DDS ~1 ms) and the policy was `fallen` on every tick.
+  - In-process delay probe (`scripts/rl_loop_diag.py`, 40 DEV segments): 0 / 1 / 2 / 3 ticks -> 2 / 2 / 13 / 25 falls.
+  - INC-0067: the sim stepped before the policy's commands passed the gate (blocked until camera mode; a stop sends
+    mode_manager to idle); the G1 falls on the PD hold in ~1.5 s. INC-0068: the 2-tick delay came from timer-phased
+    nodes. Fix 05ab4b9 (tests 82218d2): gate stand-only when not allowed / stopped (fresh "stand" targets pass, track
+    never), `engaged`; sim waits for the first command; sim + policy on the wall clock, policy event-driven per sim
+    state, safety node gates each target on arrival. Verified: e2e 1.00 tick (training timing), no fall through stand /
+    track / stop; synthetic landmark stream -> bridge -> teleop full body -> policy: 975 frames tracked, no fall.
+  - Gazebo display check after the fix (thresholds unchanged): DISPLAY FAIL, but the robot no longer falls: base err
+    p95 0.0014 m PASS, caption PASS, joint err p95 0.077 rad FAIL, neck violations 2 FAIL, RTF 0.476 FAIL.
+  - Display-only replay of a recorded MuJoCo stream (no policy / sim node): RTF 0.457 (feet raised 5 cm clear of the
+    floor: 0.493), joint err p95 0.24-0.25: the display path itself holds Gazebo near half real time; floor contact is
+    not the cause. RTF root cause still open (no incident yet). The RL loop no longer depends on Gazebo's clock.
+  - Stop settle (measured, test unchanged): within 3 s the robot is still (max |qd| <= 0.06 rad/s; ROS 0.0013), but
+    held 0.05-0.135 rad off the nominal stand pose, mostly ankle pitch / roll (in-process 9/10 stops ~0.09 rad,
+    05_03#0 0.22 rad). Question for the user: the 0.05 rad criterion vs a still, balanced stand.
+  - Dance drop: segment 05_02#1 gated 0.27 vs ungated 1.00; the gate rate-limited 32 of the 135 ticks before the fall
+    (no clamps); ungated it exceeded the caps on 28 ticks.
+  - Front-end limits for a live session: teleop sends pose_request x = y = 0 (the base xy comes from the safety node's
+    foot lock), so the policy gets no forward / side velocity from the operator (turning and height only); leg
+    calibration needs < 0.12 rad spread over 1 s (synthetic 5 mm landmark noise never calibrates).
 - **Known risk, to be measured, not fixed by loosening caps:**
   - The gate rate-limits the policy's leg targets to the safety.yaml caps. Training never did that (the final DEV
     speed_caps value is 0.895: leg targets exceed the caps in most frames), so live balance may suffer.

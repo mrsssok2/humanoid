@@ -1,0 +1,11 @@
+ Container humanoid_rl_display_check Creating 
+ Container humanoid_rl_display_check Created 
+PASS caption True
+FAIL display_joint_err_p95 0.2375180742941677
+PASS display_base_err_p95 0.011895282870874385
+FAIL neck_violations 2
+FAIL real_time_factor 0.49263064565374
+DISPLAY FAIL
+terminate called without an active exception
+bash: line 8:   329 Aborted                 python3 scripts/rl_display_probe.py docs/results/data/rl_live/display_replay/result.json rl_runs/live/diag/stream_up5cm.npz
+

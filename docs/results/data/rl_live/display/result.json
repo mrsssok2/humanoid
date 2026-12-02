@@ -7,21 +7,21 @@
   },
   "display_joint_err_p95": {
    "pass": false,
-   "value": 0.1925305683214036,
-   "n": 2052
+   "value": 0.07721154933674138,
+   "n": 11887
   },
   "display_base_err_p95": {
-   "pass": false,
-   "value": 0.03818915393293107,
-   "n": 2115
+   "pass": true,
+   "value": 0.001421735974230935,
+   "n": 2796
   },
   "neck_violations": {
-   "pass": true,
-   "value": 0
+   "pass": false,
+   "value": 2
   },
   "real_time_factor": {
    "pass": false,
-   "value": 0.08207411830815299
+   "value": 0.47575040485691555
   }
  },
  "log": [
@@ -29,7 +29,9 @@
   "mode camera"
  ],
  "policy_status": {
-  "fallen": 210
+  "no_reference": 662,
+  "ok": 1499,
+  "stopped": 525
  },
  "stream_stats": {
   "mode": "camera",
@@ -38,11 +40,13 @@
   "walk_gate": {},
   "leg_gate": {},
   "rl_gate": {
-   "blocked": 61,
-   "fallen": 238
+   "stand": 1783,
+   "ok": 2016,
+   "rate_limited": 9,
+   "stopped": 2
   },
   "rl_display": {
-   "ok": 299
+   "ok": 1800
   },
   "target_to_cmd_ms": {
    "p50": NaN,
@@ -52,12 +56,12 @@
  },
  "caption": "physics: MuJoCo (stock G1, 29 DoF, the policy's training model) | rendering: Gazebo (display only) | G1+ neck moved kinematically (not simulated)",
  "n": {
-  "gz_js": 2052,
-  "mj_js": 218,
-  "gz_pose": 2115,
-  "neck_cmds": 206
+  "gz_js": 11887,
+  "mj_js": 2646,
+  "gz_pose": 2796,
+  "neck_cmds": 1191
  },
- "stop_at_s": 40.00167512893677,
+ "stop_at_s": 40.00817656517029,
  "not_tested": [
   "webcam / MediaPipe (synthetic operator stream)",
   "a walking reference (base pose constant)",
