@@ -95,3 +95,13 @@ def test_rl_nodes_on_the_wall_clock():
     for node in ("mujoco_sim_node", "stage2_policy_node"):
         i = src.index(f'executable="{node}"')
         assert '"use_sim_time": False' in src[i:i + 300], node
+
+
+def test_rl_nodes_start_after_all_controller_spawners():
+    """INC-0070: the RL loop started while ros2_control was still spawning controllers; target pauses (115-344 ms)
+    and a 332 ms safety-node stall fell in that window. The sim + policy nodes start only after EVERY spawner exited."""
+    src = (ROOT / "src/humanoid_bringup/launch/sim.launch.py").read_text()
+    assert "def _after_spawners" in src and "OnProcessExit(target_action=s, on_exit=_after_spawners)" in src
+    assert 'acts.append(Node(package="humanoid_rl"' not in src             # never started directly
+    i = src.index('executable="mujoco_sim_node"')
+    assert "rl_nodes" in src[max(0, i - 300):i]
