@@ -1,0 +1,19 @@
+{
+ "rtf": 0.8799918583879698,
+ "fallback_total": 2,
+ "fallback_after_first_command": 1,
+ "safety_cpu_pct": {
+  "mean": 27.39090909090909,
+  "max": 35.5,
+  "n": 11
+ },
+ "gz_sim_cpu_pct_mean": 62.929545454545455,
+ "calibrated": true,
+ "calib_t_s": -0.005400657653808594,
+ "spread_p50_rad": 0.28866775159266467,
+ "policy_status": {
+  "no_reference": 129,
+  "ok": 277,
+  "fallen": 5645
+ }
+}

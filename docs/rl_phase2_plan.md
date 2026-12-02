@@ -972,3 +972,27 @@ is not fully blind; results are reported as such.
 **Not changed:** thresholds, DEV / held-out sets, the stage-2 recipe, the live loop and the 15:00 dry-run setup.
 **Stage-2 note (later):** `--base-variant v7x` builds the stage-2 env on v7x's stage-1 settings, so the leg speed term
 and the path term carry into stage 2 next to its own terms; check the step-0 reward split (INC-0066) before the pilot.
+
+## 28. Version A webcam dry runs (2026-12-02 15:20-15:33 IST; diagnostic, not judged; under the lock)
+Camera check first (`webcam_net_check.sh`, body_cam `--host 127.0.0.1`): two checks got 0 frames (cause on the Windows
+side, not identified; the WSL self-test got 150/150), the third 2616/2616, net p50 1.6 / p99 7.9 ms, capture -> receive
+p50 49 / p99 74 ms, ~17 fps. body_cam's preview showed "rtt 8359 ms" at the same time (open: not explained yet).
+Data: `docs/results/data/rl_live/webcam_dryrun/run{1,2,3}_{summary,probe}.json`, `run2_fall_timeline.json`.
+
+| | run 1 | run 2 | run 3 |
+|---|---|---|---|
+| options | WALL=1, 300 s, GUI | WALL=1 EVENTS=1, 120 s, GUI | WALL=1 WALK_XY=1 EVENTS=1, 80 s, no GUI |
+| camera fps | 9-10 | 7-9 | **16-18** |
+| legs visible (mean) / calibrated | 23 % / no | 35 % / yes | 67 % / no (1 s spread p50 0.26, limit 0.12) |
+| tracking ticks / falls | 0 / 0 | 277 / **1** (INC-0071) | 0 / 0 |
+| policy rate | ~50 Hz | ~50 Hz | ~50 Hz |
+| gate | 2 FALLBACK (1 after the first command) | 216 rate-limited + 2 clamped of 278 tracking ticks; 2 FALLBACK (1 after) | 0 FALLBACK |
+| stop | latched, robot kept standing | latched (already fallen) | latched, robot kept standing |
+| RTF / safety-node CPU mean / gz-sim CPU | 0.93 / 64 % / 61 % | 0.88 / 27 % / 63 % | 1.00 / 16 % / 56 % |
+**Executor (user's rule):** EVENTS=1 wins on safety-node CPU (16-27 % vs 64 %) with no worse FALLBACK or RTF -> tonight's
+session uses `EVENTS=1`; the code default stays off. **Not tested:** walking xy (run 3 never calibrated), a stop during
+tracking, more than one tracking episode. Stop latency was not measured to the ms (the probe logs 2 s status lines).
+**Findings:** (1) the Gazebo GUI halves the Windows capture rate (17 -> 7-10 fps); (2) leg calibration rarely succeeds
+at these rates and framings (0.12 rad / 1 s unchanged; not assessed); (3) the only tracking episode fell forward after
+the operator leaned (waist pitch to the 0.52 limit) while the gate rate-limited 78 % of the policy's targets
+(INC-0071, cause not separated; next: CPU replay of the recorded reference with / without the lean and the rate limit).

@@ -1,0 +1,46 @@
+{
+ "diagnostic": "webcam dry run (not a judged run)",
+ "rtf": 0.9291184391522143,
+ "duration_s": 301.49439096450806,
+ "frames": 3091,
+ "leg_calibration": {
+  "calibrated": false,
+  "t_s": null,
+  "limit_rad": 0.12,
+  "window_s": 1.0,
+  "spread_1s_windows": {
+   "n": 11,
+   "min": 0.041381147534688446,
+   "p50": 0.5190776165128661,
+   "frac_under_limit": 0.09090909090909091
+  }
+ },
+ "legs_visible_frac_mean": 0.2299283154121864,
+ "policy_status": {
+  "no_reference": 14468,
+  "stopped": 600
+ },
+ "stream_stats": {
+  "mode": "camera",
+  "stopped": true,
+  "gate": {},
+  "walk_gate": {},
+  "leg_gate": {},
+  "rl_gate": {
+   "fallback": 28,
+   "stand": 746,
+   "ok": 14495,
+   "stopped": 2
+  },
+  "rl_display": {
+   "no_sim": 568,
+   "ok": 15122
+  },
+  "target_to_cmd_ms": {
+   "p50": NaN,
+   "p95": NaN,
+   "n": 0
+  }
+ },
+ "stop_sent_at_s": 289.4467968940735
+}
