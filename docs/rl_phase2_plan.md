@@ -1023,3 +1023,15 @@ reference yaw +2.99 (= 5 x 0.6), robot +2.79; walk 0.3 + turn 0.4: reference 1.2
 -> no sign / frame / yaw-integration bug: the reference integrates the command exactly and the error is the robot's
 under-speed (~60 % of 0.4 m/s from rest). v4a's leg_speed_cap term is 0.205-0.254 (20-25 % of leg joint-steps over a
 cap) even standing. Section-27 judgement needs the real v7 checkpoints (keep every `s000/*`), not the probe-chosen exports.
+**v7 results in + section-27 candidate list (fixed 2026-12-02 BEFORE any stage-2 eval).** Archives (sha256 verified on
+the box and here; box destroyed): `sweep_v7a_v7b_v7c.tar.gz` 419158df...3e37, `v7_all_ckpts.tar.gz` fd3aae3e...b1b1 ->
+`rl_runs/review/v7_20261202/`. Box: every pilot best probe = step 0 (= v4a); winner v7b; full v7b early-stopped, best probe
+16,384,000 (probe drift 0.151 vs v4a 0.192), its stage-1 DEV: falls 2/196 FAIL, wz 0.2267 FAIL, stand drift 0.448 FAIL.
+Because the pilot exports are v4a, section 27's "each v7 export" is replaced by the REAL v7 checkpoints:
+1. v4a step 0 (reference, re-run on this evaluator commit);
+2. full v7b export (16,384,000);
+3-5. the NEWEST checkpoint of each pilot (v7a, v7b, v7c: the last state each training reached before the early stop).
+Pilot exports (= step 0 = v4a) are not evaluated. Each: stage-2 warm-start export (stage-1 legs, upper residual 0;
+`rl_train_stage2.py --export-warm-start`, own base variant) -> `rl_eval_stage2.py --set dev` (537 segments x 3 seeds), CPU,
+nice 19, one at a time, each under the shared lock only when no docker container runs, not before 17:50 IST (Gurdy 4.0).
+Eligibility and ranking unchanged (section 27, rule 2).
