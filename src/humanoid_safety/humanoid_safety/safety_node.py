@@ -20,6 +20,10 @@
        RL_ACTUATOR /humanoid/rl/actuator_cmd (flag rl_stage2_live) -> the MuJoCo sim node: RLGate (URDF + safety.yaml
                               limits and speed caps; stop always wins, only "stand" targets after it; fall -> freeze
                               at the measured pose). With the flag on, the kinematic camera outputs are skipped.
+       display (flag rl_stage2_live; Gazebo renders only): the MEASURED MuJoCo state (RL_SIM_JOINTS + RL_SIM_ODOM) ->
+                              upper / leg trajectory controllers + /humanoid/base/pose_cmd (full orientation); the G1+
+                              neck from the operator through its own RLGate (rl_display.RLDisplay); CAPTION latched on
+                              /humanoid/display/caption.
        /humanoid/safety/events (std_msgs/String, JSON): {"id","status": accepted|rejected|done|aborted|cancelled,"reason"}
        /humanoid/safety/stream_stats (std_msgs/String, JSON every 2 s): gate status counts, target->command latency
 Callbacks for mode/brain/target only push into a TickInbox; `_tick` drains it once per tick (brain motions are
@@ -37,6 +41,7 @@ from builtin_interfaces.msg import Duration
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile
 from geometry_msgs.msg import PoseStamped, TwistStamped
+from nav_msgs.msg import Odometry
 from sensor_msgs.msg import JointState
 from std_msgs.msg import Empty, String
 from trajectory_msgs.msg import JointTrajectory, JointTrajectoryPoint
@@ -46,9 +51,12 @@ from humanoid_safety.base_gate import BaseVelocityGate
 from humanoid_safety.base_pose_gate import BasePoseGate
 from humanoid_safety.full_body_clip import check_full_body, split
 from humanoid_safety.leg_gate import LegGate
-from humanoid_safety.rl_gate import RL_ACTUATOR, RL_SIM_JOINTS, RL_STATUS, RL_TARGET, RLGate, rl_limits
+from humanoid_safety.rl_display import CAPTION, DISPLAY_CAPTION, RLDisplay
+from humanoid_safety.rl_gate import RL_ACTUATOR, RL_SIM_JOINTS, RL_SIM_ODOM, RL_STATUS, RL_TARGET, RLGate, rl_limits
 from humanoid_safety.config import DEFAULT_SAFETY_CONFIG, load_safety_config
 from humanoid_safety.convert import clip_to_points, points_to_clip, sec_to_duration
+from humanoid_common.joints import LEG_JOINTS
+from humanoid_common.kinematics import URDFModel
 from humanoid_common.paths import G1PL_URDF
 from humanoid_safety.stream_gate import StreamGate
 from humanoid_safety.tracker import TrajectoryTracker
@@ -137,6 +145,17 @@ class SafetyNode(Node):
             self.create_subscription(JointState, RL_TARGET, self._on_rl_target, 5)
             self.create_subscription(String, RL_STATUS, self._on_rl_status, 5)
             self.create_subscription(JointState, RL_SIM_JOINTS, self._on_rl_js, 5)
+            # display (Gazebo renders only): the MEASURED MuJoCo state + the kinematic G1+ neck through its own gate
+            neck = [n for n in UPPER_BODY_JOINTS if n.startswith("neck")]
+            nlim, ncap = rl_limits(scfg, URDFModel(G1PL_URDF), neck)
+            self.rl_display = RLDisplay(UPPER_BODY_JOINTS, LEG_JOINTS, neck, nlim, ncap, g("rate_hz"), g("stale_timeout"))
+            self.rl_pose, self.rl_disp_counts = None, Counter()
+            self.create_subscription(Odometry, RL_SIM_ODOM, self._on_rl_odom, 5)
+            self.rl_leg_pub = self.leg_pub if self.legs else self.create_publisher(
+                JointTrajectory, "/leg_trajectory_controller/joint_trajectory", 10)
+            self.rl_pose_pub = self.pose_pub if self.full else self.create_publisher(PoseStamped, "/humanoid/base/pose_cmd", 10)
+            self.caption_pub = self.create_publisher(String, DISPLAY_CAPTION, LATCHED)
+            self.caption_pub.publish(String(data=CAPTION))
             self.get_logger().info("RL gate on (stage-2 policy -> MuJoCo sim; version A)")
         self.create_timer(1.0 / g("rate_hz"), self._tick)
         self.create_timer(2.0, self._publish_stats)
@@ -305,7 +324,36 @@ class SafetyNode(Node):
     def _on_rl_js(self, m):
         self.rl_measured.update({n: float(p) for n, p in zip(m.name, m.position)})
 
+    def _on_rl_odom(self, m):
+        p, o = m.pose.pose.position, m.pose.pose.orientation
+        self.rl_pose = ((p.x, p.y, p.z), (o.w, o.x, o.y, o.z))
+
+    def _rl_display_tick(self, now, d):
+        neck = self.target if self.mode == "camera" else None
+        out = self.rl_display.step(self.rl_measured if len(self.rl_measured) >= len(self.rl_names) else None,
+                                   self.rl_pose, neck, self.target_t, now, d.stop)
+        self.rl_disp_counts[out.status] += 1
+        if out.status != "ok":
+            return
+        dt = 2.0 / self.get_parameter("rate_hz").value
+        self._send(UPPER_BODY_JOINTS, [([out.upper[n] for n in UPPER_BODY_JOINTS], dt)])
+        msg = JointTrajectory()
+        msg.joint_names = list(LEG_JOINTS)
+        pt = JointTrajectoryPoint(positions=[out.legs[n] for n in LEG_JOINTS])
+        s, ns = sec_to_duration(dt)
+        pt.time_from_start = Duration(sec=s, nanosec=ns)
+        msg.points.append(pt)
+        self.rl_leg_pub.publish(msg)
+        (x, y, z), (w, qx, qy, qz) = out.pose
+        ps = PoseStamped()
+        ps.header.stamp, ps.header.frame_id = self.get_clock().now().to_msg(), "walk_odom"
+        ps.pose.position.x, ps.pose.position.y, ps.pose.position.z = x, y, z
+        o = ps.pose.orientation
+        o.w, o.x, o.y, o.z = w, qx, qy, qz
+        self.rl_pose_pub.publish(ps)
+
     def _rl_tick(self, now, d):
+        self._rl_display_tick(now, d)
         if len(self.rl_measured) < len(self.rl_names):
             return
         out = self.rl_gate.step(self.rl_target, self.rl_target_t, self.rl_mode, now, self.rl_measured,
@@ -402,6 +450,7 @@ class SafetyNode(Node):
             self._apply_mode(d.mode)
             if self.rl and not d.stop:
                 self.rl_gate.clear_stop(now)          # a mode message in a LATER tick than the stop unlatches it
+                self.rl_display.clear_stop(now)
         for m, reason in d.rejected:
             self._event(self._task_id(m), "rejected", reason)
         for m in d.brain:
@@ -467,6 +516,7 @@ class SafetyNode(Node):
                                                    "walk_gate": dict(self.walk_counts),
                                                    "leg_gate": dict(self.leg_counts),
                                                    "rl_gate": dict(self.rl_counts),
+                                                   "rl_display": dict(getattr(self, "rl_disp_counts", {})),
                                                    "target_to_cmd_ms": {"p50": float(np.nanpercentile(lat, 50)),
                                                                         "p95": float(np.nanpercentile(lat, 95)),
                                                                         "n": int(len(self.lat))}})))

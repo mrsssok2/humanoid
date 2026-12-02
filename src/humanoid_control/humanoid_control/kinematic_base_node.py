@@ -39,6 +39,10 @@ class KinematicBaseNode(Node):
         if g("ground_feet"):
             self.create_subscription(JointState, "/joint_states", self._on_js, 20)
         self.pose_mode, self.roll = bool(g("pose_mode")), 0.0
+        # version A display (flag rl_stage2_live): the pose_cmd carries the MuJoCo pelvis orientation; set it as is
+        # (incl. pitch) instead of rebuilding it from yaw + roll
+        self.full_orient = bool(load_flags().get("rl_stage2_live")) and self.pose_mode
+        self.quat_full = None
         if self.pose_mode:                                # full-body v2: the safety node's gated pose is SET as is
             self.create_subscription(PoseStamped, "/humanoid/base/pose_cmd", self._on_pose_cmd, 10)
         self.create_timer(1.0 / g("rate_hz"), self._tick)
@@ -68,11 +72,15 @@ class KinematicBaseNode(Node):
         yaw = math.atan2(2 * (o.w * o.z + o.x * o.y), 1 - 2 * (o.y * o.y + o.z * o.z))
         with self.lock:
             self.pose, self.roll = BasePose(p.x, p.y, p.z, yaw), roll
+            if self.full_orient:
+                self.quat_full = (o.x, o.y, o.z, o.w)
 
     def _quat(self, p):
         import math
         if not self.pose_mode:
             return yaw_to_quat(p.yaw)
+        if self.full_orient and self.quat_full is not None:
+            return self.quat_full
         cr, sr, cy, sy = math.cos(self.roll / 2), math.sin(self.roll / 2), math.cos(p.yaw / 2), math.sin(p.yaw / 2)
         return (cy * sr, sy * sr, sy * cr, cy * cr)                       # Rz(yaw) Rx(roll) as (x, y, z, w)
 
