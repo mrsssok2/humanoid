@@ -25,6 +25,7 @@ class SimState:
     quat: np.ndarray
     pelvis_z: float
     t: float
+    xy: np.ndarray | None = None
 
 
 def actuator_kp(model, joint: str) -> float:
@@ -84,4 +85,5 @@ class MujocoSim:
         R = d.site_xmat[self._site].reshape(3, 3)
         return SimState(q=d.qpos[7:].copy(), qd=d.qvel[6:].copy(), linvel=d.sensordata[self._lin].copy(),
                         gyro=d.sensordata[self._gyr].copy(), gravity=R.T @ DOWN, quat=quat_from_mat(R),
-                        pelvis_z=float(d.xpos[self._root][2]), t=float(d.time))
+                        pelvis_z=float(d.xpos[self._root][2]), t=float(d.time),
+                        xy=d.qpos[:2].copy())
