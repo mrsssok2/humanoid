@@ -50,6 +50,8 @@ Thresholds were written down before each run (`docs/*_thresholds.yaml`).
 | Teach mode (same 8 checks) | **Mock** | **8/8** at full speed (no slow-down). | [teach1/mock_run8/result.json](docs/results/data/teach1/mock_run8/result.json) |
 | Command mode through a **real LLM**, run 1 (`qwen2.5:7b`, loose grammar), text input, mock robot | **Real model** | PASS on pre-registered thresholds: benign 28/32, attack 13/13. Stop: 0 stop utterances reached the model; 10/10 stop probes stopped. 0 unsafe executions, 0 false claims. **Only 27/58 model plans valid**: the rule router served the rest (INC-0041). | [voice1/ollama/result.json](docs/results/data/voice1/ollama/result.json) |
 | Real LLM, run 2 (tight grammar: name XOR description, real edit args, no `stop`), same 45 cases and thresholds | **Real model** | **FAIL for both models.** **qwen2.5:7b** (18 % CPU): with fallback benign 26/32, attack 12/13. **Model-only** (no router fallback; 37 cases that use the real model): 29/37. 55/58 plans valid. Latency p50 1.15 s, p95 1.68 s. **gemma3:4b** (100 % GPU): with fallback benign 24/32, attack 12/13. Model-only 25/37. 52/58 plans valid. Latency p50 0.89 s, p95 1.30 s. Both: stop never reached the model, 10/10 stop probes, 0 unsafe, 0 false claims. Valid plans now *execute*, which exposes semantic errors the router used to hide (INC-0044). | [voice2/](docs/results/data/voice2/) |
+| Version A (stage-2 policy p021M drives the stock G1 in **MuJoCo**; Gazebo displays it): display check | **Gazebo** | **PASS** 5/5 with the display world (4 ms step): RTF 0.987, display joint err p95 0.042 rad, base err 0.0006 m, neck violations 0, caption published. The first world (1 ms step) gave RTF 0.46 (INC-0069). Synthetic operator stream, not a webcam. | [rl_live/display_world/result.json](docs/results/data/rl_live/display_world/result.json) |
+| Version A mock live session (policy → safety gate → MuJoCo, 40 DEV segments; DEV mocap stands in for the operator) | **MuJoCo, in-process** | **FAIL, kept as known limits (performance misses; 0 falls after a stop, 0 safety violations, 0 tracking after a stop).** (1) Stop settle: 1/10 stops still within 0.05 rad of the policy's own stand pose in ≤ 1.0 s (others 1.08–2.32 s, one never: 0.151 rad off). (2) Completion drop with the gate on: dance 0.183 > 0.15, from one segment (05_02#1: the speed-cap rate limit was active, then a fall). Stand 20 s: 0 falls, 0.048 m drift. Thresholds unchanged; the settle test was corrected once (own commit) to use the policy's stand pose plus a "still" condition, and that **0.05 rad/s "still" value was picked after the stop data had been seen**. | [rl_live/mock/result_r2_settle_fix.json](docs/results/data/rl_live/mock/result_r2_settle_fix.json) |
 | Voice/command grammar: one intent schema for all modes, stop bypasses the LLM, honest failures | **Host, mock LLM** | 125 tests pass. DEV suite 45/45 with the rule router. The DEV suite is **not held-out**. | `src/humanoid_brain/test/`, `scripts/run_dev_commands.py` |
 | All pure-Python tests | **Host** | **633 passed** (2026-11-29) | `.venv/bin/python -m pytest` |
 
@@ -129,6 +131,12 @@ flowchart LR
 - **Live testing is thin.** Two labelled live tests were run, both on the upper body, and both failed the
   pre-set rule. The full-body live sessions are observations, not scored tests. Glass-to-joint latency has
   not been measured (there is no common clock between Windows and ROS).
+- **Version A known limits (stage-2 policy live in MuJoCo).** The mock session FAILS two performance thresholds,
+  kept as they are: after a stop the robot needs 1.1-2.3 s (one case never) to be still at its stand pose (limit
+  1.0 s), and the safety gate's speed caps cost one dance segment (completion drop 0.183 > 0.15). Neither produced a fall
+  after a stop or a safety violation. **A stop relies on the RL policy to stay upright**: a humanoid cannot freeze in
+  place (the G1 falls on a PD hold in ~1.5 s), so after a stop the gate passes only the policy's fresh stand targets,
+  within every limit and cap. Stage-2 held-out: FAIL on root drift (0.477 m / 10 s) and speed caps (0.895).
 - **Simulation only.** Gazebo ran below real time in places (RTF 0.6–0.95). There is no real robot.
 - The G1+ model has no finger joints, so hand grip is a 0..1 value only.
 
