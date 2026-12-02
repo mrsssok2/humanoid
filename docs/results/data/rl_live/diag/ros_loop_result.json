@@ -1,0 +1,123 @@
+{
+ "diagnostic": "not a judged run; ROS loop without Gazebo, wall clock",
+ "log": [
+  "stack up: mujoco True",
+  "mode camera"
+ ],
+ "duration_s": 40.50103211402893,
+ "rate_hz": {
+  "sim_joints": 49.99872581762111,
+  "policy_target": 49.99872581762111,
+  "actuator_cmd": 49.99872581762111
+ },
+ "transport": {
+  "sim_joints": {
+   "p50_ms": 0.9059906005859375,
+   "p95_ms": 1.6344547271728516,
+   "max_ms": 6.416559219360352,
+   "n": 2025
+  },
+  "policy_target": {
+   "p50_ms": 0.8804798126220703,
+   "p95_ms": 1.3732433319091797,
+   "max_ms": 5.938291549682617,
+   "n": 2025
+  },
+  "actuator_cmd": {
+   "p50_ms": 0.7467269897460938,
+   "p95_ms": 1.277971267700195,
+   "max_ms": 16.81804656982422,
+   "n": 2025
+  }
+ },
+ "hops": {
+  "policy": {
+   "p50_ms": 19.252300262451172,
+   "p95_ms": 19.757390022277832,
+   "max_ms": 22.307634353637695,
+   "n": 2023
+  },
+  "safety": {
+   "p50_ms": 10.288476943969727,
+   "p95_ms": 11.978888511657715,
+   "max_ms": 19.89269256591797,
+   "n": 2023
+  },
+  "sim": {
+   "p50_ms": 10.435342788696289,
+   "p95_ms": 11.302924156188965,
+   "max_ms": 15.012264251708984,
+   "n": 2023
+  },
+  "e2e": {
+   "p50_ms": 39.98923301696777,
+   "p95_ms": 40.78092575073242,
+   "max_ms": 44.5551872253418,
+   "n": 2023
+  }
+ },
+ "e2e_ticks": {
+  "p50": 1.9994616508483887,
+  "p95": 2.039046287536621,
+  "max": 2.22775936126709
+ },
+ "policy_status": {
+  "fallen": 2094
+ },
+ "stream_stats": {
+  "mode": "idle",
+  "stopped": true,
+  "gate": {},
+  "walk_gate": {},
+  "leg_gate": {},
+  "rl_gate": {
+   "blocked": 61,
+   "fallen": 2306
+  },
+  "rl_display": {
+   "no_sim": 21,
+   "ok": 2367
+  },
+  "target_to_cmd_ms": {
+   "p50": NaN,
+   "p95": NaN,
+   "n": 0
+  }
+ },
+ "after_stop": {
+  "1s": {
+   "max_dev_rad": 0.06670380279556498,
+   "worst": "left_knee_joint",
+   "n_over_0.05": 2,
+   "over_0.05": {
+    "left_knee_joint": 0.067,
+    "right_knee_joint": 0.066
+   },
+   "max_speed_rad_s": 0.0595689340075535,
+   "speed_worst": "left_ankle_pitch_joint"
+  },
+  "3s": {
+   "max_dev_rad": 0.06918847120159322,
+   "worst": "left_knee_joint",
+   "n_over_0.05": 2,
+   "over_0.05": {
+    "left_knee_joint": 0.069,
+    "right_knee_joint": 0.069
+   },
+   "max_speed_rad_s": 0.03465555462739988,
+   "speed_worst": "left_ankle_pitch_joint"
+  },
+  "10s": {
+   "max_dev_rad": 0.06900799015555903,
+   "worst": "left_knee_joint",
+   "n_over_0.05": 2,
+   "over_0.05": {
+    "left_knee_joint": 0.069,
+    "right_knee_joint": 0.069
+   },
+   "max_speed_rad_s": 0.0013462686078717816,
+   "speed_worst": "left_ankle_pitch_joint"
+  }
+ },
+ "stop_at_s": 30.00079035758972
+}
