@@ -1,0 +1,249 @@
+{
+ "candidates": {
+  "v4a_step0": {
+   "verdict": "DEV FAIL",
+   "segments": 537,
+   "seeds": 3,
+   "checks": {
+    "completion_walk": 0.7617021276595745,
+    "completion_turn": 0.9137931034482759,
+    "completion_side_step": 0.9444444444444444,
+    "completion_wave": 1.0,
+    "completion_arm_gestures": 0.9759450171821306,
+    "completion_squat": 0.782608695652174,
+    "completion_lunge": 1.0,
+    "completion_kick": 0.7333333333333333,
+    "completion_dance": 0.7706093189964157,
+    "completion_small_hops": 1.0,
+    "joint_rms": 0.19441769932061545,
+    "joint_rms_per_category": {
+     "walk": 0.18736289880018217,
+     "arm_gestures": 0.21069780422348372,
+     "dance": 0.20090768468934436,
+     "side_step": 0.20420573593354693,
+     "turn": 0.18808499241025192,
+     "kick": 0.1816456588831815,
+     "wave": 0.23933984339237213,
+     "small_hops": 0.22604550421237946,
+     "squat": 0.18337231322571082,
+     "lunge": 0.18829844340130134
+    },
+    "keypoint_mpjpe": 0.07975408458378332,
+    "root_drift_per_10s": 0.46730702754357095,
+    "stand_20s": {
+     "falls": 0,
+     "drift_m": 0.2752498984336853
+    },
+    "targets_in_limits": 0,
+    "speed_caps": 0.9372617106225046
+   }
+  },
+  "v7b_full_16M": {
+   "verdict": "DEV FAIL",
+   "segments": 537,
+   "seeds": 3,
+   "checks": {
+    "completion_walk": 0.8070921985815603,
+    "completion_turn": 0.9482758620689655,
+    "completion_side_step": 0.9074074074074074,
+    "completion_wave": 1.0,
+    "completion_arm_gestures": 0.9725085910652921,
+    "completion_squat": 0.7971014492753623,
+    "completion_lunge": 1.0,
+    "completion_kick": 0.7,
+    "completion_dance": 0.7706093189964157,
+    "completion_small_hops": 1.0,
+    "joint_rms": 0.1955499017002991,
+    "joint_rms_per_category": {
+     "walk": 0.18946886389976225,
+     "arm_gestures": 0.21066161152962662,
+     "dance": 0.2017444868073907,
+     "side_step": 0.2073064370422947,
+     "turn": 0.1896902539513328,
+     "kick": 0.18195860158829463,
+     "wave": 0.2393353134393692,
+     "small_hops": 0.22731633484363556,
+     "squat": 0.18413975794206966,
+     "lunge": 0.18912667919088294
+    },
+    "keypoint_mpjpe": 0.08047882693589258,
+    "root_drift_per_10s": 0.46470325931873974,
+    "stand_20s": {
+     "falls": 0,
+     "drift_m": 0.28213152289390564
+    },
+    "targets_in_limits": 0,
+    "speed_caps": 0.9085726136804934
+   }
+  },
+  "v7b_pilot_8M": {
+   "verdict": "DEV FAIL",
+   "segments": 537,
+   "seeds": 3,
+   "checks": {
+    "completion_walk": 0.7588652482269503,
+    "completion_turn": 0.9655172413793104,
+    "completion_side_step": 0.9814814814814815,
+    "completion_wave": 1.0,
+    "completion_arm_gestures": 0.9621993127147767,
+    "completion_squat": 0.8115942028985508,
+    "completion_lunge": 1.0,
+    "completion_kick": 0.6666666666666666,
+    "completion_dance": 0.7562724014336918,
+    "completion_small_hops": 1.0,
+    "joint_rms": 0.1950020009914676,
+    "joint_rms_per_category": {
+     "walk": 0.18882915990374913,
+     "arm_gestures": 0.2107607048803142,
+     "dance": 0.2002285205851799,
+     "side_step": 0.20322469776531435,
+     "turn": 0.18878240253598916,
+     "kick": 0.1810464046895504,
+     "wave": 0.23959181706110635,
+     "small_hops": 0.2265088607867559,
+     "squat": 0.18560435543102877,
+     "lunge": 0.18955734372138977
+    },
+    "keypoint_mpjpe": 0.0807052646391653,
+    "root_drift_per_10s": 0.4472409743852718,
+    "stand_20s": {
+     "falls": 0,
+     "drift_m": 0.27418026328086853
+    },
+    "targets_in_limits": 0,
+    "speed_caps": 0.9242751865684834
+   }
+  },
+  "v7a_pilot_8M": {
+   "verdict": "DEV FAIL",
+   "segments": 537,
+   "seeds": 3,
+   "checks": {
+    "completion_walk": 0.8028368794326242,
+    "completion_turn": 0.9425287356321839,
+    "completion_side_step": 0.9444444444444444,
+    "completion_wave": 1.0,
+    "completion_arm_gestures": 0.9656357388316151,
+    "completion_squat": 0.8115942028985508,
+    "completion_lunge": 1.0,
+    "completion_kick": 0.6666666666666666,
+    "completion_dance": 0.7885304659498208,
+    "completion_small_hops": 1.0,
+    "joint_rms": 0.19500948142072277,
+    "joint_rms_per_category": {
+     "walk": 0.18815061222274818,
+     "arm_gestures": 0.21063710399157637,
+     "dance": 0.20249643058262087,
+     "side_step": 0.20517968576328427,
+     "turn": 0.1889477592052483,
+     "kick": 0.18077863454818727,
+     "wave": 0.2391154666741689,
+     "small_hops": 0.22524608174959818,
+     "squat": 0.18524560358907496,
+     "lunge": 0.1892070201811967
+    },
+    "keypoint_mpjpe": 0.07985692298218292,
+    "root_drift_per_10s": 0.4615619467706273,
+    "stand_20s": {
+     "falls": 0,
+     "drift_m": 0.2779398262500763
+    },
+    "targets_in_limits": 0,
+    "speed_caps": 0.918127663830804
+   }
+  },
+  "v7c_pilot_11M": {
+   "verdict": "DEV FAIL",
+   "segments": 537,
+   "seeds": 3,
+   "checks": {
+    "completion_walk": 0.7219858156028369,
+    "completion_turn": 0.8448275862068966,
+    "completion_side_step": 0.8888888888888888,
+    "completion_wave": 1.0,
+    "completion_arm_gestures": 0.9587628865979382,
+    "completion_squat": 0.782608695652174,
+    "completion_lunge": 1.0,
+    "completion_kick": 0.7,
+    "completion_dance": 0.7598566308243727,
+    "completion_small_hops": 0.8333333333333334,
+    "joint_rms": 0.19593272714967458,
+    "joint_rms_per_category": {
+     "walk": 0.1884651399841477,
+     "arm_gestures": 0.21199379442092767,
+     "dance": 0.2024333295324501,
+     "side_step": 0.20939834415912628,
+     "turn": 0.1900656045902343,
+     "kick": 0.1812967069092251,
+     "wave": 0.23884669442971548,
+     "small_hops": 0.22679203748703003,
+     "squat": 0.18362406420486946,
+     "lunge": 0.19181273767241724
+    },
+    "keypoint_mpjpe": 0.08069348241405122,
+    "root_drift_per_10s": 0.45010726257440153,
+    "stand_20s": {
+     "falls": 0,
+     "drift_m": 0.2813190519809723
+    },
+    "targets_in_limits": 0,
+    "speed_caps": 0.8786214448318589
+   }
+  }
+ },
+ "verdict": {
+  "rule": "plan section 27 rule 2",
+  "reference": "v4a_step0",
+  "ref_speed_caps": 0.9372617106225046,
+  "ref_root_drift": 0.46730702754357095,
+  "candidates": [
+   {
+    "name": "v7b_full_16M",
+    "eligible": false,
+    "speed_caps": 0.9085726136804934,
+    "root_drift": 0.46470325931873974,
+    "low_categories": [],
+    "stand_falls": 0,
+    "steps": 16384000
+   },
+   {
+    "name": "v7b_pilot_8M",
+    "eligible": false,
+    "speed_caps": 0.9242751865684834,
+    "root_drift": 0.4472409743852718,
+    "low_categories": [
+     "kick"
+    ],
+    "stand_falls": 0,
+    "steps": 8847360
+   },
+   {
+    "name": "v7a_pilot_8M",
+    "eligible": false,
+    "speed_caps": 0.918127663830804,
+    "root_drift": 0.4615619467706273,
+    "low_categories": [
+     "kick"
+    ],
+    "stand_falls": 0,
+    "steps": 8847360
+   },
+   {
+    "name": "v7c_pilot_11M",
+    "eligible": false,
+    "speed_caps": 0.8786214448318589,
+    "root_drift": 0.45010726257440153,
+    "low_categories": [
+     "turn",
+     "side_step",
+     "small_hops"
+    ],
+    "stand_falls": 0,
+    "steps": 11796480
+   }
+  ],
+  "evaluated": 4,
+  "eligible": false,
+  "winner": null
+ }
+}

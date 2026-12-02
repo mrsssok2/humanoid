@@ -1078,3 +1078,16 @@ last `eval/avg_episode_length` (progress.jsonl) is below half of its first. STOP
 then live only on the user's say. Held-out: one shot, after the user's DEV review (both sets already seen once).
 **Fail ->** p021M stays; INC-0071 stays open; no round 3 without the user.
 **Not changed:** thresholds, DEV / held-out sets, RLGate, safety.yaml, the live loop.
+
+**Section-27 RESULT (2026-12-02 12:20-16:13 UTC; local CPU, nice 19, under the lock; one evaluator commit af3d01f; full DEV
+537 x 3; `docs/results/data/rl_stage2/section27/summary.json`). NONE ELIGIBLE -> p021M stays; no v8 (rule 2).**
+| candidate (stage-2 step 0 of) | speed_caps (<= 0.469) | root_drift (<= 0.367) | categories below v4a - 0.05 | stand 20 s |
+|---|---|---|---|---|
+| v4a 000006389760 (reference) | 0.937 | 0.467 | - | 0 / 0.275 m |
+| v7b full 16.4M | 0.909 | 0.465 | none | 0 / 0.282 m |
+| v7b pilot 8.8M | 0.924 | 0.447 | kick 0.67 | 0 / 0.274 m |
+| v7a pilot 8.8M | 0.918 | 0.462 | kick 0.67 | 0 / 0.278 m |
+| v7c pilot 11.8M | 0.879 | 0.450 | turn 0.84, side_step 0.89, small_hops 0.83 | 0 / 0.281 m |
+joint_rms 0.194-0.196, keypoint 0.080-0.081 for all. Best speed-cap drop 6 % (v7c, weight -4), at the cost of three
+categories; the path term moved root_drift by at most 0.02. The leg-speed / path rewards in stage 1 do not carry into
+stage 2's step 0 in a useful amount. Arm R2b of section 29 is therefore not run; round 2 = R2a only.
