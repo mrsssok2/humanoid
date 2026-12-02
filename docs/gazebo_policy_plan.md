@@ -176,6 +176,13 @@ webcam (Windows) -> MediaPipe -> UDP 9871 -> landmark_bridge_node -> retarget (a
   - Front-end limits for a live session: teleop sends pose_request x = y = 0 (the base xy comes from the safety node's
     foot lock), so the policy gets no forward / side velocity from the operator (turning and height only); leg
     calibration needs < 0.12 rad spread over 1 s (synthetic 5 mm landmark noise never calibrates).
+- **Mock session re-run ONCE after the settle-test fix (1779c3a; thresholds otherwise unchanged): MOCK FAIL.**
+  `docs/results/data/rl_live/mock/result_r2_settle_fix.json`. The policy's stand pose (DEV 20 s stand, last 1 s) is
+  0.090 rad from the nominal default at most. Stop settle (within 0.05 rad of it AND every |qd| <= 0.05 rad/s): 0.80,
+  1.08, 1.08, 1.10, 1.18, 1.20, 1.26, 1.32, 2.32 s and never (05_03#0, ends 0.151 rad off): only 1 of 10 within 1.0 s
+  -> FAIL. Completion drop unchanged (dance 0.183, one segment) -> FAIL. Stand, violations, track after stop, stop
+  falls, latency PASS. rl_live_walk_xy cannot change this run (the in-process mock feeds the DEV root velocity
+  directly); the flag is exercised only through ROS.
 - **Known risk, to be measured, not fixed by loosening caps:**
   - The gate rate-limits the policy's leg targets to the safety.yaml caps. Training never did that (the final DEV
     speed_caps value is 0.895: leg targets exceed the caps in most frames), so live balance may suffer.
