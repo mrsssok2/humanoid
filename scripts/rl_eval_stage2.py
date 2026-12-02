@@ -38,6 +38,8 @@ def parse_args(argv=None):
     ap.add_argument("--variant", default=None, help="stage-1 base variant (default: the policy's meta.base_variant)")
     ap.add_argument("--seeds", type=int, default=TH["seeds_per_clip"])
     ap.add_argument("--max-segments", type=int, default=None)
+    ap.add_argument("--gate-in-env", action="store_true",
+                    help="evaluate under the live RLGate clamp + rate limit (as trained with --gate-in-env; INC-0071)")
     return ap.parse_args(argv)
 
 
@@ -126,6 +128,8 @@ def main():
     def run(bank, cases):
         cfg = default_config(variant)
         cfg.push_config.enable = False
+        if a.gate_in_env:
+            cfg.stage2.update(gate=1.0)
         env = G1TrackEnv(bank=bank, config=cfg, eval_mode=True)
         T = int(bank.joints.shape[1])
         lo, hi = (jp.asarray(x) for x in env._mj_model.jnt_range[1:].T)
@@ -164,7 +168,10 @@ def main():
                     sq_joint=jp.mean(jp.square(q - q_ref)), kp_err=jp.mean(jp.linalg.norm(kp - kp_ref, axis=-1)),
                     drift=jp.linalg.norm(d.qpos[0:2] - pref2),
                     out_lim=jp.any((tgt < lo - 1e-6) | (tgt > hi + 1e-6)),
-                    over_speed=jp.any(jp.abs(tgt - prev_t) / env.dt > env._all_caps + 1e-6))
+                    over_speed=jp.any(jp.abs(tgt - prev_t) / env.dt > env._all_caps + 1e-6),
+                    # what the policy ASKED for vs the gate's input (= tgt when the gate is off)
+                    raw_over=jp.any(jp.abs(st2.info["raw_targets"] - prev_t) / env.dt > env._all_caps + 1e-6),
+                    gate_active=st2.info["gate_active"] > 0.5)
                 alive2 = jp.maximum(alive, (st2.done > 0).astype(jp.float32))
                 return (st2, alive2, pref2, yref + env.dt * yaw_rate, t_alive + live * env.dt, tgt), out
             _, out = jax.lax.scan(body, carry, None, length=scan_length(T, float(np.max(np.asarray(env._b_ramp))), env.dt))
@@ -200,7 +207,9 @@ def main():
                     "mpjpe": float(np.mean(o["kp_err"][i][live])) if n else None,
                     "drift_per_10s": float(o["drift"][i][live][-1] / max(dur, 1e-6) * 10.0) if n else None,
                     "out_of_limit_frames": int(o["out_lim"][i][live].sum()),
-                    "over_speed_frames": int(o["over_speed"][i][live].sum()), "frames": n})
+                    "over_speed_frames": int(o["over_speed"][i][live].sum()),
+                    "raw_over_speed_frames": int(o["raw_over"][i][live].sum()),
+                    "gate_active_frames": int(o["gate_active"][i][live].sum()), "frames": n})
     # stand 20 s
     T_st = int(round(20.0 / dt))
     from humanoid_rl.train.g1_track_env import G1TrackEnv as _E
@@ -219,8 +228,16 @@ def main():
     checks, verdict = judge(per, {"falls": stand_falls, "drift_m": stand_drift}, cats_of, TH, a.set, partial)
     not_run = ["randomised falls (DR + pushes)", "stop test", "measured joint over-limit (only targets checked)"]
     ok = all(v[0] for v in checks.values())
+    n_fr = max(1, sum(e["frames"] for e in per))
+    gate = {"active_frame_fraction": sum(e["gate_active_frames"] for e in per) / n_fr,
+            "raw_over_speed_frame_fraction": sum(e["raw_over_speed_frames"] for e in per) / n_fr}
+    if a.gate_in_env:   # user decision 2026-12-02 (plan 29): a gated speed_caps pass never counts toward stage 2
+        gate["speed_caps_counted"] = False
+        gate["note"] = "speed_caps measures the GATED command (~0 by construction); raw_over_speed_frame_fraction is the speed measure"
+    print("gate (reported, not judged):", gate)
     Path(a.out).mkdir(parents=True, exist_ok=True)
     json.dump({"set": a.set, "base_variant": variant, "policy": a.policy, "bank": a.bank, "segments": K, "seeds": a.seeds, "verdict": verdict,
+               "gate_in_env": bool(a.gate_in_env), "gate": gate,
                "checks": {k: {"pass": bool(v[0]), "value": v[1]} for k, v in checks.items()}, "not_run": not_run,
                "episodes": per}, open(Path(a.out) / "result.json", "w"), indent=1, default=float)
     for k, v in checks.items():

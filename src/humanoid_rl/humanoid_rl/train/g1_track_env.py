@@ -49,7 +49,8 @@ def default_config(variant: str):
                       term_keypoint_m=0.60, term_keypoint_per_level=0.05,
                       root_pos=0.0, root_heading=0.0, stand_drift=0.0,   # root tracking: OFF (--root-track)
                       root_pos_lin=0.0, root_heading_lin=0.0,            # linear root penalty: OFF (--root-track-linear)
-                      speed_cap_bounded=0.0)                             # bounded speed-cap penalty: OFF (--speed-cap-bounded)
+                      speed_cap_bounded=0.0,                             # bounded speed-cap penalty: OFF (--speed-cap-bounded)
+                      gate=0.0)                                          # safety-gate clamp + rate limit in the env: OFF (--gate-in-env)
     return cfg
 
 
@@ -97,6 +98,11 @@ class G1TrackEnv(G1LegsJoystick):
         names = self._joint_names
         self._leg_lo = jp.asarray([max(lo_m[names.index(n)], ours[n][0]) for n in dist.LEGS])
         self._leg_hi = jp.asarray([min(hi_m[names.index(n)], ours[n][1]) for n in dist.LEGS])
+        self._gate_on = float(self._s2.get("gate", 0.0)) > 0.0      # INC-0071: train under the live RLGate's limits
+        if self._gate_on:
+            from ..stage2.gate import gate_arrays
+            g_lo, g_hi, g_step = gate_arrays(list(names[:29]))     # actuator order (= STOCK_G1_JOINTS)
+            self._g_lo, self._g_hi, self._g_step = (jp.asarray(x, jp.float32) for x in (g_lo, g_hi, g_step))
 
     @property
     def action_size(self) -> int:
@@ -155,6 +161,8 @@ class G1TrackEnv(G1LegsJoystick):
         info["command"] = jp.zeros(3)
         info["ref_xy"] = jp.zeros(2)              # anchored to the robot on the first step of every episode
         info["ref_yaw"] = jp.zeros(())
+        info["raw_targets"] = jp.zeros(29)        # targets before the in-env gate (= motor_targets when it is off)
+        info["gate_active"] = jp.zeros(())
         return info
 
     # ------------------------------------------------------------------ env api
@@ -202,6 +210,15 @@ class G1TrackEnv(G1LegsJoystick):
         leg_t = jp.clip(self._default_pose[self._leg_idx] + self._config.action_scale * action[:12],
                         self._leg_lo, self._leg_hi)
         leg_a = (leg_t - self._default_pose[self._leg_idx]) / self._config.action_scale
+        raw = jp.zeros(29).at[self._leg_idx].set(leg_t).at[self._up_idx].set(info["ub_target"])
+        info["raw_targets"] = raw
+        if self._gate_on:       # the live gate, against the previous command (actuator ctrl on an episode's first step)
+            from ..stage2.gate import gate_step
+            gated, info["gate_active"] = gate_step(jp, prev_targets, raw, self._g_lo, self._g_hi, self._g_step)
+            leg_a = (gated[self._leg_idx] - self._default_pose[self._leg_idx]) / self._config.action_scale
+            info["ub_target"] = gated[self._up_idx]
+        else:
+            info["gate_active"] = jp.zeros(())
         state = super().step(state.replace(info=info), leg_a)
         info, data = dict(state.info), state.data
 
@@ -213,7 +230,8 @@ class G1TrackEnv(G1LegsJoystick):
         kp = (data.xpos[self._kp_ids] - data.xpos[self._pelvis_id]) @ R
         d_kp = jp.linalg.norm(kp - kp_ref, axis=-1)
         h0 = self._init_q[2]
-        speed = jp.abs(info["motor_targets"] - prev_targets) / self.dt
+        # gate on: penalise what the policy ASKED for (the gated command never exceeds the caps)
+        speed = jp.abs((info["raw_targets"] if self._gate_on else info["motor_targets"]) - prev_targets) / self.dt
         terms = {
             "track_joint": jp.exp(-e_j / s["track_joint_sigma"] ** 2),
             "track_keypoint": jp.exp(-jp.mean(jp.square(d_kp)) / s["track_keypoint_sigma"] ** 2),

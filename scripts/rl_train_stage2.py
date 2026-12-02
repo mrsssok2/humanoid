@@ -77,6 +77,25 @@ def warm_start_params(stage1_ckpt: str, n_new_obs: int):
     return norm2, to_j(pol), to_j(val)
 
 
+def stage2_init_params(ckpt_path: str, base_variant: str):
+    """Fine-tune start (--init-from-stage2): a stage-2 checkpoint's own (normalizer, policy, value), no surgery. Its run
+    (ckpt/../..) must be a stage-2 run of the same stage-1 base variant."""
+    import jax
+    import jax.numpy as jnp
+    from brax.training import checkpoint
+    run = Path(ckpt_path).resolve().parents[1]
+    done = run / "DONE"
+    if not done.exists():
+        raise SystemExit(f"--init-from-stage2: {run} has no DONE (not a finished stage-2 run)")
+    d = json.loads(done.read_text())
+    if d.get("env") != "G1Track" or d.get("base_variant") != base_variant:
+        raise SystemExit(f"--init-from-stage2: {run} is env {d.get('env')!r} / base {d.get('base_variant')!r}, "
+                         f"need G1Track / {base_variant}")
+    norm, policy, value = checkpoint.load(str(ckpt_path))[:3]
+    return norm, jax.tree.map(lambda x: jnp.asarray(x, jnp.float32), policy), \
+        jax.tree.map(lambda x: jnp.asarray(x, jnp.float32), value)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--ckpt-dir", required=True)
@@ -95,6 +114,10 @@ def main():
                     help="bounded speed-cap penalty 1 - exp(-excess/50), weight -1; unbounded term off (default off; INC-0066)")
     ap.add_argument("--root-track-linear", action="store_true",
                     help="root tracking with LINEAR position / heading penalties (no saturation) + standing drift (default off)")
+    ap.add_argument("--gate-in-env", action="store_true",
+                    help="train under the live RLGate's clamp + rate limit from safety.yaml (default off; INC-0071)")
+    ap.add_argument("--init-from-stage2", default=None,
+                    help="fine-tune from this stage-2 checkpoint folder (e.g. p021M) instead of the stage-1 warm start")
     a = ap.parse_args()
     if not a.bank and not a.export_warm_start:
         ap.error("--bank is required for training")
@@ -141,8 +164,10 @@ def main():
     session = ckpt / f"s{len(list(ckpt.glob('s[0-9][0-9][0-9]'))):03d}"
     remaining = cfg.num_timesteps - done
     check_base_variant(a.warm_start, a.base_variant)
-    warm = None if prev else warm_start_checkpoint(a.warm_start)
-    meta = {"env": "G1Track", "base_variant": a.base_variant, "root_track": a.root_track, "root_track_linear": a.root_track_linear, "speed_cap_bounded": a.speed_cap_bounded, "total": cfg.num_timesteps, "num_envs": cfg.num_envs, "smoke": a.smoke,
+    init_s2 = str(s1.abs_path(a.init_from_stage2)) if a.init_from_stage2 else None
+    warm = None if prev or init_s2 else warm_start_checkpoint(a.warm_start)
+    meta = {"env": "G1Track", "base_variant": a.base_variant, "gate_in_env": a.gate_in_env,
+            "init_from_stage2": init_s2, "root_track": a.root_track, "root_track_linear": a.root_track_linear, "speed_cap_bounded": a.speed_cap_bounded, "total": cfg.num_timesteps, "num_envs": cfg.num_envs, "smoke": a.smoke,
             "done_before": done, "warm_start": warm, "bank": a.bank, "devices": [str(d) for d in jax.devices()],
             "started": time.strftime("%Y-%m-%dT%H:%M:%S")}
     print(json.dumps(meta))
@@ -160,6 +185,8 @@ def main():
             c.stage2.update(speed_cap=0.0, speed_cap_bounded=-1.0)
         if a.root_track_linear:
             c.stage2.update(root_pos=0.0, root_heading=0.0, root_pos_lin=-1.0, root_heading_lin=-0.5, stand_drift=-1.0)
+        if a.gate_in_env:
+            c.stage2.update(gate=1.0)
         return c
 
     env, eval_env = (G1TrackEnv(bank=bank, config=env_config()) for _ in range(2))
@@ -181,6 +208,8 @@ def main():
     params.update(num_timesteps=remaining, num_evals=max(1, round(cfg.num_evals * remaining / cfg.num_timesteps)))
     restore = s1.newest_checkpoint(ckpt) if prev else None
     restore_params = warm_start_params(warm, N_NEW_OBS) if warm else None
+    if init_s2 and not prev:                 # fine-tune: only when this run has no own session yet
+        restore_params = stage2_init_params(init_s2, a.base_variant)
     _, trained, _ = ppo.train(
         environment=env, eval_env=eval_env, network_factory=net, seed=a.seed + done, progress_fn=progress,
         wrap_env_fn=wrapper.wrap_for_brax_training, randomization_fn=registry.get_domain_randomizer(base_env),
@@ -189,7 +218,8 @@ def main():
     pj = ckpt / "export/policy.json"
     exp = json.loads(pj.read_text())
     exp.setdefault("meta", {}).update(base_variant=a.base_variant, root_track=a.root_track,
-                                      root_track_linear=a.root_track_linear, speed_cap_bounded=a.speed_cap_bounded)
+                                      root_track_linear=a.root_track_linear, speed_cap_bounded=a.speed_cap_bounded,
+                                      gate_in_env=a.gate_in_env, init_from_stage2=init_s2)
     pj.write_text(json.dumps(exp))
     (ckpt / "DONE").write_text(json.dumps({**meta, "finished": time.strftime("%Y-%m-%dT%H:%M:%S")}))
 
