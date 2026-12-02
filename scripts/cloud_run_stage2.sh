@@ -3,6 +3,12 @@
 #   bash ~/humanoid/scripts/cloud_run_stage2.sh --price-per-h PRICE --currency USD --warm ~/v4a_warm.tar.gz \
 #        [--speed-cap-bounded] [--base-variant v4a] [--target-steps 200e6] [--num-envs 4096] [--spent-inr 46] [--usd-inr 93]
 #        [--banks ~/stage2_banks_v4a.tar.gz] [--cmu ~/cmu_clips.tar.gz]
+#        [--gate-in-env] [--init-stage2 ~/stage2_round2_pack/p021M_run/s000/000021790720] [--tag r2]
+# --gate-in-env (default off; INC-0071): train AND evaluate every DEV stage under the live RLGate clamp + rate limit
+#     (safety.yaml); the step-0 sanity also runs under it.
+# --init-stage2 CKPT (default off): fine-tune from this stage-2 checkpoint (its run folder = CKPT/../.. with DONE and
+#     export/policy.json); the step-0 sanity then evaluates THAT policy (the round-2 baseline), not the stage-1 export.
+# --tag NAME: run folder runs/stage2_<variant>_<NAME> (keeps round 2 apart from earlier runs on a reused disk).
 # --banks / --cmu (default off): REUSE what an earlier rental built (packed at the end of every run, see 5.) instead of
 #     downloading + retargeting ~700 CMU clips again (~1 h on the first Vast box). Banks are checked against the current
 #     motion set + DEV set (scripts/check_bank.py) before anything trains; a stale or wrong-split bank stops the script.
@@ -31,9 +37,8 @@ WORK=${WORK:-$BASE/humanoid}
 VENV=${VENV:-$BASE/humanoid-venv}
 if [ -f "$VENV/humanoid_env.sh" ]; then . "$VENV/humanoid_env.sh"; fi
 PY="$VENV/bin/python"
-"$PY" "$WORK/scripts/cloud_preflight.py" || { echo ">>> fix the box first (driver / GPU physics) <<<"; exit 2; }
 PRICE="" CURRENCY=INR USD_INR=93 WARM="" VARIANT=v4a TARGET=200e6 NENV=4096 SPENT_INR=0 CAP_INR=1000 DRY=0
-BANKS_TAR="" CMU_TAR="" TRAIN_EXTRA=()
+BANKS_TAR="" CMU_TAR="" TRAIN_EXTRA=() EVAL_EXTRA=() INIT_S2="" TAG=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --price-per-h) PRICE=$2; shift 2 ;;
@@ -50,15 +55,22 @@ while [ $# -gt 0 ]; do
     --root-track) TRAIN_EXTRA+=(--root-track); shift ;;   # stage-2 root tracking rewards (default off)
     --root-track-linear) TRAIN_EXTRA+=(--root-track-linear); shift ;;   # linear root penalties (default off)
     --speed-cap-bounded) TRAIN_EXTRA+=(--speed-cap-bounded); shift ;;   # bounded speed-cap penalty (default off, INC-0066)
+    --gate-in-env) TRAIN_EXTRA+=(--gate-in-env); EVAL_EXTRA+=(--gate-in-env); shift ;;   # live gate in the env (INC-0071)
+    --init-stage2) INIT_S2=$2; shift 2 ;;   # fine-tune from a stage-2 checkpoint (default: stage-1 warm start)
+    --tag) TAG=$2; shift 2 ;;
     *) echo "unknown argument $1"; exit 2 ;;
   esac
 done
 [ -x "$PY" ] || { echo "run scripts/cloud_setup.sh first ($PY missing)"; exit 2; }
+# GPU pre-flight (driver >= 13.0, GPU backend, 3 physics steps); after the argument parse so the CPU dry run can skip it
+if [ "$DRY" != 1 ]; then
+  "$PY" "$WORK/scripts/cloud_preflight.py" "$VARIANT" || { echo ">>> fix the box first (driver / GPU physics) <<<"; exit 2; }
+fi
 [ -n "$PRICE" ] || { echo "give --price-per-h (this instance's current price) - needed to project the cost"; exit 2; }
 [ -n "$WARM" ] || { echo "give --warm (the uploaded v4a_warm.tar.gz or a stage-1 run folder)"; exit 2; }
 case "$(echo "$CURRENCY" | tr a-z A-Z)" in INR|USD) ;; *) echo "--currency must be INR or USD"; exit 2 ;; esac
 destroy() { echo ">>> $1 - if you are done: download what you need, then DESTROY / DELETE THE INSTANCE (stopped still bills for disk) <<<"; }
-S=$BASE/runs/stage2_$VARIANT
+S=$BASE/runs/stage2_$VARIANT${TAG:+_$TAG}
 mkdir -p "$S"
 # toy sizes for the CPU dry run; the real run uses the full sets
 if [ "$DRY" = 1 ]; then
@@ -80,7 +92,7 @@ train() { "$PY" "$WORK/scripts/rl_train_stage2.py" --warm-start "$WARM_RUN" --ba
 train_rl() { train "$@" "${TRAIN_EXTRA[@]}"; }   # smoke / speed test / full run (not the step-0 export)
 dev_eval() {  # OUT POLICY BANK extra...
   local out=$1 pol=$2 bank=$3; shift 3
-  "$PY" "$WORK/scripts/rl_eval_stage2.py" "$out" --set dev --policy "$pol" --bank "$bank" --variant "$VARIANT" "$@" \
+  "$PY" "$WORK/scripts/rl_eval_stage2.py" "$out" --set dev --policy "$pol" --bank "$bank" --variant "$VARIANT" "$@" "${EVAL_EXTRA[@]}" \
     2>&1 | grep -Ev "$QUIET" | tee "$out.log" | grep -E "^(PASS|FAIL)|NOT RUN|rl_eval_stage2"
 }
 
@@ -114,6 +126,18 @@ if [ ! -f "$S/step0/WARM_EXPORT" ]; then
   [ -f "$S/step0/WARM_EXPORT" ] || { echo ">>> PRE-FLIGHT FAILED: the warm start does not load / does not match --base-variant $VARIANT <<<"; exit 2; }
 fi
 echo "pre-flight OK: $(cat "$S/step0/WARM_EXPORT")"
+STEP0_POLICY="$S/step0/export/policy.json"
+if [ -n "$INIT_S2" ]; then     # fine-tune start: the stage-2 checkpoint, its run's DONE + export must be there
+  INIT_S2=$(realpath "$INIT_S2") || { echo ">>> PRE-FLIGHT FAILED: --init-stage2 not found <<<"; exit 2; }
+  IRUN=$(dirname "$(dirname "$INIT_S2")")
+  [ -f "$IRUN/DONE" ] && [ -f "$IRUN/export/policy.json" ] \
+    || { echo ">>> PRE-FLIGHT FAILED: $IRUN needs DONE + export/policy.json <<<"; exit 2; }
+  grep -q "\"base_variant\": \"$VARIANT\"" "$IRUN/DONE" \
+    || { echo ">>> PRE-FLIGHT FAILED: --init-stage2 run is not base variant $VARIANT <<<"; exit 2; }
+  TRAIN_EXTRA+=(--init-from-stage2 "$INIT_S2")
+  STEP0_POLICY="$IRUN/export/policy.json"
+  echo "pre-flight OK: fine-tune from $INIT_S2"
+fi
 
 # 1. BANKS (reused from an earlier rental when given: checked against the current motion set + DEV set first)
 mkdir -p "$S/banks"
@@ -145,8 +169,8 @@ bank dev --split dev
 
 # 2. STEP-0 DEV SANITY
 if [ ! -f "$S/step0/eval_dev/result.json" ]; then
-  echo "== step-0 DEV sanity (stage-1 legs + the kinematic copy of the reference) =="
-  dev_eval "$S/step0/eval_dev" "$S/step0/export/policy.json" "$S/banks/dev.npz" "${EVAL_ALL[@]}"
+  echo "== step-0 DEV sanity: $STEP0_POLICY ${EVAL_EXTRA[*]} =="
+  dev_eval "$S/step0/eval_dev" "$STEP0_POLICY" "$S/banks/dev.npz" "${EVAL_ALL[@]}"
 fi
 
 # 3. SMOKE + partial DEV

@@ -1035,3 +1035,43 @@ Pilot exports (= step 0 = v4a) are not evaluated. Each: stage-2 warm-start expor
 `rl_train_stage2.py --export-warm-start`, own base variant) -> `rl_eval_stage2.py --set dev` (537 segments x 3 seeds), CPU,
 nice 19, one at a time, each under the shared lock only when no docker container runs, not before 17:50 IST (Gurdy 4.0).
 Eligibility and ranking unchanged (section 27, rule 2).
+
+## 29. Round 2: stage 2 fine-tuned UNDER the safety gate (2026-12-02; tests 73f348a BEFORE the code; rule pre-registered here, BEFORE any run)
+**Why (INC-0071).** Live, RLGate (safety.yaml clamps + per-tick rate limit) rate-limited 216 of p021M's 278 targets
+before the run-2 fall; p021M never trained with the gate (DEV speed_caps 0.895 = it asks for over-cap speeds on 90 % of
+frames). The policy acted on a robot that did not do what it commanded. Fix tried here: put the SAME gate into the
+training env, so the policy learns on the commands the robot really receives.
+**What changes (flag `--gate-in-env`, default off everywhere; `humanoid_rl/stage2/gate.py`, `test_stage2_gate_in_env.py`):**
+- `gate_step` = `RLGate._move` on arrays (clamp, then rate limit from the previous command; tested equal to RLGate);
+  limits and caps read through `rl_limits` (URDF + safety.yaml), no numbers in code.
+- `G1TrackEnv` gates the 29 targets before the physics step; `raw_targets` (what the policy asked for) and
+  `gate_active` are kept; the speed-cap reward term uses the RAW target speed when the gate is on.
+- `rl_train_stage2.py --gate-in-env --init-from-stage2 CKPT` fine-tunes from a stage-2 checkpoint (p021M:
+  `pilot20m_scb/s000/000021790720`); every other setting = the p021M recipe (`--root-track --speed-cap-bounded`, v4a).
+- `rl_eval_stage2.py --gate-in-env` adds `gate.active_frame_fraction` and `gate.raw_over_speed_frame_fraction`.
+**Metric note (measured 2026-12-02: the env's 29 speed caps == the gate's caps).** Under the gate the evaluator's
+`speed_caps` check measures the GATED command, so it is ~0 BY CONSTRUCTION. It is reported, never counted as evidence
+here. The thresholds file is unchanged; whether a gated speed_caps may ever count as a stage-2 PASS is the user's call.
+**Arms.** R2a (always): p021M + gate, fine-tune 20M steps. R2b (only if section 27 names an ELIGIBLE v7 checkpoint):
+the p021M recipe from that stage-1 checkpoint (`--base-variant v7x`, its own warm start) + gate, one 20M pilot. Each arm
+needs the user's OK for its rupee amount (measured speed test -> projection -> [y/N]).
+**Baseline B** = p021M evaluated UNDER the gate on the same box and commit (the box's step-0 sanity with
+`--init-stage2 ... --gate-in-env`; full DEV 537 x 3). Ungated p021M for reference: completion walk 0.96 / turn 0.97 /
+side_step 0.91 / wave 1.00 / arm 0.99 / squat 0.83 / lunge 1.00 / kick 0.77 / dance 0.86 / hops 1.00, joint_rms 0.184,
+keypoint 0.070, root_drift 0.548, stand 0 falls / 0.275 m.
+**Decision rule (all under the gate, full DEV 537 x 3, the run's FINAL export only - no checkpoint picking on DEV).**
+The round-2 policy C REPLACES p021M for version A only if ALL hold vs B:
+1. gate `active_frame_fraction` <= 0.5 x B's (the gate intervenes at most half as often: the INC-0071 claim);
+2. completion in every category >= B's - 0.05;
+3. stand_20s 0 falls, and root_drift_per_10s <= B's + 0.05;
+4. joint_rms <= B's + 0.02 rad and keypoint_mpjpe <= B's + 0.01 m.
+Reported, not judged: raw_over_speed_frame_fraction, gated speed_caps, the stage-2 verdict (its other checks still apply
+and likely still FAIL on root_drift; stage 2 stays FAIL on the thresholds whatever this rule says).
+R2b, if run, is judged by the same rule; if both pass: lower active fraction, then lower root_drift.
+**Box stop rule.** STOP 1 (after the 5M smoke + partial DEV under the gate): answer N if the smoke's partial-DEV completion
+falls > 0.15 below the step-0 sanity's partial numbers in any category (balance broke, as in INC-0066), or the smoke's
+last `eval/avg_episode_length` (progress.jsonl) is below half of its first. STOP 2 = the measured cost vs the shared cap.
+**Then (only after a PASS and the user's review):** the version-A mock session (thresholds 9f4e9cf, unchanged) with C,
+then live only on the user's say. Held-out: one shot, after the user's DEV review (both sets already seen once).
+**Fail ->** p021M stays; INC-0071 stays open; no round 3 without the user.
+**Not changed:** thresholds, DEV / held-out sets, RLGate, safety.yaml, the live loop.
