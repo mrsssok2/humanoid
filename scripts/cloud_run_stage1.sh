@@ -53,6 +53,7 @@ while [ $# -gt 0 ]; do
 done
 [ -x "$PY" ] || { echo "run scripts/cloud_setup.sh first"; exit 2; }
 [ -n "$PRICE" ] || { echo "give --price-per-h (this instance's current price) - needed to project the cost"; exit 2; }
+"$PY" "$WORK/scripts/cloud_preflight.py" "$( [ -n "$VARIANTS" ] && echo "${VARIANTS%%,*}" || echo "$VARIANT")" || { echo ">>> fix the box first (driver / GPU physics) <<<"; exit 2; }
 RUN=$BASE/runs/stage1_$VARIANT
 SPEED=$BASE/runs/stage1_${VARIANT}_speedtest
 CHECK_VARIANTS=$VARIANT

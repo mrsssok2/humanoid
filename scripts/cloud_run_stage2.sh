@@ -31,6 +31,7 @@ WORK=${WORK:-$BASE/humanoid}
 VENV=${VENV:-$BASE/humanoid-venv}
 if [ -f "$VENV/humanoid_env.sh" ]; then . "$VENV/humanoid_env.sh"; fi
 PY="$VENV/bin/python"
+"$PY" "$WORK/scripts/cloud_preflight.py" || { echo ">>> fix the box first (driver / GPU physics) <<<"; exit 2; }
 PRICE="" CURRENCY=INR USD_INR=93 WARM="" VARIANT=v4a TARGET=200e6 NENV=4096 SPENT_INR=0 CAP_INR=1000 DRY=0
 BANKS_TAR="" CMU_TAR="" TRAIN_EXTRA=()
 while [ $# -gt 0 ]; do
