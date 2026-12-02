@@ -45,4 +45,4 @@ def test_run_scripts_call_it_before_the_speed_test():
         src = (ROOT / s).read_text()
         i = src.index("scripts/cloud_preflight.py")
         assert "exit 2" in src[i:i + 300], s
-        assert i < src.index("speed test"), s
+        assert i < src.index('echo "== speed test'), s          # the speed test itself, not a comment mentioning it
