@@ -78,6 +78,7 @@ def test_trainer_eval_and_cloud_wiring():
     assert "update(gate=1.0)" in tr
     ev = (ROOT / "scripts/rl_eval_stage2.py").read_text()
     assert "--gate-in-env" in ev and "active_frame_fraction" in ev and "raw_over_speed_frame_fraction" in ev
+    assert '"speed_caps_counted"] = False' in ev        # user decision 2026-12-02: gated speed_caps never counts
     cl = (ROOT / "scripts/cloud_run_stage2.sh").read_text()
     for s in ("--gate-in-env", "--init-stage2", "--tag", "cloud_preflight.py", "[y/N]"):
         assert s in cl, s
