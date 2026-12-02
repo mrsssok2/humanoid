@@ -862,7 +862,7 @@ finished (results `rl_runs/stage2_final_20261201/`, sha256 5ccb3856...6e75b61c).
 **Reference:** step 0 (`step0/export`), evaluated in the same batch. It is never a candidate.
 **Eval:** local CPU, one evaluator commit for all six. Full DEV: `rl_eval_stage2.py --set dev`, 537 segments x 3 seeds,
 the downloaded DEV bank. `nice -n 19`, each eval takes the shared lock on its own, and only when no docker container
-runs. Not before 2026-12-02 00:30 UTC (06:00 IST). The box's own DEV numbers are not mixed in: the box's two step-0 runs
+runs. (The planned 06:00 IST start time was dropped on 2026-12-01 at the user's request; the evals ran 22:27-01:18 UTC.) The box's own DEV numbers are not mixed in: the box's two step-0 runs
 already differed by up to 0.04 in completion.
 **Rule (lexicographic, the user's order; `humanoid_rl/stage2/select.py`, tests `test_stage2_select.py`):**
 1. most completion categories with completion >= step-0 completion - 0.15 (a missing category does not count);
@@ -874,3 +874,20 @@ Root drift, speed_caps and the stage-2 verdict are reported, never ranked on.
 - The rule picks one checkpoint. The user reviews its DEV result against the stage-2 thresholds, which are unchanged.
 - Held-out runs only after that review, as one shot on that one checkpoint (section 23 wrapper).
 - No retraining or re-selection after the held-out result.
+
+**Result (2026-12-02, local CPU, one evaluator commit; `rl_runs/stage2_select/SELECTION.json`). Selected: p021M (pilot, 21.8M).**
+Step-0 reference: walk 0.76, turn 0.91, side_step 0.94, wave 1.00, arm_gestures 0.98, squat 0.78, lunge 1.00, kick 0.73,
+dance 0.77, small_hops 1.00; stand 0 falls, drift 0.275 m; joint_rms 0.194, keypoint 0.080.
+
+| cand | steps | (1) close | (2) stand falls / drift m | (3) joint_rms / keypoint | root drift* | speed_caps* | verdict* |
+|---|---|---|---|---|---|---|---|
+| **p021M** | 21.8M | 10/10 | 0 / **0.274** | 0.185 / 0.071 | 0.555 | 0.895 | DEV FAIL |
+| f106M | 106.5M | 10/10 | 0 / 0.486 | 0.172 / 0.061 | 0.796 | 0.949 | DEV FAIL |
+| f149M | 149.1M | 10/10 | 0 / 0.486 | 0.171 / 0.060 | 0.804 | 0.966 | DEV FAIL |
+| f064M | 63.9M | 10/10 | 0 / 0.632 | 0.178 / 0.064 | 0.682 | 0.929 | DEV FAIL |
+| f202M | 202.3M | 9/10 (lunge 0.81 < 0.85) | 0 / 0.522 | 0.168 / 0.058 | 0.770 | 0.966 | DEV FAIL |
+
+\* reported, not ranked. Why p021M: four candidates tie on rule 1 (10/10) and on falls (0); p021M has the lowest stand
+drift, so rule 2 decides it and rule 3 is never reached. The later checkpoints track better (joint_rms 0.168-0.178 vs
+0.185) but drift more while standing and break speed caps more often. Every candidate, step 0 included, has the DEV verdict
+FAIL. Held-out has not been run; it waits for the user's DEV review.
