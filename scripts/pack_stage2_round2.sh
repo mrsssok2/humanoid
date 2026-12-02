@@ -48,7 +48,7 @@ json.dump(d, open(sys.argv[2], "w"))
 PY
   R2B="$NAME ($VAR, $CK)"
 fi
-( cd "$P" && find . -type f | sort | xargs sha256sum > CKPT_SHA256SUMS )
+( cd "$P" && find . -type f ! -name CKPT_SHA256SUMS | sort | xargs sha256sum > "$TMP/sums" && mv "$TMP/sums" CKPT_SHA256SUMS )
 INIT='~/stage2_round2_pack/p021M_run/s000/'$P021_CK
 cat > "$P/PACK.txt" <<EOF
 stage-2 round 2 pack (p021M fine-tuned UNDER the safety gate; plan section 29, INC-0071), built $(date -u +%FT%TZ)
