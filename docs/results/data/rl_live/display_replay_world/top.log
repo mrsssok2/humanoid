@@ -1,0 +1,83 @@
+top - 05:08:17 up 15:22,  0 user,  load average: 4.07, 2.25, 1.87
+Tasks:  13 total,   1 running,  12 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 36.9 us, 10.8 sy,  0.0 ni, 52.2 id,  0.0 wa,  0.0 hi,  0.0 si,  0.0 st 
+MiB Mem :   7942.8 total,   3724.1 free,   2735.0 used,   1772.5 buff/cache     
+MiB Swap:   8192.0 total,   7890.3 free,    301.7 used.   5207.8 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+     79 ubuntu    20   0 3356384 274412 102516 S 100.0   3.4   0:27.58 gz sim -r -s -v 3 /home/ubuntu/humanoid/install/humanoid_bringup/share/humanoid_bringup/worlds/kinematic_walk_display.sdf
+    345 ubuntu    20   0 1296176 110672  43896 S  90.0   1.4   0:16.17 python3 scripts/rl_display_probe.py docs/results/data/rl_live/display_replay_world/result.json rl_runs/live/diag/stream.npz
+     82 ubuntu    20   0  808132  79632  37416 S  70.0   1.0   0:19.15 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_safety/lib/humanoid_safety/safety_node --ros-args --params-file /tmp/launch_params_3jqctm8j
+     83 ubuntu    20   0 1202724  88336  43212 S  30.0   1.1   0:10.51 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_control/lib/humanoid_control/kinematic_base_node --ros-args --params-file /tmp/launch_params_tzo3ndus
+     81 ubuntu    20   0  801300  72900  35004 S  20.0   0.9   0:07.15 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_control/lib/humanoid_control/mode_manager_node --ros-args --params-file /tmp/launch_params_r9jtmrpc
+     76 ubuntu    20   0  685784  35924  25884 S  10.0   0.4   0:03.28 /opt/ros/jazzy/lib/robot_state_publisher/robot_state_publisher --ros-args --params-file /tmp/launch_params_vly0yzf_
+      1 ubuntu    20   0    1016    700    648 S   0.0   0.0   0:00.05 /sbin/docker-init -- /entrypoint.sh bash -c    cd ~/humanoid; source /opt/ros/jazzy/setup.bash; source install/setup.bash   export HUMANOID_FLAGS=$HOME/humanoid/docs/results/dat+
+      7 ubuntu    20   0    4896   3836   3372 S   0.0   0.0   0:00.02 bash -c    cd ~/humanoid; source /opt/ros/jazzy/setup.bash; source install/setup.bash   export HUMANOID_FLAGS=$HOME/humanoid/docs/results/data/rl_live/display_replay_world/flags+
+     39 ubuntu    20   0  201232  44452  16052 S   0.0   0.5   0:00.76 /usr/bin/python3 /opt/ros/jazzy/bin/ros2 launch humanoid_bringup sim.launch.py gui:=false mock:=false rl_live:=true rl_sim:=false rl_display_world:=true rl_display_wall_clock:=f+
+     77 ubuntu    20   0    2816   1884   1772 S   0.0   0.0   0:00.00 /bin/sh -c ruby /opt/ros/jazzy/opt/gz_tools_vendor/bin/gz sim -r -s -v 3 /home/ubuntu/humanoid/install/humanoid_bringup/share/humanoid_bringup/worlds/kinematic_walk_display.sdf +
+     78 ubuntu    20   0  951612  53008  40940 S   0.0   0.7   0:04.16 /opt/ros/jazzy/lib/ros_gz_bridge/parameter_bridge /clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock --ros-args
+    252 ubuntu    20   0  801172  72596  34544 S   0.0   0.9   0:00.92 /usr/bin/python3 -c from ros2cli.daemon.daemonize import main; main() --name ros2-daemon --ros-domain-id 43 --rmw-implementation rmw_fastrtps_cpp
+    329 ubuntu    20   0    9396   5416   3280 R   0.0   0.1   0:00.00 top -b -c -d 5 -n 4 -w 250
+
+top - 05:08:22 up 15:22,  0 user,  load average: 4.31, 2.33, 1.90
+Tasks:  13 total,   3 running,  10 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 33.1 us,  9.9 sy,  0.0 ni, 55.0 id,  0.0 wa,  0.0 hi,  2.0 si,  0.0 st 
+MiB Mem :   7942.8 total,   3715.6 free,   2743.5 used,   1772.5 buff/cache     
+MiB Swap:   8192.0 total,   7890.3 free,    301.7 used.   5199.3 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+     79 ubuntu    20   0 3356384 274420 102516 S 108.4   3.4   0:33.01 gz sim -r -s -v 3 /home/ubuntu/humanoid/install/humanoid_bringup/share/humanoid_bringup/worlds/kinematic_walk_display.sdf
+    345 ubuntu    20   0 1301296 116332  43896 S  92.2   1.4   0:20.79 python3 scripts/rl_display_probe.py docs/results/data/rl_live/display_replay_world/result.json rl_runs/live/diag/stream.npz
+     82 ubuntu    20   0  808132  79632  37416 R  70.7   1.0   0:22.69 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_safety/lib/humanoid_safety/safety_node --ros-args --params-file /tmp/launch_params_3jqctm8j
+     83 ubuntu    20   0 1202724  88336  43212 S  34.7   1.1   0:12.25 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_control/lib/humanoid_control/kinematic_base_node --ros-args --params-file /tmp/launch_params_tzo3ndus
+     81 ubuntu    20   0  801300  72900  35004 R  23.4   0.9   0:08.32 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_control/lib/humanoid_control/mode_manager_node --ros-args --params-file /tmp/launch_params_r9jtmrpc
+     78 ubuntu    20   0  951612  53008  40940 S  14.2   0.7   0:04.87 /opt/ros/jazzy/lib/ros_gz_bridge/parameter_bridge /clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock --ros-args
+     76 ubuntu    20   0  685784  35924  25884 S  11.4   0.4   0:03.85 /opt/ros/jazzy/lib/robot_state_publisher/robot_state_publisher --ros-args --params-file /tmp/launch_params_vly0yzf_
+      1 ubuntu    20   0    1016    700    648 S   0.0   0.0   0:00.05 /sbin/docker-init -- /entrypoint.sh bash -c    cd ~/humanoid; source /opt/ros/jazzy/setup.bash; source install/setup.bash   export HUMANOID_FLAGS=$HOME/humanoid/docs/results/dat+
+      7 ubuntu    20   0    4896   3836   3372 S   0.0   0.0   0:00.02 bash -c    cd ~/humanoid; source /opt/ros/jazzy/setup.bash; source install/setup.bash   export HUMANOID_FLAGS=$HOME/humanoid/docs/results/data/rl_live/display_replay_world/flags+
+     39 ubuntu    20   0  201232  44452  16052 S   0.0   0.5   0:00.76 /usr/bin/python3 /opt/ros/jazzy/bin/ros2 launch humanoid_bringup sim.launch.py gui:=false mock:=false rl_live:=true rl_sim:=false rl_display_world:=true rl_display_wall_clock:=f+
+     77 ubuntu    20   0    2816   1884   1772 S   0.0   0.0   0:00.00 /bin/sh -c ruby /opt/ros/jazzy/opt/gz_tools_vendor/bin/gz sim -r -s -v 3 /home/ubuntu/humanoid/install/humanoid_bringup/share/humanoid_bringup/worlds/kinematic_walk_display.sdf +
+    252 ubuntu    20   0  801172  72596  34544 S   0.0   0.9   0:00.92 /usr/bin/python3 -c from ros2cli.daemon.daemonize import main; main() --name ros2-daemon --ros-domain-id 43 --rmw-implementation rmw_fastrtps_cpp
+    329 ubuntu    20   0    9364   5552   3408 R   0.0   0.1   0:00.00 top -b -c -d 5 -n 4 -w 250
+
+top - 05:08:27 up 15:22,  0 user,  load average: 4.04, 2.31, 1.90
+Tasks:  13 total,   3 running,  10 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 22.0 us,  3.7 sy,  0.0 ni, 69.6 id,  0.0 wa,  0.0 hi,  4.7 si,  0.0 st 
+MiB Mem :   7942.8 total,   3714.2 free,   2744.8 used,   1772.6 buff/cache     
+MiB Swap:   8192.0 total,   7890.3 free,    301.7 used.   5197.9 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+     79 ubuntu    20   0 3356384 274428 102516 S  89.2   3.4   0:37.47 gz sim -r -s -v 3 /home/ubuntu/humanoid/install/humanoid_bringup/share/humanoid_bringup/worlds/kinematic_walk_display.sdf
+    345 ubuntu    20   0 1306416 122560  43896 S  76.4   1.5   0:24.61 python3 scripts/rl_display_probe.py docs/results/data/rl_live/display_replay_world/result.json rl_runs/live/diag/stream.npz
+     82 ubuntu    20   0  808132  79632  37416 R  61.6   1.0   0:25.77 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_safety/lib/humanoid_safety/safety_node --ros-args --params-file /tmp/launch_params_3jqctm8j
+     83 ubuntu    20   0 1202724  88336  43212 R  28.4   1.1   0:13.67 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_control/lib/humanoid_control/kinematic_base_node --ros-args --params-file /tmp/launch_params_tzo3ndus
+     81 ubuntu    20   0  801300  72900  35004 S  18.6   0.9   0:09.25 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_control/lib/humanoid_control/mode_manager_node --ros-args --params-file /tmp/launch_params_r9jtmrpc
+     78 ubuntu    20   0  951612  53008  40940 S  11.2   0.7   0:05.43 /opt/ros/jazzy/lib/ros_gz_bridge/parameter_bridge /clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock --ros-args
+     76 ubuntu    20   0  685784  35924  25884 S   9.2   0.4   0:04.31 /opt/ros/jazzy/lib/robot_state_publisher/robot_state_publisher --ros-args --params-file /tmp/launch_params_vly0yzf_
+      1 ubuntu    20   0    1016    700    648 S   0.0   0.0   0:00.05 /sbin/docker-init -- /entrypoint.sh bash -c    cd ~/humanoid; source /opt/ros/jazzy/setup.bash; source install/setup.bash   export HUMANOID_FLAGS=$HOME/humanoid/docs/results/dat+
+      7 ubuntu    20   0    4896   3836   3372 S   0.0   0.0   0:00.02 bash -c    cd ~/humanoid; source /opt/ros/jazzy/setup.bash; source install/setup.bash   export HUMANOID_FLAGS=$HOME/humanoid/docs/results/data/rl_live/display_replay_world/flags+
+     39 ubuntu    20   0  201232  44452  16052 S   0.0   0.5   0:00.76 /usr/bin/python3 /opt/ros/jazzy/bin/ros2 launch humanoid_bringup sim.launch.py gui:=false mock:=false rl_live:=true rl_sim:=false rl_display_world:=true rl_display_wall_clock:=f+
+     77 ubuntu    20   0    2816   1884   1772 S   0.0   0.0   0:00.00 /bin/sh -c ruby /opt/ros/jazzy/opt/gz_tools_vendor/bin/gz sim -r -s -v 3 /home/ubuntu/humanoid/install/humanoid_bringup/share/humanoid_bringup/worlds/kinematic_walk_display.sdf +
+    252 ubuntu    20   0  801172  72596  34544 S   0.0   0.9   0:00.92 /usr/bin/python3 -c from ros2cli.daemon.daemonize import main; main() --name ros2-daemon --ros-domain-id 43 --rmw-implementation rmw_fastrtps_cpp
+    329 ubuntu    20   0    9364   5552   3408 R   0.0   0.1   0:00.00 top -b -c -d 5 -n 4 -w 250
+
+top - 05:08:32 up 15:22,  0 user,  load average: 4.28, 2.38, 1.92
+Tasks:  13 total,   3 running,  10 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 20.8 us,  3.9 sy,  0.0 ni, 70.2 id,  0.0 wa,  0.0 hi,  5.0 si,  0.0 st 
+MiB Mem :   7942.8 total,   3717.2 free,   2741.8 used,   1772.6 buff/cache     
+MiB Swap:   8192.0 total,   7890.3 free,    301.7 used.   5201.0 avail Mem 
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+     79 ubuntu    20   0 3356384 274428 102516 S  85.4   3.4   0:41.75 gz sim -r -s -v 3 /home/ubuntu/humanoid/install/humanoid_bringup/share/humanoid_bringup/worlds/kinematic_walk_display.sdf
+    345 ubuntu    20   0 1311536 128788  43896 S  74.1   1.6   0:28.32 python3 scripts/rl_display_probe.py docs/results/data/rl_live/display_replay_world/result.json rl_runs/live/diag/stream.npz
+     82 ubuntu    20   0  808132  79632  37416 S  60.3   1.0   0:28.79 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_safety/lib/humanoid_safety/safety_node --ros-args --params-file /tmp/launch_params_3jqctm8j
+     83 ubuntu    20   0 1202724  88336  43212 R  27.5   1.1   0:15.05 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_control/lib/humanoid_control/kinematic_base_node --ros-args --params-file /tmp/launch_params_tzo3ndus
+     81 ubuntu    20   0  801300  72900  35004 R  18.4   0.9   0:10.17 /usr/bin/python3 /home/ubuntu/humanoid/install/humanoid_control/lib/humanoid_control/mode_manager_node --ros-args --params-file /tmp/launch_params_r9jtmrpc
+     78 ubuntu    20   0  951612  53008  40940 S  10.8   0.7   0:05.97 /opt/ros/jazzy/lib/ros_gz_bridge/parameter_bridge /clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock --ros-args
+     76 ubuntu    20   0  685784  35924  25884 S   8.8   0.4   0:04.75 /opt/ros/jazzy/lib/robot_state_publisher/robot_state_publisher --ros-args --params-file /tmp/launch_params_vly0yzf_
+    252 ubuntu    20   0  801172  72596  34544 S   0.2   0.9   0:00.93 /usr/bin/python3 -c from ros2cli.daemon.daemonize import main; main() --name ros2-daemon --ros-domain-id 43 --rmw-implementation rmw_fastrtps_cpp
+      1 ubuntu    20   0    1016    700    648 S   0.0   0.0   0:00.05 /sbin/docker-init -- /entrypoint.sh bash -c    cd ~/humanoid; source /opt/ros/jazzy/setup.bash; source install/setup.bash   export HUMANOID_FLAGS=$HOME/humanoid/docs/results/dat+
+      7 ubuntu    20   0    4896   3836   3372 S   0.0   0.0   0:00.02 bash -c    cd ~/humanoid; source /opt/ros/jazzy/setup.bash; source install/setup.bash   export HUMANOID_FLAGS=$HOME/humanoid/docs/results/data/rl_live/display_replay_world/flags+
+     39 ubuntu    20   0  201232  44452  16052 S   0.0   0.5   0:00.76 /usr/bin/python3 /opt/ros/jazzy/bin/ros2 launch humanoid_bringup sim.launch.py gui:=false mock:=false rl_live:=true rl_sim:=false rl_display_world:=true rl_display_wall_clock:=f+
+     77 ubuntu    20   0    2816   1884   1772 S   0.0   0.0   0:00.00 /bin/sh -c ruby /opt/ros/jazzy/opt/gz_tools_vendor/bin/gz sim -r -s -v 3 /home/ubuntu/humanoid/install/humanoid_bringup/share/humanoid_bringup/worlds/kinematic_walk_display.sdf +
+    329 ubuntu    20   0    9364   5552   3408 R   0.0   0.1   0:00.00 top -b -c -d 5 -n 4 -w 250

@@ -1,0 +1,385 @@
+[INFO] [launch]: All log files can be found below /home/ubuntu/.ros/log/2026-12-02-05-07-42-281579-cbbde744a980-39
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [robot_state_publisher-1]: process started with pid [76]
+[INFO] [gazebo-2]: process started with pid [77]
+[INFO] [parameter_bridge-3]: process started with pid [78]
+[INFO] [create-4]: process started with pid [80]
+[INFO] [mode_manager_node-5]: process started with pid [81]
+[INFO] [safety_node-6]: process started with pid [82]
+[INFO] [kinematic_base_node-7]: process started with pid [83]
+[robot_state_publisher-1] [WARN] [1796188062.846405283] [kdl_parser]: The root link pelvis has an inertia specified in the URDF, but KDL does not support a root link with an inertia.  As a workaround, you can add an extra dummy link to your URDF.
+[robot_state_publisher-1] [INFO] [1796188062.846746979] [robot_state_publisher]: Robot initialized
+[create-4] [INFO] [1796188062.858067947] [ros_gz_sim]: Requesting list of world names.
+[parameter_bridge-3] [INFO] [1796188062.892471821] [ros_gz_bridge]: Creating GZ->ROS Bridge: [/clock (gz.msgs.Clock) -> /clock (rosgraph_msgs/msg/Clock)] (Lazy 0)
+[gazebo-2] [1;32m[Msg] [0m[1;32mGazebo Sim Server v[0m[1;32m8.15.0[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mLoading SDF world file[[0m[1;32m/home/ubuntu/humanoid/install/humanoid_bringup/share/humanoid_bringup/worlds/kinematic_walk_display.sdf[0m[1;32m].[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mServing entity system service on [[0m[1;32m/[0m[1;32mentity/system/add[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mCreate[0m[1;32m service on [[0m[1;32m/world/kinematic_walk/create_multiple[0m[1;32m] (async)[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mCreate[0m[1;32m service on [[0m[1;32m/world/kinematic_walk/create_multiple/blocking[0m[1;32m] (blocking)[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mRemove[0m[1;32m service on [[0m[1;32m/world/kinematic_walk/remove[0m[1;32m] (async)[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mRemove[0m[1;32m service on [[0m[1;32m/world/kinematic_walk/remove/blocking[0m[1;32m] (blocking)[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mPose[0m[1;32m service on [[0m[1;32m/world/kinematic_walk/set_pose[0m[1;32m] (async)[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mPose[0m[1;32m service on [[0m[1;32m/world/kinematic_walk/set_pose/blocking[0m[1;32m] (blocking)[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mPose[0m[1;32m service on [[0m[1;32m/world/kinematic_walk/set_pose_vector[0m[1;32m] (async)[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mPose[0m[1;32m service on [[0m[1;32m/world/kinematic_walk/set_pose_vector/blocking[0m[1;32m] (blocking)[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mLight configuration[0m[1;32m service on [[0m[1;32m/world/kinematic_walk/light_config[0m[1;32m] (async)[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mLight configuration[0m[1;32m service on [[0m[1;32m/world/kinematic_walk/light_config/blocking[0m[1;32m] (blocking)[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mPhysics[0m[1;32m service on [[0m[1;32m/world/kinematic_walk/set_physics[0m[1;32m] (async)[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mPhysics[0m[1;32m service on [[0m[1;32m/world/kinematic_walk/set_physics/blocking[0m[1;32m] (blocking)[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mSphericalCoordinates[0m[1;32m service on [[0m[1;32m/world/kinematic_walk/set_spherical_coordinates[0m[1;32m] (async)[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mSphericalCoordinates[0m[1;32m service on [[0m[1;32m/world/kinematic_walk/set_spherical_coordinates/blocking[0m[1;32m] (blocking)[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mEnable collision[0m[1;32m service on [[0m[1;32m/world/kinematic_walk/enable_collision[0m[1;32m] (async)[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mEnable collision[0m[1;32m service on [[0m[1;32m/world/kinematic_walk/enable_collision/blocking[0m[1;32m] (blocking)[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mDisable collision[0m[1;32m service on [[0m[1;32m/world/kinematic_walk/disable_collision[0m[1;32m] (async)[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mDisable collision[0m[1;32m service on [[0m[1;32m/world/kinematic_walk/disable_collision/blocking[0m[1;32m] (blocking)[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mMaterial[0m[1;32m service on [[0m[1;32m/world/kinematic_walk/visual_config[0m[1;32m] (async)[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mMaterial[0m[1;32m service on [[0m[1;32m/world/kinematic_walk/visual_config/blocking[0m[1;32m] (blocking)[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mMaterial[0m[1;32m service on [[0m[1;32m/world/kinematic_walk/wheel_slip[0m[1;32m] (async)[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mMaterial[0m[1;32m service on [[0m[1;32m/world/kinematic_walk/wheel_slip/blocking[0m[1;32m] (blocking)[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mLoaded level [[0m[1;32mdefault[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mServing world controls on [[0m[1;32m/world/kinematic_walk[0m[1;32m/control], [[0m[1;32m/world/kinematic_walk[0m[1;32m/control/state] and [[0m[1;32m/world/kinematic_walk[0m[1;32m/playback/control][0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mServing GUI information on [[0m[1;32m/world/kinematic_walk[0m[1;32m/[0m[1;32mgui/info[0m[1;32m][0m[1;32m[0m
+[create-4] [INFO] [1796188063.417612607] [ros_gz_sim]: Waiting messages on topic [robot_description].
+[create-4] [INFO] [1796188063.432136417] [ros_gz_sim]: Entity creation successful.
+[INFO] [create-4]: process has finished cleanly [pid 80]
+[INFO] [spawner-8]: process started with pid [181]
+[INFO] [spawner-9]: process started with pid [182]
+[INFO] [spawner-10]: process started with pid [183]
+[INFO] [spawner-11]: process started with pid [184]
+[safety_node-6] [INFO] [1796188063.689245297] [safety_node]: walk gate on (KINEMATIC MVP), max speed (0.3, 0.2, 0.5)
+[safety_node-6] [INFO] [1796188063.730283450] [safety_node]: RL gate on (stage-2 policy -> MuJoCo sim; version A)
+[safety_node-6] [INFO] [1796188063.731811654] [safety_node]: safety node up: blocking all motion until a mode is set
+[kinematic_base_node-7] [INFO] [1796188063.973476259] [kinematic_base_node]: kinematic base up (KINEMATIC MVP: pose set directly, legs locked, no balance)
+[spawner-11] [INFO] [1796188064.279572460] [spawner_leg_trajectory_controller]: waiting for service /controller_manager/list_controllers to become available...
+[gazebo-2] [INFO] [1796188065.268177065] [gz_ros_control]: Loading controller_manager
+[gazebo-2] [INFO] [1796188065.288028639] [controller_manager]: Using ROS clock for triggering controller manager cycles.
+[gazebo-2] [WARN] [1796188065.288115018] [controller_manager]: The resource manager is not yet initialized, will wait for the robot description to initialize it..
+[gazebo-2] [INFO] [1796188065.297162629] [controller_manager]: Subscribing to '/robot_description' topic for robot description.
+[gazebo-2] [WARN] [1796188065.297262382] [gz_ros_control]: Waiting RM to load and initialize hardware...
+[gazebo-2] [WARN] [1796188066.297391941] [controller_manager]: Waiting for data on 'robot_description' topic to finish initialization
+[gazebo-2] [INFO] [1796188066.841166626] [controller_manager]: Received robot description from topic.
+[gazebo-2] [INFO] [1796188066.841307110] [controller_manager]: Enforcing command limits is disabled. Command limits from URDF will be ignored.
+[gazebo-2] [INFO] [1796188066.848953960] [gz_ros_control]: The position_proportional_gain has been set to: 0.1
+[gazebo-2] [INFO] [1796188066.849083952] [gz_ros_control]: Loading joint: left_shoulder_pitch_joint
+[gazebo-2] [INFO] [1796188066.849095981] [gz_ros_control]: 	State:
+[gazebo-2] [INFO] [1796188066.849110488] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1796188066.849131591] [gz_ros_control]: 			 found initial value: 0.000000
+[gazebo-2] [INFO] [1796188066.849144919] [gz_ros_control]: 		 velocity
+[gazebo-2] [INFO] [1796188066.849164824] [gz_ros_control]: 	Command:
+[gazebo-2] [INFO] [1796188066.849171595] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1796188066.849185765] [gz_ros_control]: Loading joint: left_shoulder_roll_joint
+[gazebo-2] [INFO] [1796188066.849190399] [gz_ros_control]: 	State:
+[gazebo-2] [INFO] [1796188066.849193259] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1796188066.849196308] [gz_ros_control]: 			 found initial value: 0.000000
+[gazebo-2] [INFO] [1796188066.849199948] [gz_ros_control]: 		 velocity
+[gazebo-2] [INFO] [1796188066.849202336] [gz_ros_control]: 	Command:
+[gazebo-2] [INFO] [1796188066.849204665] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1796188066.849212124] [gz_ros_control]: Loading joint: left_shoulder_yaw_joint
+[gazebo-2] [INFO] [1796188066.849214853] [gz_ros_control]: 	State:
+[gazebo-2] [INFO] [1796188066.849217207] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1796188066.849219879] [gz_ros_control]: 			 found initial value: 0.000000
+[gazebo-2] [INFO] [1796188066.849222468] [gz_ros_control]: 		 velocity
+[gazebo-2] [INFO] [1796188066.849224856] [gz_ros_control]: 	Command:
+[gazebo-2] [INFO] [1796188066.849227041] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1796188066.849234363] [gz_ros_control]: Loading joint: left_elbow_joint
+[gazebo-2] [INFO] [1796188066.849237154] [gz_ros_control]: 	State:
+[gazebo-2] [INFO] [1796188066.849239394] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1796188066.849241636] [gz_ros_control]: 			 found initial value: 0.000000
+[gazebo-2] [INFO] [1796188066.849244225] [gz_ros_control]: 		 velocity
+[gazebo-2] [INFO] [1796188066.849246634] [gz_ros_control]: 	Command:
+[gazebo-2] [INFO] [1796188066.849248755] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1796188066.849255338] [gz_ros_control]: Loading joint: left_wrist_roll_joint
+[gazebo-2] [INFO] [1796188066.849257869] [gz_ros_control]: 	State:
+[gazebo-2] [INFO] [1796188066.849260183] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1796188066.849265932] [gz_ros_control]: 			 found initial value: 0.000000
+[gazebo-2] [INFO] [1796188066.849268596] [gz_ros_control]: 		 velocity
+[gazebo-2] [INFO] [1796188066.849270927] [gz_ros_control]: 	Command:
+[gazebo-2] [INFO] [1796188066.849273104] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1796188066.849280544] [gz_ros_control]: Loading joint: left_wrist_pitch_joint
+[gazebo-2] [INFO] [1796188066.849283153] [gz_ros_control]: 	State:
+[gazebo-2] [INFO] [1796188066.849285477] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1796188066.849287839] [gz_ros_control]: 			 found initial value: 0.000000
+[gazebo-2] [INFO] [1796188066.849290515] [gz_ros_control]: 		 velocity
+[gazebo-2] [INFO] [1796188066.849292841] [gz_ros_control]: 	Command:
+[gazebo-2] [INFO] [1796188066.849294960] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1796188066.849301703] [gz_ros_control]: Loading joint: left_wrist_yaw_joint
+[gazebo-2] [INFO] [1796188066.849304240] [gz_ros_control]: 	State:
+[gazebo-2] [INFO] [1796188066.849306508] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1796188066.849308737] [gz_ros_control]: 			 found initial value: 0.000000
+[gazebo-2] [INFO] [1796188066.849311384] [gz_ros_control]: 		 velocity
+[gazebo-2] [INFO] [1796188066.849339354] [gz_ros_control]: 	Command:
+[gazebo-2] [INFO] [1796188066.849342192] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1796188066.849349163] [gz_ros_control]: Loading joint: right_shoulder_pitch_joint
+[gazebo-2] [INFO] [1796188066.849351899] [gz_ros_control]: 	State:
+[gazebo-2] [INFO] [1796188066.849354528] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1796188066.849356852] [gz_ros_control]: 			 found initial value: 0.000000
+[gazebo-2] [INFO] [1796188066.849359455] [gz_ros_control]: 		 velocity
+[gazebo-2] [INFO] [1796188066.849361715] [gz_ros_control]: 	Command:
+[gazebo-2] [INFO] [1796188066.849363903] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1796188066.849369914] [gz_ros_control]: Loading joint: right_shoulder_roll_joint
+[gazebo-2] [INFO] [1796188066.849372528] [gz_ros_control]: 	State:
+[gazebo-2] [INFO] [1796188066.849374955] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1796188066.849378638] [gz_ros_control]: 			 found initial value: 0.000000
+[gazebo-2] [INFO] [1796188066.849381274] [gz_ros_control]: 		 velocity
+[gazebo-2] [INFO] [1796188066.849383743] [gz_ros_control]: 	Command:
+[gazebo-2] [INFO] [1796188066.849386047] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1796188066.849393362] [gz_ros_control]: Loading joint: right_shoulder_yaw_joint
+[gazebo-2] [INFO] [1796188066.849395951] [gz_ros_control]: 	State:
+[gazebo-2] [INFO] [1796188066.849398314] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1796188066.849400634] [gz_ros_control]: 			 found initial value: 0.000000
+[gazebo-2] [INFO] [1796188066.849404417] [gz_ros_control]: 		 velocity
+[gazebo-2] [INFO] [1796188066.849408199] [gz_ros_control]: 	Command:
+[gazebo-2] [INFO] [1796188066.849410429] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1796188066.849416522] [gz_ros_control]: Loading joint: right_elbow_joint
+[gazebo-2] [INFO] [1796188066.849419197] [gz_ros_control]: 	State:
+[gazebo-2] [INFO] [1796188066.849421793] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1796188066.849424076] [gz_ros_control]: 			 found initial value: 0.000000
+[gazebo-2] [INFO] [1796188066.849426750] [gz_ros_control]: 		 velocity
+[gazebo-2] [INFO] [1796188066.849428951] [gz_ros_control]: 	Command:
+[gazebo-2] [INFO] [1796188066.849431017] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1796188066.849437278] [gz_ros_control]: Loading joint: right_wrist_roll_joint
+[gazebo-2] [INFO] [1796188066.849439815] [gz_ros_control]: 	State:
+[gazebo-2] [INFO] [1796188066.849442068] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1796188066.849444233] [gz_ros_control]: 			 found initial value: 0.000000
+[gazebo-2] [INFO] [1796188066.849446810] [gz_ros_control]: 		 velocity
+[gazebo-2] [INFO] [1796188066.849449029] [gz_ros_control]: 	Command:
+[gazebo-2] [INFO] [1796188066.849451334] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1796188066.849457612] [gz_ros_control]: Loading joint: right_wrist_pitch_joint
+[gazebo-2] [INFO] [1796188066.849460230] [gz_ros_control]: 	State:
+[gazebo-2] [INFO] [1796188066.849462462] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1796188066.849464598] [gz_ros_control]: 			 found initial value: 0.000000
+[gazebo-2] [INFO] [1796188066.849467120] [gz_ros_control]: 		 velocity
+[gazebo-2] [INFO] [1796188066.849469632] [gz_ros_control]: 	Command:
+[gazebo-2] [INFO] [1796188066.849471866] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1796188066.849478606] [gz_ros_control]: Loading joint: right_wrist_yaw_joint
+[gazebo-2] [INFO] [1796188066.849481125] [gz_ros_control]: 	State:
+[gazebo-2] [INFO] [1796188066.849483718] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1796188066.849485946] [gz_ros_control]: 			 found initial value: 0.000000
+[gazebo-2] [INFO] [1796188066.849488661] [gz_ros_control]: 		 velocity
+[gazebo-2] [INFO] [1796188066.849491117] [gz_ros_control]: 	Command:
+[gazebo-2] [INFO] [1796188066.849493194] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1796188066.849501191] [gz_ros_control]: Loading joint: waist_yaw_joint
+[gazebo-2] [INFO] [1796188066.849506416] [gz_ros_control]: 	State:
+[gazebo-2] [INFO] [1796188066.849508955] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1796188066.849511279] [gz_ros_control]: 			 found initial value: 0.000000
+[gazebo-2] [INFO] [1796188066.849513864] [gz_ros_control]: 		 velocity
+[gazebo-2] [INFO] [1796188066.849516038] [gz_ros_control]: 	Command:
+[gazebo-2] [INFO] [1796188066.849535110] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1796188066.849544373] [gz_ros_control]: Loading joint: waist_roll_joint
+[gazebo-2] [INFO] [1796188066.849548831] [gz_ros_control]: 	State:
+[gazebo-2] [INFO] [1796188066.849551376] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1796188066.849553748] [gz_ros_control]: 			 found initial value: 0.000000
+[gazebo-2] [INFO] [1796188066.849561473] [gz_ros_control]: 		 velocity
+[gazebo-2] [INFO] [1796188066.849563905] [gz_ros_control]: 	Command:
+[gazebo-2] [INFO] [1796188066.849566153] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1796188066.849572536] [gz_ros_control]: Loading joint: waist_pitch_joint
+[gazebo-2] [INFO] [1796188066.849575207] [gz_ros_control]: 	State:
+[gazebo-2] [INFO] [1796188066.849577562] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1796188066.849582556] [gz_ros_control]: 			 found initial value: 0.000000
+[gazebo-2] [INFO] [1796188066.849585219] [gz_ros_control]: 		 velocity
+[gazebo-2] [INFO] [1796188066.849587744] [gz_ros_control]: 	Command:
+[gazebo-2] [INFO] [1796188066.849589823] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1796188066.849597825] [gz_ros_control]: Loading joint: neck_pitch_joint
+[gazebo-2] [INFO] [1796188066.849603668] [gz_ros_control]: 	State:
+[gazebo-2] [INFO] [1796188066.849607808] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1796188066.849611337] [gz_ros_control]: 			 found initial value: 0.000000
+[gazebo-2] [INFO] [1796188066.849615576] [gz_ros_control]: 		 velocity
+[gazebo-2] [INFO] [1796188066.849619434] [gz_ros_control]: 	Command:
+[gazebo-2] [INFO] [1796188066.849623709] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1796188066.849633884] [gz_ros_control]: Loading joint: neck_yaw_joint
+[gazebo-2] [INFO] [1796188066.849638385] [gz_ros_control]: 	State:
+[gazebo-2] [INFO] [1796188066.849642544] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1796188066.849646412] [gz_ros_control]: 			 found initial value: 0.000000
+[gazebo-2] [INFO] [1796188066.849650605] [gz_ros_control]: 		 velocity
+[gazebo-2] [INFO] [1796188066.849654393] [gz_ros_control]: 	Command:
+[gazebo-2] [INFO] [1796188066.849657891] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1796188066.849668091] [gz_ros_control]: Loading joint: left_hip_pitch_joint
+[gazebo-2] [INFO] [1796188066.849672114] [gz_ros_control]: 	State:
+[gazebo-2] [INFO] [1796188066.849675771] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1796188066.849678834] [gz_ros_control]: 			 found initial value: 0.000000
+[gazebo-2] [INFO] [1796188066.849682808] [gz_ros_control]: 		 velocity
+[gazebo-2] [INFO] [1796188066.849690621] [gz_ros_control]: 	Command:
+[gazebo-2] [INFO] [1796188066.849694251] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1796188066.849703316] [gz_ros_control]: Loading joint: left_hip_roll_joint
+[gazebo-2] [INFO] [1796188066.849707398] [gz_ros_control]: 	State:
+[gazebo-2] [INFO] [1796188066.849711149] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1796188066.849716924] [gz_ros_control]: 			 found initial value: 0.000000
+[gazebo-2] [INFO] [1796188066.849720775] [gz_ros_control]: 		 velocity
+[gazebo-2] [INFO] [1796188066.849727903] [gz_ros_control]: 	Command:
+[gazebo-2] [INFO] [1796188066.849731567] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1796188066.849740809] [gz_ros_control]: Loading joint: left_hip_yaw_joint
+[gazebo-2] [INFO] [1796188066.849744848] [gz_ros_control]: 	State:
+[gazebo-2] [INFO] [1796188066.849748642] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1796188066.849752000] [gz_ros_control]: 			 found initial value: 0.000000
+[gazebo-2] [INFO] [1796188066.849756262] [gz_ros_control]: 		 velocity
+[gazebo-2] [INFO] [1796188066.849759825] [gz_ros_control]: 	Command:
+[gazebo-2] [INFO] [1796188066.849763499] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1796188066.849772817] [gz_ros_control]: Loading joint: left_knee_joint
+[gazebo-2] [INFO] [1796188066.849777235] [gz_ros_control]: 	State:
+[gazebo-2] [INFO] [1796188066.849780998] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1796188066.849784550] [gz_ros_control]: 			 found initial value: 0.000000
+[gazebo-2] [INFO] [1796188066.849788555] [gz_ros_control]: 		 velocity
+[gazebo-2] [INFO] [1796188066.849792392] [gz_ros_control]: 	Command:
+[gazebo-2] [INFO] [1796188066.849796300] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1796188066.849806261] [gz_ros_control]: Loading joint: left_ankle_pitch_joint
+[gazebo-2] [INFO] [1796188066.849810538] [gz_ros_control]: 	State:
+[gazebo-2] [INFO] [1796188066.849814372] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1796188066.849818159] [gz_ros_control]: 			 found initial value: 0.000000
+[gazebo-2] [INFO] [1796188066.849822305] [gz_ros_control]: 		 velocity
+[gazebo-2] [INFO] [1796188066.849825845] [gz_ros_control]: 	Command:
+[gazebo-2] [INFO] [1796188066.849829539] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1796188066.849841353] [gz_ros_control]: Loading joint: left_ankle_roll_joint
+[gazebo-2] [INFO] [1796188066.849845596] [gz_ros_control]: 	State:
+[gazebo-2] [INFO] [1796188066.849849720] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1796188066.849853269] [gz_ros_control]: 			 found initial value: 0.000000
+[gazebo-2] [INFO] [1796188066.849867948] [gz_ros_control]: 		 velocity
+[gazebo-2] [INFO] [1796188066.849870684] [gz_ros_control]: 	Command:
+[gazebo-2] [INFO] [1796188066.849872938] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1796188066.849879325] [gz_ros_control]: Loading joint: right_hip_pitch_joint
+[gazebo-2] [INFO] [1796188066.849882122] [gz_ros_control]: 	State:
+[gazebo-2] [INFO] [1796188066.849884794] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1796188066.849886902] [gz_ros_control]: 			 found initial value: 0.000000
+[gazebo-2] [INFO] [1796188066.849889543] [gz_ros_control]: 		 velocity
+[gazebo-2] [INFO] [1796188066.849891729] [gz_ros_control]: 	Command:
+[gazebo-2] [INFO] [1796188066.849893862] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1796188066.849899686] [gz_ros_control]: Loading joint: right_hip_roll_joint
+[gazebo-2] [INFO] [1796188066.849902277] [gz_ros_control]: 	State:
+[gazebo-2] [INFO] [1796188066.849904528] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1796188066.849908949] [gz_ros_control]: 			 found initial value: 0.000000
+[gazebo-2] [INFO] [1796188066.849911629] [gz_ros_control]: 		 velocity
+[gazebo-2] [INFO] [1796188066.849914165] [gz_ros_control]: 	Command:
+[gazebo-2] [INFO] [1796188066.849916371] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1796188066.849922091] [gz_ros_control]: Loading joint: right_hip_yaw_joint
+[gazebo-2] [INFO] [1796188066.849924673] [gz_ros_control]: 	State:
+[gazebo-2] [INFO] [1796188066.849927044] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1796188066.849929152] [gz_ros_control]: 			 found initial value: 0.000000
+[gazebo-2] [INFO] [1796188066.849931700] [gz_ros_control]: 		 velocity
+[gazebo-2] [INFO] [1796188066.849934472] [gz_ros_control]: 	Command:
+[gazebo-2] [INFO] [1796188066.849938486] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1796188066.849943950] [gz_ros_control]: Loading joint: right_knee_joint
+[gazebo-2] [INFO] [1796188066.849946598] [gz_ros_control]: 	State:
+[gazebo-2] [INFO] [1796188066.849949443] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1796188066.849951847] [gz_ros_control]: 			 found initial value: 0.000000
+[gazebo-2] [INFO] [1796188066.849954643] [gz_ros_control]: 		 velocity
+[gazebo-2] [INFO] [1796188066.849956997] [gz_ros_control]: 	Command:
+[gazebo-2] [INFO] [1796188066.849959143] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1796188066.849967546] [gz_ros_control]: Loading joint: right_ankle_pitch_joint
+[gazebo-2] [INFO] [1796188066.849970277] [gz_ros_control]: 	State:
+[gazebo-2] [INFO] [1796188066.849972501] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1796188066.849974758] [gz_ros_control]: 			 found initial value: 0.000000
+[gazebo-2] [INFO] [1796188066.849977334] [gz_ros_control]: 		 velocity
+[gazebo-2] [INFO] [1796188066.849979632] [gz_ros_control]: 	Command:
+[gazebo-2] [INFO] [1796188066.849981741] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1796188066.849988587] [gz_ros_control]: Loading joint: right_ankle_roll_joint
+[gazebo-2] [INFO] [1796188066.849991234] [gz_ros_control]: 	State:
+[gazebo-2] [INFO] [1796188066.849993541] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1796188066.849995693] [gz_ros_control]: 			 found initial value: 0.000000
+[gazebo-2] [INFO] [1796188066.849998219] [gz_ros_control]: 		 velocity
+[gazebo-2] [INFO] [1796188066.850000442] [gz_ros_control]: 	Command:
+[gazebo-2] [INFO] [1796188066.850002591] [gz_ros_control]: 		 position
+[gazebo-2] [INFO] [1796188066.850290084] [controller_manager]: Initialize hardware 'g1_plus_upper_body' 
+[gazebo-2] [WARN] [1796188066.850359523] [controller_manager.hardware_component.system.g1_plus_upper_body]: Executor is not available during hardware component initialization for 'g1_plus_upper_body'. Skipping node creation!
+[gazebo-2] [INFO] [1796188066.850530603] [controller_manager]: Successful initialization of hardware 'g1_plus_upper_body'
+[gazebo-2] [INFO] [1796188066.850873485] [controller_manager]: Activating component 'g1_plus_upper_body'.
+[gazebo-2] [INFO] [1796188066.850893597] [resource_manager]: 'configure' hardware 'g1_plus_upper_body' 
+[gazebo-2] [INFO] [1796188066.850899971] [gz_ros_control]: System Successfully configured!
+[gazebo-2] [INFO] [1796188066.850905404] [resource_manager]: Successful 'configure' of hardware 'g1_plus_upper_body'
+[gazebo-2] [INFO] [1796188066.850919434] [resource_manager]: 'activate' hardware 'g1_plus_upper_body' 
+[gazebo-2] [INFO] [1796188066.850934447] [resource_manager]: Successful 'activate' of hardware 'g1_plus_upper_body'
+[gazebo-2] [WARN] [1796188066.851011201] [controller_manager]: Component 'g1_plus_upper_body' does not have read or write statistics initialized, skipping registration.
+[gazebo-2] [INFO] [1796188066.851031388] [controller_manager]: Resource Manager has been successfully initialized. Starting Controller Manager services...
+[gazebo-2] [ERROR] [1796188067.319893917] [gz_ros_control]: Desired controller update period (0.002 s) is faster than the gazebo simulation period (0.004 s).
+[safety_node-6] [INFO] [1796188067.333422758] [safety_node]: mode -> idle
+[gazebo-2] [INFO] [1796188068.291878077] [controller_manager]: Loading controller : 'leg_trajectory_controller' of type 'joint_trajectory_controller/JointTrajectoryController'
+[gazebo-2] [INFO] [1796188068.291990889] [controller_manager]: Loading controller 'leg_trajectory_controller'
+[gazebo-2] [INFO] [1796188068.310186658] [controller_manager]: Controller 'leg_trajectory_controller' node arguments: --ros-args --params-file /home/ubuntu/humanoid/install/humanoid_control/share/humanoid_control/config/controllers.yaml -p use_sim_time:=true --param use_sim_time:=true 
+[spawner-11] [INFO] [1796188068.391321234] [spawner_leg_trajectory_controller]: Loaded leg_trajectory_controller
+[gazebo-2] [INFO] [1796188068.393753644] [controller_manager]: Configuring controller: 'leg_trajectory_controller'
+[gazebo-2] [INFO] [1796188068.394581046] [leg_trajectory_controller]: No specific joint names are used for command interfaces. Using 'joints' parameter.
+[gazebo-2] [INFO] [1796188068.394683482] [leg_trajectory_controller]: Command interfaces are [position] and state interfaces are [position velocity].
+[gazebo-2] [INFO] [1796188068.394720038] [leg_trajectory_controller]: Using 'splines' interpolation method.
+[gazebo-2] [INFO] [1796188068.411939226] [leg_trajectory_controller]: Goals with partial set of joints are allowed
+[gazebo-2] [INFO] [1796188068.412017594] [leg_trajectory_controller]: Action status changes will be monitored at 20.00 Hz.
+[gazebo-2] [INFO] [1796188068.427580393] [leg_trajectory_controller]: Setting initial scaling factor to 1.000000
+[gazebo-2] [INFO] [1796188068.427653273] [leg_trajectory_controller]: No scaling interface set. This controller will not read speed scaling from the hardware.
+[gazebo-2] [INFO] [1796188068.431896755] [controller_manager]: Activating controllers: [ leg_trajectory_controller ]
+[gazebo-2] [INFO] [1796188068.433480293] [leg_trajectory_controller]: action_execution_timeout is disabled (set to 0.0)
+[gazebo-2] [INFO] [1796188068.433725785] [controller_manager]: Successfully switched controllers!
+[spawner-11] [INFO] [1796188068.438051101] [spawner_leg_trajectory_controller]: Configured and activated leg_trajectory_controller
+[spawner-9] [INFO] [1796188068.589158749] [spawner_upper_body_trajectory_controller]: waiting for service /controller_manager/list_controllers to become available...
+[INFO] [spawner-11]: process has finished cleanly [pid 184]
+[safety_node-6] /usr/lib/python3/dist-packages/numpy/lib/nanfunctions.py:1384: RuntimeWarning: All-NaN slice encountered
+[safety_node-6]   return _nanquantile_unchecked(
+[gazebo-2] [INFO] [1796188069.341361657] [controller_manager]: Loading controller : 'upper_body_trajectory_controller' of type 'joint_trajectory_controller/JointTrajectoryController'
+[gazebo-2] [INFO] [1796188069.341457749] [controller_manager]: Loading controller 'upper_body_trajectory_controller'
+[gazebo-2] [INFO] [1796188069.341918555] [controller_manager]: Controller 'upper_body_trajectory_controller' node arguments: --ros-args --params-file /home/ubuntu/humanoid/install/humanoid_control/share/humanoid_control/config/controllers.yaml -p use_sim_time:=true --param use_sim_time:=true 
+[spawner-9] [INFO] [1796188069.403517060] [spawner_upper_body_trajectory_controller]: Loaded upper_body_trajectory_controller
+[gazebo-2] [INFO] [1796188069.405218915] [controller_manager]: Configuring controller: 'upper_body_trajectory_controller'
+[gazebo-2] [INFO] [1796188069.405631233] [upper_body_trajectory_controller]: No specific joint names are used for command interfaces. Using 'joints' parameter.
+[gazebo-2] [INFO] [1796188069.405668842] [upper_body_trajectory_controller]: Command interfaces are [position] and state interfaces are [position velocity].
+[gazebo-2] [INFO] [1796188069.405707203] [upper_body_trajectory_controller]: Using 'splines' interpolation method.
+[gazebo-2] [INFO] [1796188069.408068938] [upper_body_trajectory_controller]: Goals with partial set of joints are allowed
+[gazebo-2] [INFO] [1796188069.408178414] [upper_body_trajectory_controller]: Action status changes will be monitored at 20.00 Hz.
+[gazebo-2] [INFO] [1796188069.417955180] [upper_body_trajectory_controller]: Setting initial scaling factor to 1.000000
+[gazebo-2] [INFO] [1796188069.418027180] [upper_body_trajectory_controller]: No scaling interface set. This controller will not read speed scaling from the hardware.
+[gazebo-2] [INFO] [1796188069.420949017] [controller_manager]: Activating controllers: [ upper_body_trajectory_controller ]
+[gazebo-2] [INFO] [1796188069.423918010] [controller_manager]: Successfully switched controllers!
+[spawner-9] [INFO] [1796188069.427535581] [spawner_upper_body_trajectory_controller]: Configured and activated upper_body_trajectory_controller
+[spawner-8] [INFO] [1796188069.568390948] [spawner_joint_state_broadcaster]: waiting for service /controller_manager/list_controllers to become available...
+[INFO] [spawner-9]: process has finished cleanly [pid 182]
+[gazebo-2] [1;32m[Msg] [0m[1;32mWorld [[0m[1;32mkinematic_walk[0m[1;32m] initialized with [[0m[1;32m4ms[0m[1;32m] physics profile.[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mServing world SDF generation service on [[0m[1;32m/world/kinematic_walk[0m[1;32m/[0m[1;32mgenerate_world_sdf[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mServing world names on [[0m[1;32m/gazebo/worlds[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mResource path add service on [[0m[1;32m/gazebo/resource_paths/add[0m[1;32m].[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mResource path get service on [[0m[1;32m/gazebo/resource_paths/get[0m[1;32m].[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mResource path resolve service on [[0m[1;32m/gazebo/resource_paths/resolve[0m[1;32m].[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mResource paths published on [[0m[1;32m/gazebo/resource_paths[0m[1;32m].[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mServer control service on [[0m[1;32m/server_control[0m[1;32m].[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mFound no publishers on /stats, adding root stats topic[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mFound no publishers on /clock, adding root clock topic[0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mServing scene information on [[0m[1;32m/world/kinematic_walk[0m[1;32m/[0m[1;32mscene/info[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mServing graph information on [[0m[1;32m/world/kinematic_walk[0m[1;32m/[0m[1;32mscene/graph[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mServing full state on [[0m[1;32m/world/kinematic_walk[0m[1;32m/[0m[1;32mstate[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mServing full state (async) on [[0m[1;32m/world/kinematic_walk[0m[1;32m/[0m[1;32mstate_async[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mPublishing scene information on [[0m[1;32m/world/kinematic_walk/scene/info[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mPublishing entity deletions on [[0m[1;32m/world/kinematic_walk/scene/deletion[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mPublishing state changes on [[0m[1;32m/world/kinematic_walk/state[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mPublishing pose messages on [[0m[1;32m/world/kinematic_walk[0m[1;32m/[0m[1;32mpose/info[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [1;32m[Msg] [0m[1;32mPublishing dynamic pose messages on [[0m[1;32m/world/kinematic_walk[0m[1;32m/[0m[1;32mdynamic_pose/info[0m[1;32m][0m[1;32m[0m
+[gazebo-2] [INFO] [1796188070.572412695] [controller_manager]: Loading controller : 'joint_state_broadcaster' of type 'joint_state_broadcaster/JointStateBroadcaster'
+[gazebo-2] [INFO] [1796188070.572472718] [controller_manager]: Loading controller 'joint_state_broadcaster'
+[gazebo-2] [INFO] [1796188070.576666476] [controller_manager]: Controller 'joint_state_broadcaster' node arguments: --ros-args --params-file /home/ubuntu/humanoid/install/humanoid_control/share/humanoid_control/config/controllers.yaml -p use_sim_time:=true --param use_sim_time:=true 
+[spawner-8] [INFO] [1796188070.603817239] [spawner_joint_state_broadcaster]: Loaded joint_state_broadcaster
+[gazebo-2] [INFO] [1796188070.605611993] [controller_manager]: Configuring controller: 'joint_state_broadcaster'
+[gazebo-2] [INFO] [1796188070.605925341] [joint_state_broadcaster]: 'joints' or 'interfaces' parameter is empty. All available state interfaces will be published
+[gazebo-2] [INFO] [1796188070.616800588] [controller_manager]: Activating controllers: [ joint_state_broadcaster ]
+[gazebo-2] [INFO] [1796188070.618642512] [controller_manager]: Successfully switched controllers!
+[spawner-8] [INFO] [1796188070.623555861] [spawner_joint_state_broadcaster]: Configured and activated joint_state_broadcaster
+[spawner-10] [INFO] [1796188070.789262348] [spawner_upper_body_position_controller]: waiting for service /controller_manager/list_controllers to become available...
+[INFO] [spawner-8]: process has finished cleanly [pid 181]
+[gazebo-2] [INFO] [1796188072.043183726] [controller_manager]: Loading controller : 'upper_body_position_controller' of type 'position_controllers/JointGroupPositionController'
+[gazebo-2] [INFO] [1796188072.043236721] [controller_manager]: Loading controller 'upper_body_position_controller'
+[gazebo-2] [INFO] [1796188072.046746289] [controller_manager]: Controller 'upper_body_position_controller' node arguments: --ros-args --params-file /home/ubuntu/humanoid/install/humanoid_control/share/humanoid_control/config/controllers.yaml -p use_sim_time:=true --param use_sim_time:=true 
+[spawner-10] [INFO] [1796188072.075369406] [spawner_upper_body_position_controller]: Loaded upper_body_position_controller
+[gazebo-2] [INFO] [1796188072.076753530] [controller_manager]: Configuring controller: 'upper_body_position_controller'
+[gazebo-2] [INFO] [1796188072.078026999] [upper_body_position_controller]: configure successful
+[INFO] [spawner-10]: process has finished cleanly [pid 183]
+[kinematic_base_node-7] [INFO] [1796188072.312014302] [kinematic_base_node]: base x +0.00 y +0.00 yaw +0.00; gz set_pose ok 249 fail 1
+[kinematic_base_node-7] [INFO] [1796188077.311033807] [kinematic_base_node]: base x +0.00 y +0.00 yaw +0.00; gz set_pose ok 398 fail 1
+[safety_node-6] [WARN] [1796188079.984740685] [safety_node]: RL gate FALLBACK #1: no fresh stand target for 0.10 s -> PD hold at the last command
+[mode_manager_node-5] [INFO] [1796188080.539993899] [mode_manager]: mode = camera
+[safety_node-6] [INFO] [1796188080.542883540] [safety_node]: mode -> camera
+[kinematic_base_node-7] [INFO] [1796188082.327212288] [kinematic_base_node]: base x -0.05 y -0.01 yaw +0.01; gz set_pose ok 547 fail 1
+[kinematic_base_node-7] [INFO] [1796188087.345295118] [kinematic_base_node]: base x -0.05 y -0.01 yaw +0.02; gz set_pose ok 696 fail 1
+[kinematic_base_node-7] [INFO] [1796188092.351496388] [kinematic_base_node]: base x +0.94 y +0.23 yaw +0.25; gz set_pose ok 844 fail 1
+[kinematic_base_node-7] [INFO] [1796188097.356832359] [kinematic_base_node]: base x +1.93 y +0.48 yaw +0.19; gz set_pose ok 993 fail 1
+[kinematic_base_node-7] [INFO] [1796188102.354171038] [kinematic_base_node]: base x +1.93 y +0.49 yaw +0.17; gz set_pose ok 1141 fail 1
+[kinematic_base_node-7] [INFO] [1796188107.361109291] [kinematic_base_node]: base x +1.93 y +0.49 yaw +0.16; gz set_pose ok 1291 fail 1
+[kinematic_base_node-7] [INFO] [1796188112.371630114] [kinematic_base_node]: base x +1.93 y +0.48 yaw +0.13; gz set_pose ok 1440 fail 1
+[kinematic_base_node-7] [INFO] [1796188117.372238567] [kinematic_base_node]: base x +1.94 y +0.50 yaw +0.09; gz set_pose ok 1588 fail 1
+[mode_manager_node-5] [INFO] [1796188121.027888439] [mode_manager]: stop -> mode idle
+[safety_node-6] [WARN] [1796188121.031772905] [safety_node]: STOP: holding measured pose until a new mode is set
+[safety_node-6] [WARN] [1796188121.082411506] [safety_node]: RL gate FALLBACK #2: no fresh stand target for 0.10 s -> PD hold at the last command
+[kinematic_base_node-7] [INFO] [1796188122.383180560] [kinematic_base_node]: base x +1.95 y +0.50 yaw -0.02; gz set_pose ok 1738 fail 1
+[kinematic_base_node-7] [INFO] [1796188127.383282042] [kinematic_base_node]: base x +1.95 y +0.50 yaw -0.03; gz set_pose ok 1886 fail 1
+[kinematic_base_node-7] [INFO] [1796188132.397892920] [kinematic_base_node]: base x +1.95 y +0.50 yaw -0.04; gz set_pose ok 2034 fail 1

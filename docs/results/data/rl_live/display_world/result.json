@@ -1,0 +1,70 @@
+{
+ "verdict": "DISPLAY PASS",
+ "checks": {
+  "caption": {
+   "pass": true,
+   "value": true
+  },
+  "display_joint_err_p95": {
+   "pass": true,
+   "value": 0.04177843303090455,
+   "n": 12307
+  },
+  "display_base_err_p95": {
+   "pass": true,
+   "value": 0.0005522409466356038,
+   "n": 2539
+  },
+  "neck_violations": {
+   "pass": true,
+   "value": 0
+  },
+  "real_time_factor": {
+   "pass": true,
+   "value": 0.9867838135894834
+  }
+ },
+ "log": [
+  "stack up: mujoco True gazebo joints True gazebo pose True",
+  "mode camera"
+ ],
+ "policy_status": {
+  "no_reference": 605,
+  "ok": 1499,
+  "stopped": 520
+ },
+ "stream_stats": {
+  "mode": "camera",
+  "stopped": true,
+  "gate": {},
+  "walk_gate": {},
+  "leg_gate": {},
+  "rl_gate": {
+   "stand": 1581,
+   "ok": 2019,
+   "rate_limited": 9,
+   "stopped": 2
+  },
+  "rl_display": {
+   "ok": 3387
+  },
+  "target_to_cmd_ms": {
+   "p50": NaN,
+   "p95": NaN,
+   "n": 0
+  }
+ },
+ "caption": "physics: MuJoCo (stock G1, 29 DoF, the policy's training model) | rendering: Gazebo (display only) | G1+ neck moved kinematically (not simulated)",
+ "n": {
+  "gz_js": 12307,
+  "mj_js": 2604,
+  "gz_pose": 2539,
+  "neck_cmds": 2468
+ },
+ "stop_at_s": 40.002434730529785,
+ "not_tested": [
+  "webcam / MediaPipe (synthetic operator stream)",
+  "a walking reference (base pose constant)",
+  "the Gazebo GUI caption overlay (the caption is published on a topic; no on-screen check)"
+ ]
+}

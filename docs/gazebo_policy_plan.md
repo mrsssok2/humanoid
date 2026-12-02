@@ -183,6 +183,11 @@ webcam (Windows) -> MediaPipe -> UDP 9871 -> landmark_bridge_node -> retarget (a
   -> FAIL. Completion drop unchanged (dance 0.183, one segment) -> FAIL. Stand, violations, track after stop, stop
   falls, latency PASS. rl_live_walk_xy cannot change this run (the in-process mock feeds the DEV root velocity
   directly); the flag is exercised only through ROS.
+- **Gazebo RTF solved (INC-0069, time-boxed): the 1 ms physics step of the kinematic world.** Display-only world
+  `worlds/kinematic_walk_display.sdf` (4 ms step, ground without collision; launch `rl_display_world`, default true
+  under rl_live). Replay RTF 0.457 -> 0.999; **display check with the policy: DISPLAY PASS** (RTF 0.987, joint err p95
+  0.042 rad, base err 0.0006 m, neck 0, caption; thresholds unchanged; `docs/results/data/rl_live/display_world/`).
+  Not tested: the on-screen caption; the safety node uses ~90-97 % of one core (Python) during the session.
 - **Known risk, to be measured, not fixed by loosening caps:**
   - The gate rate-limits the policy's leg targets to the safety.yaml caps. Training never did that (the final DEV
     speed_caps value is 0.895: leg targets exceed the caps in most frames), so live balance may suffer.

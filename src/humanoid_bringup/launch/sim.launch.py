@@ -34,7 +34,8 @@ def _setup(context):
     full = kwalk and lc("full_body") == "true"
     legs = kwalk and (lc("leg_animation") == "true" or full or rl)
     fixed_base = "false" if kwalk else lc("fixed_base")
-    world = (os.path.join(get_package_share_directory("humanoid_bringup"), "worlds", "kinematic_walk.sdf")
+    kw_file = "kinematic_walk_display.sdf" if (rl and lc("rl_display_world") == "true") else "kinematic_walk.sdf"
+    world = (os.path.join(get_package_share_directory("humanoid_bringup"), "worlds", kw_file)
              if kwalk else lc("world"))
     sim_time = not mock
     desc = get_package_share_directory("humanoid_description")
@@ -78,7 +79,7 @@ def _setup(context):
                       arguments=["-topic", "robot_description", "-name", "g1_plus", "-z", "0.81" if kwalk else "0.0"])     # kinematic: feet ~1 cm above the floor
         acts.append(create)
         acts.append(RegisterEventHandler(OnProcessExit(target_action=create, on_exit=spawners)))
-    p = {"use_sim_time": sim_time}
+    p = {"use_sim_time": sim_time and not (rl and lc("rl_display_wall_clock") == "true")}   # display nodes off sim time
     acts.append(Node(package="humanoid_control", executable="mode_manager_node", output="screen", parameters=[p]))
     acts.append(Node(package="humanoid_safety", executable="safety_node", output="screen", parameters=[p]))
     if lc("bridge") == "true" and lc("teleop") == "true":
@@ -130,6 +131,10 @@ def generate_launch_description():
                                           "the measured MuJoCo state (needs flag rl_stage2_live + camera_walk_kinematic)"),
         DeclareLaunchArgument("rl_sim", default_value="true",
                               description="false: no MuJoCo sim / policy node (display-only diagnostic: a replayed stream)"),
+        DeclareLaunchArgument("rl_display_world", default_value="true",
+                              description="rl_live: display-only world (4 ms step, ground without collision)"),
+        DeclareLaunchArgument("rl_display_wall_clock", default_value="false",
+                              description="rl_live: safety / mode / base nodes on the wall clock instead of Gazebo sim time"),
         DeclareLaunchArgument("rl_model", default_value="rl_runs/live/g1_v4a.mjb", description="scripts/gen_live_sim_model.py output"),
         DeclareLaunchArgument("rl_policy", default_value="", description="stage-2 policy.json (version A)"),
         DeclareLaunchArgument("rl_defaults", default_value="src/humanoid_rl/config/live_defaults_v4a.json",

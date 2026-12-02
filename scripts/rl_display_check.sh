@@ -10,11 +10,14 @@ cd "$(dirname "$0")/.."
 MODE=gazebo; POLICY=${1:?usage: rl_display_check.sh POLICY_JSON}; SVC=sim
 NAME=humanoid_rl_display_check
 OUT=docs/results/data/rl_live/display
+# DISPLAY_WORLD=true / DISPLAY_WALL=true: RTF diagnostics (launch rl_display_world / rl_display_wall_clock).
+# OUT_SUFFIX=x: results in <out>_x.
 # REPLAY=stream.npz (DIAGNOSTIC): no policy / MuJoCo node; the probe replays a recorded MuJoCo state stream
 # (scripts/rl_record_stream.py) into the safety node's display path, to see whether the display path alone loads Gazebo.
 RL_SIM=true; PROBE_ARGS=""; LOCK_NAME=humanoid:rl_display_check
 if [ -n "${REPLAY:-}" ]; then RL_SIM=false; PROBE_ARGS=$REPLAY; OUT=docs/results/data/rl_live/display_replay; LOCK_NAME=humanoid:rl_display_replay; fi
 RUN_TIMEOUT=${RUN_TIMEOUT:-900}
+OUT=$OUT${OUT_SUFFIX:+_$OUT_SUFFIX}
 mkdir -p "$OUT"
 FLAGS=$OUT/flags.yaml
 python3 - "$FLAGS" <<'EOF'
@@ -62,10 +65,11 @@ echo "== $MODE run (timeout ${RUN_TIMEOUT}s) -> $OUT"
 setsid timeout --kill-after=10 "$RUN_TIMEOUT" docker compose run --rm -T --name "$NAME" "$SVC" bash -c "
   cd ~/humanoid; source /opt/ros/jazzy/setup.bash; source install/setup.bash
   export HUMANOID_FLAGS=\$HOME/humanoid/$FLAGS
-  ros2 launch humanoid_bringup sim.launch.py gui:=false mock:=false rl_live:=true rl_sim:=$RL_SIM teleop:=false bridge:=false brain:=false rl_policy:=$POLICY flags_file:=\$HUMANOID_FLAGS \
+  ros2 launch humanoid_bringup sim.launch.py gui:=false mock:=false rl_live:=true rl_sim:=$RL_SIM rl_display_world:=${DISPLAY_WORLD:-true} rl_display_wall_clock:=${DISPLAY_WALL:-false} teleop:=false bridge:=false brain:=false rl_policy:=$POLICY flags_file:=\$HUMANOID_FLAGS \
     > $OUT/launch.log 2>&1 &
   for i in \$(seq 1 90); do timeout 3 ros2 topic echo --once /joint_states >/dev/null 2>&1 && break; sleep 2; done
   sleep 5
+  (sleep 20; top -b -c -d 5 -n 4 -w 250) > $OUT/top.log 2>&1 &
   ros2 control list_controllers > $OUT/controllers.txt 2>&1
   python3 scripts/rl_display_probe.py $OUT/result.json $PROBE_ARGS; rc=\$?
   kill -INT %1 2>/dev/null; sleep 3; exit \$rc" > "$OUT/console.log" 2>&1 < /dev/null &

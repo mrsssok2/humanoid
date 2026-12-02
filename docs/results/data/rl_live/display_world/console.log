@@ -1,0 +1,8 @@
+ Container humanoid_rl_display_check Creating 
+ Container humanoid_rl_display_check Created 
+PASS caption True
+PASS display_joint_err_p95 0.04177843303090455
+PASS display_base_err_p95 0.0005522409466356038
+PASS neck_violations 0
+PASS real_time_factor 0.9867838135894834
+DISPLAY PASS
