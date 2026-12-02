@@ -17,7 +17,16 @@ mock_session:
   safety_violations_max: 0          # actuator commands outside the limits, or a step above cap / rate_hz (+1e-9)
   track_after_stop_max: 0           # actuator commands from a "track" target after the stop (gate status ok/clamped/rate_limited)
   stop_falls_max: 0                 # stop at 2.0 s into each of the first 10 segments, then 3 s more
-  stop_settle_s_max: 1.0            # stop -> all 29 joints within 0.05 rad of the stand pose (default), no fall (as version B)
+  stop_settle_s_max: 1.0            # stop -> all 29 joints within 0.05 rad of the POLICY'S OWN stand pose AND still, no fall
+  # Test fix 2026-12-02 (user decision, own commit, BEFORE the re-run; 0.05 rad and 1.0 s unchanged). The first run
+  # compared against the nominal default pose; measured after a stop the robot is still but balanced 0.05-0.22 rad off
+  # it (ankles): a balancing humanoid stands where its policy stands, not at the nominal pose. Reference now = the
+  # policy's stand pose measured on the DEV 20 s stand test (mean joint positions over its last 1 s; no stop data);
+  # "still" = every |joint speed| <= the value below. Honest: that speed value was chosen after the stop data (speeds
+  # <= 0.06 rad/s at 3 s, <= 0.003 at 10 s) had been seen; rationale: no joint moving more than the 0.05 rad
+  # position tolerance per second.
+  stop_settle_still_qd_max_rad_s: 0.05
+  stop_settle_reference: policy_stand_pose_dev_stand_20s_last_1s
   policy_latency_p99_ms_max: 20.0   # policy + gate compute per tick (CPU, nice 19)
 display_check:                      # Gazebo renders the MEASURED MuJoCo state (safety node forwards it); 60 s session
   caption_published: true           # /humanoid/display/caption carries the exact CAPTION string

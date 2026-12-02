@@ -2,15 +2,19 @@
 pre-registered in 9f4e9cf). In-process, no ROS: reference frames -> LivePolicyLoop -> RLGate -> sim, as the live nodes.
 
 Spec humanoid_rl.live.mock_session (pure; sim = anything with state() -> SimState and step(targets)):
-  run_segment(sim, loop, gate, names, frames, limits, caps, rate_hz=50.0, n_steps=None, stop_at=None, default=None)
-      -> SegOut(steps, n_ref, fell, completion, violations, track_after_stop, settle_s, gate_counts, lat_ms, xy)
+  run_segment(sim, loop, gate, names, frames, limits, caps, rate_hz=50.0, n_steps=None, stop_at=None, default=None,
+              still_qd=None)
+      -> SegOut(steps, n_ref, fell, completion, violations, track_after_stop, settle_s, gate_counts, lat_ms, xy, qs)
     tick k: state = sim.state(); ref = frames[k] if k < len(frames) else None; stop = (k == stop_at)
       out = loop.tick(state, state.pelvis_z, ref, stop); cmd = gate.step(target, t, out.mode, t, measured, True, stop,
       out.mode == "off"); sim.step(cmd in `names` order). The gate starts from the measured pose (gate.reset).
     n_steps default len(frames); a fall ends the segment. completion = steps survived / n_ref (1.0 when no fall).
     violations: commands outside `limits` or a step above caps / rate_hz + 1e-9 (from the previous command)
     track_after_stop: ticks after the stop whose gate status is ok / clamped / rate_limited with mode "track"
-    settle_s: seconds from the stop until all joints are within 0.05 rad of `default` (None: never / no stop)
+    settle_s: seconds from the stop until all joints are within 0.05 rad of `default` (the reference pose: the script
+      passes the policy's stand pose from the DEV 20 s stand test) AND, when still_qd is given, every |qd| <= still_qd
+      (None: never / no stop). Test fix 2026-12-02 (user decision): reference = the policy's own stand pose + still.
+    qs: the measured joint positions of every tick (the script takes the stand pose from the stand run's last 1 s)
   check(th, gated, ungated, stand, stops, lat_ms, violations) -> {name: {"pass", "value"}} + "verdict" (MOCK PASS | FAIL)
     gated / ungated: {category: mean completion}; stand: (falls, drift_m); stops: [SegOut]
 """
@@ -105,6 +109,38 @@ def test_stop_no_track_after_and_settle():
     assert o.track_after_stop == 0
     assert o.settle_s is not None and 0.0 < o.settle_s <= 0.2 + 1e-9                    # 0.5 rad at 0.1 / tick
     assert np.allclose(sim.cmds[-1], 0.0)
+
+
+class MovingSim(FakeSim):
+    """Joints move at most 0.01 rad / tick toward the command, so qd is reported (0.5 rad/s while moving)."""
+    def state(self):
+        s = super().state()
+        s.qd = getattr(self, "qd", np.zeros(2)).copy()
+        return s
+
+    def step(self, u):
+        self.cmds.append(np.asarray(u, float).copy())
+        d = np.clip(np.asarray(u, float) - self.q, -0.01, 0.01)
+        self.q, self.qd, self.k = self.q + d, d / 0.02, self.k + 1
+
+
+def test_settle_needs_still_and_uses_the_given_reference():
+    from humanoid_rl.live.mock_session import run_segment
+    # reference 0.48: the joints reach |q - 0.48| <= 0.05 while still moving toward 0.5 (target held at 0.5 by stand)
+    class HoldLoop(FakeLoop):
+        def tick(self, state, z, ref, stop):
+            from humanoid_rl.runtime.stage2_policy import LoopOut
+            self.stopped = self.stopped or stop
+            return LoopOut(np.full(2, 0.5), "stand" if self.stopped else "track", "ok")
+    o = run_segment(MovingSim(), HoldLoop(), gate(), NAMES, [0.5] * 10, LIM, CAP, n_steps=100, stop_at=0,
+                    default=np.full(2, 0.48), still_qd=0.05)
+    # tick k reports q = 0.01 (k - 1): q = 0.5 at tick 51, but that state still carries the last step's speed (0.5
+    # rad/s); the first still state is tick 52
+    assert o.settle_s == pytest.approx(52 * 0.02)
+    o2 = run_segment(MovingSim(), HoldLoop(), gate(), NAMES, [0.5] * 10, LIM, CAP, n_steps=100, stop_at=0,
+                     default=np.full(2, 0.48))
+    assert o2.settle_s == pytest.approx(44 * 0.02)         # position only: within 0.05 of 0.48 at q = 0.43 (tick 44)
+    assert len(o.qs) == 100 and np.allclose(o.qs[-1], 0.5)
 
 
 def test_check_verdict():
