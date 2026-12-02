@@ -1051,7 +1051,10 @@ training env, so the policy learns on the commands the robot really receives.
 - `rl_eval_stage2.py --gate-in-env` adds `gate.active_frame_fraction` and `gate.raw_over_speed_frame_fraction`.
 **Metric note (measured 2026-12-02: the env's 29 speed caps == the gate's caps).** Under the gate the evaluator's
 `speed_caps` check measures the GATED command, so it is ~0 BY CONSTRUCTION. It is reported, never counted as evidence
-here. The thresholds file is unchanged; whether a gated speed_caps may ever count as a stage-2 PASS is the user's call.
+here. The thresholds file is unchanged. **User decision (2026-12-02): a gated speed_caps pass must NOT count
+toward stage 2 (it is ~0 by construction); `raw_over_speed_frame_fraction` (the policy's own over-cap requests vs the
+same caps) is the real speed measure, reported for every gated eval next to the stage-2 verdict.** A stage-2 verdict
+computed under the gate is therefore reported with speed_caps marked "gated, not counted", and the raw fraction instead.
 **Arms.** R2a (always): p021M + gate, fine-tune 20M steps. R2b (only if section 27 names an ELIGIBLE v7 checkpoint):
 the p021M recipe from that stage-1 checkpoint (`--base-variant v7x`, its own warm start) + gate, one 20M pilot. Each arm
 needs the user's OK for its rupee amount (measured speed test -> projection -> [y/N]).
