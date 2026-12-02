@@ -996,3 +996,17 @@ tracking, more than one tracking episode. Stop latency was not measured to the m
 at these rates and framings (0.12 rad / 1 s unchanged; not assessed); (3) the only tracking episode fell forward after
 the operator leaned (waist pitch to the 0.52 limit) while the gate rate-limited 78 % of the policy's targets
 (INC-0071, cause not separated; next: CPU replay of the recorded reference with / without the lean and the rate limit).
+**INC-0071 CPU lean replay (2026-12-02, nice 19, no lock; `scripts/rl_webcam_replay.py` -> `run2_replay.json`).** The
+recording keeps only the operator's waist angles (no landmarks, no teleop leg / arm targets), so the replay drives the
+waist from `op_waist` and holds every other joint at the stand pose, 10 s, deterministic:
+
+| condition | falls | time to fall | max forward speed | gate rate-limited |
+|---|---|---|---|---|
+| stand (control) | 0 | - | 0.03 m/s | 3 / 500 |
+| recorded lean | 0 | - | 0.10 m/s | 57 / 500 |
+| waist pitch capped (train p99 = 0.500 rad) | 0 | - | 0.10 m/s | 57 / 500 |
+| rate limit off (diagnostic) | 0 | - | 0.10 m/s | 0 / 500 |
+| live run 2 (for comparison) | 1 | ~5.5 s | 2.16 m/s | 216 / 278 |
+The lean alone does not reproduce the fall. The cap equals the training clip (0.5 rad), so "capped" is identical to
+"recorded" - that condition tested nothing new. Still open: the operator's legs / arms reference and live timing.
+Needed to go further: record the landmark stream in every dry run (then a full-reference replay is possible).
