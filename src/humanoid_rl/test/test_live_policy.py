@@ -171,7 +171,10 @@ def test_safety_node_is_the_only_publisher_of_actuator_commands():
         if "/test/" in str(p):
             continue
         txt = p.read_text()
-        if "create_publisher" in txt and ("RL_ACTUATOR" in txt or "/humanoid/rl/actuator_cmd" in txt):
+        if "create_publisher" not in txt:
+            continue
+        pubs, _ = _publisher_topics(p)                  # the topic argument of each create_publisher call
+        if any("RL_ACTUATOR" in t or "/humanoid/rl/actuator_cmd" in t for t in pubs):
             hits.append(p.relative_to(ROOT).as_posix())
     assert hits == ["src/humanoid_safety/humanoid_safety/safety_node.py"], hits
     sn = (ROOT / "src/humanoid_safety/humanoid_safety/safety_node.py").read_text()
