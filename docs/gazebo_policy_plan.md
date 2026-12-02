@@ -92,7 +92,7 @@ webcam (Windows) -> MediaPipe -> UDP 9871 -> landmark_bridge_node -> retarget (a
   - wz 0.225 vs the 0.20 limit.
 - **Stage-2 quality is unknown** until its DEV and held-out results exist; this plan starts only after them.
 
-## Status of version A (= L1), 2026-12-02: cores + gated parity tests done; no ROS / Gazebo run yet
+## Status of version A (= L1), 2026-12-02: built; first mock session and Gazebo display check both FAIL
 - **Built (tests first: 8e42c8e, wrong-test fix 4bdd70b, code 9dc4c15; flag `rl_stage2_live`, default off):**
   - `runtime/obs_layout.py`: layout 86 + 109 = 195, stock 29 joints in Playground order, neck excluded.
   - `runtime/live_obs.py`: builds the observation in the env's order of operations.
@@ -118,11 +118,29 @@ webcam (Windows) -> MediaPipe -> UDP 9871 -> landmark_bridge_node -> retarget (a
      git-ignored; wrist kp 20 on all 6 wrist actuators checked). Gated parity vs the training backend (warp), 50
      steps from the keyframe (standing + small leg sine): PASSED, measured max |dq| 0.0097 rad (limit 0.05), max
      |dz| 0.0001 m (limit 0.01). Not measured: long horizons, contacts while stepping, the policy in the loop.
-- **Still needs the lock:**
-  4. Gazebo display: the safety node forwards the MEASURED MuJoCo state (plus the neck through the stream gate) to
-     the Gazebo controllers / set_pose, so the "only the safety node drives controllers" rule holds; caption overlay.
-  5. Mock live session (recorded webcam). Its thresholds (step 4) are pre-registered before it runs.
-- **Known risk, to be measured at step 4, not fixed by loosening caps:**
+- **Display path + mock runner built (tests first 2985e74 / fc1ec79, thresholds 9f4e9cf, code 3a85055 / 5691987 / e581558).**
+- **First runs, 2026-12-02 (policy p021M; both FAIL; thresholds unchanged):**
+  - **Mock session** (in-process loop -> RLGate -> CPU MuJoCo, 40 DEV segments, 1 seed, under the lock, nice 19;
+    `docs/results/data/rl_live/mock/result.json`): **MOCK FAIL.**
+    - PASS: stand 20 s 0 falls / 0.048 m; safety violations 0; track after stop 0; stop falls 0; policy p99 0.96 ms.
+    - FAIL completion drop (gated vs ungated, max 0.15): dance 0.183, from one segment (05_02#1 gated 0.27 vs 1.00);
+      side_step 0.12 (05_03#3 gated 0.40) and turn 0.06 pass. Every other category 0.
+    - FAIL stop settle: 0 of 10 stops brought all 29 joints within 0.05 rad of the stand pose within 1 s (none
+      within the 3 s recorded). No fall, and no track target passed after a stop. Not yet measured: the residual
+      deviation per joint (a stepping-in-place stand policy is the leading hypothesis, unconfirmed).
+  - **Display check** (Gazebo + ROS, 60 s, under the lock; `docs/results/data/rl_live/display/`): **DISPLAY FAIL.**
+    - PASS: caption published; neck violations 0.
+    - FAIL: real-time factor 0.082 (min 0.9; earlier Gazebo runs 0.72-0.95), joint err p95 0.193 rad (max 0.05),
+      base err p95 0.038 m (max 0.03).
+    - The policy reported `fallen` on 210 ticks and the gate `fallen` 238 / `blocked` 61: the MuJoCo robot fell
+      in the ROS loop, which the in-process mock (0 falls standing) did not. MuJoCo published only 218 samples
+      (about 5 s of sim time in 60 s wall).
+    - Root causes NOT found yet (no incident record until they are). Hypotheses to test: (a) the ROS hop
+      sim -> policy -> safety node -> sim adds 2-3 ticks of action latency the policy never saw in training;
+      (b) the new nodes on sim time load the machine or Gazebo (4 Python nodes on a 1 kHz /clock).
+  - Not tested: webcam / MediaPipe (DEV mocap and a synthetic stream stand in), the on-screen caption, walking
+    references in Gazebo.
+- **Known risk, to be measured, not fixed by loosening caps:**
   - The gate rate-limits the policy's leg targets to the safety.yaml caps. Training never did that (the final DEV
     speed_caps value is 0.895: leg targets exceed the caps in most frames), so live balance may suffer.
   - The live command lags the reference by one frame, exactly as in training.

@@ -1,0 +1,9 @@
+== waiting for the shared GPU lock (max 0s; 0 = forever): free
+gpu_lock: acquired by humanoid:rl_display_check (pid 755655) after 0 s
+== gazebo run (timeout 900s) -> docs/results/data/rl_live/display
+PASS caption True
+FAIL display_joint_err_p95 0.1925305683214036
+FAIL display_base_err_p95 0.03818915393293107
+PASS neck_violations 0
+FAIL real_time_factor 0.08207411830815299
+exit 1; containers: 

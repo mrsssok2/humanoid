@@ -1,0 +1,238 @@
+{
+ "verdict": "MOCK FAIL",
+ "checks": {
+  "completion_drop": {
+   "pass": false,
+   "value": {
+    "walk": 0.0,
+    "turn": 0.06,
+    "side_step": 0.12,
+    "wave": 0.0,
+    "arm_gestures": 0.0,
+    "squat": 0.0,
+    "lunge": 0.0,
+    "kick": 0.0,
+    "dance": 0.183,
+    "small_hops": 0.0
+   }
+  },
+  "stand_20s": {
+   "pass": true,
+   "value": {
+    "falls": 0,
+    "drift_m": 0.047914370955291156
+   }
+  },
+  "safety_violations": {
+   "pass": true,
+   "value": 0
+  },
+  "track_after_stop": {
+   "pass": true,
+   "value": 0
+  },
+  "stop_falls": {
+   "pass": true,
+   "value": 0
+  },
+  "stop_settle": {
+   "pass": false,
+   "value": null,
+   "n_never": 10
+  },
+  "policy_latency_p99": {
+   "pass": true,
+   "value": 0.958156681226683
+  }
+ },
+ "completion": {
+  "gated": {
+   "walk": 1.0,
+   "turn": 0.9400000000000001,
+   "side_step": 0.8800000000000001,
+   "wave": 1.0,
+   "arm_gestures": 1.0,
+   "squat": 1.0,
+   "lunge": 1.0,
+   "kick": 1.0,
+   "dance": 0.817,
+   "small_hops": 1.0
+  },
+  "ungated": {
+   "walk": 1.0,
+   "turn": 1.0,
+   "side_step": 1.0,
+   "wave": 1.0,
+   "arm_gestures": 1.0,
+   "squat": 1.0,
+   "lunge": 1.0,
+   "kick": 1.0,
+   "dance": 1.0,
+   "small_hops": 1.0
+  }
+ },
+ "policy": "rl_runs/stage2_final_20261201/stage2_v4a/pilot20m_scb/export/policy.json",
+ "policy_sha256": "6f4d0f982c349f1ea5fb9b08e2f7a04ea12fc0f733ae134a593e00b0b864acb2",
+ "model": "rl_runs/live/g1_v4a.mjb",
+ "bank": "rl_runs/stage2_banks_v4a/stage2_v4a/banks/dev.npz",
+ "segments": [
+  "02_01#0",
+  "36_02#0",
+  "05_03#0",
+  "111_37#0",
+  "02_05#0",
+  "136_09#0",
+  "144_11#0",
+  "111_19#0",
+  "05_02#0",
+  "132_25#0",
+  "07_05#0",
+  "36_02#1",
+  "05_03#1",
+  "02_05#1",
+  "136_09#1",
+  "144_11#1",
+  "111_19#1",
+  "05_02#1",
+  "132_25#1",
+  "08_06#0",
+  "36_02#2",
+  "05_03#2",
+  "02_05#2",
+  "69_71#0",
+  "144_11#2",
+  "111_19#2",
+  "05_02#2",
+  "105_01#0",
+  "36_02#3",
+  "05_03#3",
+  "02_05#3",
+  "69_71#1",
+  "144_11#3",
+  "111_19#3",
+  "05_02#3",
+  "105_01#1",
+  "36_02#4",
+  "05_03#4",
+  "02_05#4",
+  "69_71#2"
+ ],
+ "stops": [
+  {
+   "fell": false,
+   "settle_s": null,
+   "track_after_stop": 0,
+   "gate": {
+    "rate_limited": 58,
+    "ok": 42,
+    "stopped": 1,
+    "stand": 149
+   }
+  },
+  {
+   "fell": false,
+   "settle_s": null,
+   "track_after_stop": 0,
+   "gate": {
+    "rate_limited": 3,
+    "ok": 97,
+    "stopped": 1,
+    "stand": 149
+   }
+  },
+  {
+   "fell": false,
+   "settle_s": null,
+   "track_after_stop": 0,
+   "gate": {
+    "rate_limited": 16,
+    "ok": 84,
+    "stopped": 1,
+    "stand": 149
+   }
+  },
+  {
+   "fell": false,
+   "settle_s": null,
+   "track_after_stop": 0,
+   "gate": {
+    "rate_limited": 3,
+    "ok": 97,
+    "stopped": 1,
+    "stand": 149
+   }
+  },
+  {
+   "fell": false,
+   "settle_s": null,
+   "track_after_stop": 0,
+   "gate": {
+    "rate_limited": 3,
+    "ok": 97,
+    "stopped": 1,
+    "stand": 149
+   }
+  },
+  {
+   "fell": false,
+   "settle_s": null,
+   "track_after_stop": 0,
+   "gate": {
+    "rate_limited": 3,
+    "ok": 97,
+    "stopped": 1,
+    "stand": 149
+   }
+  },
+  {
+   "fell": false,
+   "settle_s": null,
+   "track_after_stop": 0,
+   "gate": {
+    "rate_limited": 3,
+    "ok": 97,
+    "stopped": 1,
+    "stand": 149
+   }
+  },
+  {
+   "fell": false,
+   "settle_s": null,
+   "track_after_stop": 0,
+   "gate": {
+    "rate_limited": 3,
+    "ok": 97,
+    "stopped": 1,
+    "stand": 149
+   }
+  },
+  {
+   "fell": false,
+   "settle_s": null,
+   "track_after_stop": 0,
+   "gate": {
+    "rate_limited": 3,
+    "ok": 97,
+    "stopped": 1,
+    "stand": 149
+   }
+  },
+  {
+   "fell": false,
+   "settle_s": null,
+   "track_after_stop": 0,
+   "gate": {
+    "rate_limited": 3,
+    "ok": 97,
+    "stopped": 1,
+    "stand": 149
+   }
+  }
+ ],
+ "not_tested": [
+  "webcam / MediaPipe / retarget front end (DEV mocap stands in for the operator)",
+  "ROS transport and timing",
+  "Gazebo display",
+  "noise / pushes"
+ ]
+}
