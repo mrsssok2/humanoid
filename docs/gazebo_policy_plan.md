@@ -188,6 +188,15 @@ webcam (Windows) -> MediaPipe -> UDP 9871 -> landmark_bridge_node -> retarget (a
   under rl_live). Replay RTF 0.457 -> 0.999; **display check with the policy: DISPLAY PASS** (RTF 0.987, joint err p95
   0.042 rad, base err 0.0006 m, neck 0, caption; thresholds unchanged; `docs/results/data/rl_live/display_world/`).
   Not tested: the on-screen caption; the safety node uses ~90-97 % of one core (Python) during the session.
+- **Walking xy (flag `rl_live_walk_xy`, default off; tests 1d5c352, code 26e4e92):** xy from `/humanoid/base/raw`,
+  yaw / height from pose_request, velocity over the real camera-frame interval. ROS front end with the flag on
+  (synthetic stream; it does not walk, so this shows only that the path runs): 1134 frames, 50 Hz, e2e 1.0 tick, no fall.
+- **Webcam dry run (one command): `scripts/rl_webcam_dryrun.sh`** (`WALK_XY=1` for the walking flag). Under the lock:
+  Gazebo GUI (display world) + MuJoCo + policy + bridge + teleop full body; status line every 2 s (frames, leg
+  visibility, 1 s raw leg-angle spread vs the 0.12 rad calibration limit, calibrated yes/no, mode, policy status);
+  records `record.jsonl` (live_record.py); one stop 12 s before the end. Output git-ignored under
+  `rl_runs/live/webcam/<stamp>/`. Self-test with the synthetic stream (GUI off, 60 s): calibrated at 0.8 s, spread
+  p50 0.024 rad, tracked, stop -> stand. Not tested yet: a real webcam, the GUI.
 - **Known risk, to be measured, not fixed by loosening caps:**
   - The gate rate-limits the policy's leg targets to the safety.yaml caps. Training never did that (the final DEV
     speed_caps value is 0.895: leg targets exceed the caps in most frames), so live balance may suffer.
