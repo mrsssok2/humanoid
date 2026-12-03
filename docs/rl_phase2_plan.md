@@ -1109,3 +1109,27 @@ step 0's completion on the same 40 segments. Applies to future rounds only; the 
   (raw over-speed 0.869 -> 0.863). Whether 20M would reach 0.5x is unknown; 5M moved it 0.7 %.
 
 **Round 3 (user, 2026-12-03): LAST, NOT STARTED.** Candidate: a stronger penalty on the RAW target speed under the gate. Only in the Dec 5-6 buffer, only if time allows; its own pre-registered rule and the user's OK for the amount first. p021M stays until then.
+
+## 30. Round 3: stronger penalty on the RAW target speed under the gate (2026-12-03; user decision; tests 26ebc83 BEFORE the code; rule pre-registered here, BEFORE any run)
+**Why.** Round 2 (section 29) learned to live with the gate but kept asking for over-cap targets (raw over-speed 0.869 ->
+0.863 in 5M). Its only speed signal was the bounded SUMMED excess (sigma 50 rad/s, weight 1): weak and not per joint.
+**Change (flag `--raw-speed-penalty W`, default off, requires `--gate-in-env`):** term `raw_speed_count` = mean over the
+29 joints of 1 - exp(-max(0, raw speed - cap) / 1 rad/s), weight -W, on the RAW (pre-gate) target speed, caps from
+safety.yaml (= the gate's). **W = 2.0** (as v7a). Bounded: at most 2 x dt = 0.04 per step; round-2 eval reward ~0.075 per
+step, so alive still pays (INC-0066). Everything else = round 2 (fine-tune p021M 000021790720, `--gate-in-env --root-track
+--speed-cap-bounded`, v4a, 20M steps, final export only).
+**Baseline B** = p021M under the gate, full DEV, re-measured on the box (round 2 measured 0.869 active, 1 stand fall).
+**STOP 1 (after the 5M smoke; `scripts/stage2_stop1.py` prints the verdict, the user answers y/N), on the SAME 40
+segments as the partial DEV (step 0 = mean over its 3 seeds):** answer N if ANY of
+1. completion in any category falls > 0.15 below step 0's;
+2. the smoke's last eval episode length < 0.5 x its first;
+3. FUTILITY: the smoke's raw over-speed frame fraction > 0.95 x step 0's (less than a 5 % relative drop in 5M).
+STOP 2 = measured cost vs the shared cap.
+**DEV criteria (final export, full DEV 537 x 3, under the gate; user decision 2026-12-02: gated speed_caps never counts).
+C replaces p021M for version A only if ALL hold vs B:**
+1. raw_over_speed_frame_fraction <= 0.5 x B's;
+2. completion in every category >= B's - 0.05;
+3. stand_20s 0 falls, root_drift_per_10s <= B's + 0.05;
+4. joint_rms <= B's + 0.02 rad, keypoint_mpjpe <= B's + 0.01 m.
+Reported, not judged: gate active fraction, the stage-2 verdict (its root_drift check likely still FAILs).
+**Fail -> p021M stays; no round 4.** Held-out only after the user's DEV review (one shot).
