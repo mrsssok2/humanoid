@@ -1107,3 +1107,5 @@ step 0's completion on the same 40 segments. Applies to future rounds only; the 
   (05_03#4: 3/3 -> 0/1) decides it. Under the fixed rule this smoke would NOT have stopped - reported, not acted on.
 - Reading: the fine-tune learns to live with the gate (stand, episode length) but does not yet ask for slower targets
   (raw over-speed 0.869 -> 0.863). Whether 20M would reach 0.5x is unknown; 5M moved it 0.7 %.
+
+**Round 3 (user, 2026-12-03): LAST, NOT STARTED.** Candidate: a stronger penalty on the RAW target speed under the gate. Only in the Dec 5-6 buffer, only if time allows; its own pre-registered rule and the user's OK for the amount first. p021M stays until then.
