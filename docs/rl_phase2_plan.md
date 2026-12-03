@@ -1097,3 +1097,13 @@ partial numbers", but the box runs step 0 on full DEV only, so they do not exist
 partial smoke (40 segments, 1 seed, ~4-5 clips per category) vs full-DEV step 0 (537 x 3), which mixes clip sets. Now:
 step 0's completion on the same 40 segments. Applies to future rounds only; the round-2 N below stands.
 
+**Round-2 R2a RESULT (Vast RTX 4090, $0.399/h, 2026-12-03; commit 2cebb70; `rl_runs/review/r2_20261203/`, tar sha256
+172ed5d4...): STOPPED at STOP 1 (N, rule as written: side_step 0.778 -> 0.6, drop 0.178 > 0.15). No full run. p021M stays.**
+- Baseline B (p021M UNDER the gate, full DEV): gate active 0.869 of frames, stand 20 s 1 FALL / 0.358 m (ungated: 0 /
+  0.275), root_drift 0.654 (ungated 0.548). The gate alone makes p021M worse.
+- Smoke 5M (partial DEV): gate active 0.863 (rule 1 needs <= 0.435: almost no movement in 5M), stand 0 falls / 0.035 m,
+  eval episode length 338 -> 399 rising, 5 categories up.
+- side_step like-for-like (same 5 segments): step 0 11/15 = 0.733 vs smoke 3/5 = 0.6 (drop 0.133); one segment
+  (05_03#4: 3/3 -> 0/1) decides it. Under the fixed rule this smoke would NOT have stopped - reported, not acted on.
+- Reading: the fine-tune learns to live with the gate (stand, episode length) but does not yet ask for slower targets
+  (raw over-speed 0.869 -> 0.863). Whether 20M would reach 0.5x is unknown; 5M moved it 0.7 %.
