@@ -50,7 +50,8 @@ def default_config(variant: str):
                       root_pos=0.0, root_heading=0.0, stand_drift=0.0,   # root tracking: OFF (--root-track)
                       root_pos_lin=0.0, root_heading_lin=0.0,            # linear root penalty: OFF (--root-track-linear)
                       speed_cap_bounded=0.0,                             # bounded speed-cap penalty: OFF (--speed-cap-bounded)
-                      gate=0.0)                                          # safety-gate clamp + rate limit in the env: OFF (--gate-in-env)
+                      gate=0.0,                                          # safety-gate clamp + rate limit in the env: OFF (--gate-in-env)
+                      raw_speed_count=0.0)                               # round 3 raw-speed near-count penalty: OFF (--raw-speed-penalty)                                          # safety-gate clamp + rate limit in the env: OFF (--gate-in-env)
     return cfg
 
 
@@ -174,7 +175,7 @@ class G1TrackEnv(G1LegsJoystick):
         info["ref_xy"], info["ref_yaw"] = q0[0:2], 2.0 * jp.arctan2(q0[6], q0[3])
         metrics = dict(state.metrics)                 # same pytree structure in reset and step (jax requirement)
         for key in ("track_joint", "track_keypoint", "track_height", "speed_cap", "track_root_pos", "track_root_heading",
-                    "stand_drift", "root_pos_err", "root_heading_err", "speed_cap_bounded"):
+                    "stand_drift", "root_pos_err", "root_heading_err", "speed_cap_bounded", "raw_speed_count"):
             metrics[f"reward/{key}"] = jp.zeros(())
         metrics["level"] = jp.ones(())
         state = state.replace(metrics=metrics)
@@ -238,6 +239,7 @@ class G1TrackEnv(G1LegsJoystick):
             "track_height": jp.exp(-jp.square(data.qpos[2] - (h0 + h_ref)) / s["track_height_sigma"] ** 2),
             "speed_cap": jp.sum(jp.maximum(0.0, speed - self._all_caps)),
             "speed_cap_bounded": sc.bounded(jp, jp.sum(jp.maximum(0.0, speed - self._all_caps))),
+            "raw_speed_count": sc.count_excess(jp, speed, self._all_caps),   # raw speed when the gate is on (plan 30)
             **rt.terms(jp, data.qpos[0:2], 2.0 * jp.arctan2(data.qpos[6], data.qpos[3]), info["ref_xy"], info["ref_yaw"],
                        data.qvel[0:2], standing),
         }

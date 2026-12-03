@@ -9,3 +9,10 @@ SIGMA = 50.0                 # rad/s, summed excess over all joints (step-0 mean
 
 def bounded(xp, excess, sigma=SIGMA):
     return 1.0 - xp.exp(-xp.asarray(excess) / sigma)
+
+
+def count_excess(xp, speed, caps, scale=1.0):
+    """Round 3 (plan 30): mean over joints of 1 - exp(-max(0, speed - cap) / scale); per joint, near a count of the
+    joints over their cap, bounded in [0, 1)."""
+    ex = xp.maximum(0.0, xp.asarray(speed) - xp.asarray(caps))
+    return xp.mean(1.0 - xp.exp(-ex / scale))

@@ -118,7 +118,11 @@ def main():
                     help="train under the live RLGate's clamp + rate limit from safety.yaml (default off; INC-0071)")
     ap.add_argument("--init-from-stage2", default=None,
                     help="fine-tune from this stage-2 checkpoint folder (e.g. p021M) instead of the stage-1 warm start")
+    ap.add_argument("--raw-speed-penalty", type=float, default=0.0,
+                    help="round 3: weight of the per-joint raw-speed near-count penalty (needs --gate-in-env; default off)")
     a = ap.parse_args()
+    if a.raw_speed_penalty and not a.gate_in_env:
+        ap.error("--raw-speed-penalty needs --gate-in-env")
     if not a.bank and not a.export_warm_start:
         ap.error("--bank is required for training")
     os.environ.setdefault("XLA_PYTHON_CLIENT_PREALLOCATE", "false")
@@ -167,6 +171,7 @@ def main():
     init_s2 = str(s1.abs_path(a.init_from_stage2)) if a.init_from_stage2 else None
     warm = None if prev or init_s2 else warm_start_checkpoint(a.warm_start)
     meta = {"env": "G1Track", "base_variant": a.base_variant, "gate_in_env": a.gate_in_env,
+            "raw_speed_penalty": a.raw_speed_penalty,
             "init_from_stage2": init_s2, "root_track": a.root_track, "root_track_linear": a.root_track_linear, "speed_cap_bounded": a.speed_cap_bounded, "total": cfg.num_timesteps, "num_envs": cfg.num_envs, "smoke": a.smoke,
             "done_before": done, "warm_start": warm, "bank": a.bank, "devices": [str(d) for d in jax.devices()],
             "started": time.strftime("%Y-%m-%dT%H:%M:%S")}
@@ -187,6 +192,8 @@ def main():
             c.stage2.update(root_pos=0.0, root_heading=0.0, root_pos_lin=-1.0, root_heading_lin=-0.5, stand_drift=-1.0)
         if a.gate_in_env:
             c.stage2.update(gate=1.0)
+        if a.raw_speed_penalty:
+            c.stage2.update(raw_speed_count=-a.raw_speed_penalty)
         return c
 
     env, eval_env = (G1TrackEnv(bank=bank, config=env_config()) for _ in range(2))
@@ -219,7 +226,8 @@ def main():
     exp = json.loads(pj.read_text())
     exp.setdefault("meta", {}).update(base_variant=a.base_variant, root_track=a.root_track,
                                       root_track_linear=a.root_track_linear, speed_cap_bounded=a.speed_cap_bounded,
-                                      gate_in_env=a.gate_in_env, init_from_stage2=init_s2)
+                                      gate_in_env=a.gate_in_env, init_from_stage2=init_s2,
+                                      raw_speed_penalty=a.raw_speed_penalty)
     pj.write_text(json.dumps(exp))
     (ckpt / "DONE").write_text(json.dumps({**meta, "finished": time.strftime("%Y-%m-%dT%H:%M:%S")}))
 

@@ -58,6 +58,7 @@ while [ $# -gt 0 ]; do
     --gate-in-env) TRAIN_EXTRA+=(--gate-in-env); EVAL_EXTRA+=(--gate-in-env); shift ;;   # live gate in the env (INC-0071)
     --init-stage2) INIT_S2=$2; shift 2 ;;   # fine-tune from a stage-2 checkpoint (default: stage-1 warm start)
     --tag) TAG=$2; shift 2 ;;
+    --raw-speed-penalty) TRAIN_EXTRA+=(--raw-speed-penalty "$2"); shift 2 ;;   # round 3 (plan 30; needs --gate-in-env)
     *) echo "unknown argument $1"; exit 2 ;;
   esac
 done
@@ -195,6 +196,7 @@ for name in ("step0/eval_dev", "smoke/eval_dev_partial"):
     r = json.loads((s / name / "result.json").read_text())
     print(f"{name}: {r['verdict']}  failed: {[k for k, v in r['checks'].items() if not v['pass']]}")
 PY
+  "$PY" "$WORK/scripts/stage2_stop1.py" "$S" || true      # plan 30 STOP-1 verdict (same segments); the answer is yours
   read -r -p "Continue to the speed test? [y/N] " ans
   [ "$ans" = y ] || [ "$ans" = Y ] || { destroy "stopped after the smoke run"; exit 0; }
 fi
