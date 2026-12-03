@@ -1072,7 +1072,7 @@ Reported, not judged: raw_over_speed_frame_fraction, gated speed_caps, the stage
 and likely still FAIL on root_drift; stage 2 stays FAIL on the thresholds whatever this rule says).
 R2b, if run, is judged by the same rule; if both pass: lower active fraction, then lower root_drift.
 **Box stop rule.** STOP 1 (after the 5M smoke + partial DEV under the gate): answer N if the smoke's partial-DEV completion
-falls > 0.15 below the step-0 sanity's partial numbers in any category (balance broke, as in INC-0066), or the smoke's
+falls > 0.15 below the step-0 sanity's completion ON THE SAME 40 SEGMENTS (all its seeds) in any category (balance broke, as in INC-0066), or the smoke's
 last `eval/avg_episode_length` (progress.jsonl) is below half of its first. STOP 2 = the measured cost vs the shared cap.
 **Then (only after a PASS and the user's review):** the version-A mock session (thresholds 9f4e9cf, unchanged) with C,
 then live only on the user's say. Held-out: one shot, after the user's DEV review (both sets already seen once).
@@ -1091,3 +1091,9 @@ then live only on the user's say. Held-out: one shot, after the user's DEV revie
 joint_rms 0.194-0.196, keypoint 0.080-0.081 for all. Best speed-cap drop 6 % (v7c, weight -4), at the cost of three
 categories; the path term moved root_drift by at most 0.02. The leg-speed / path rewards in stage 1 do not carry into
 stage 2's step 0 in a useful amount. Arm R2b of section 29 is therefore not run; round 2 = R2a only.
+
+**Rule fix (2026-12-03, own commit, BEFORE any re-run; no threshold change).** The STOP-1 rule said "the step-0 sanity's
+partial numbers", but the box runs step 0 on full DEV only, so they do not exist; the comparison actually made was
+partial smoke (40 segments, 1 seed, ~4-5 clips per category) vs full-DEV step 0 (537 x 3), which mixes clip sets. Now:
+step 0's completion on the same 40 segments. Applies to future rounds only; the round-2 N below stands.
+
