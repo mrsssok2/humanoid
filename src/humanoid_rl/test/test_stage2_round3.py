@@ -39,7 +39,7 @@ def test_count_excess():
     v = count_excess(np, np.array([6.0, 5.0, 10.0, 10.0]), caps)
     assert v == pytest.approx((1 - np.exp(-1.0)) / 4)
     big = count_excess(np, np.array([500.0, 500.0, 0.0, 0.0]), caps)
-    assert 0.49 < big < 0.5
+    assert 0.49 < big <= 0.5                    # exp(-495) underflows to 0.0 in float64: exactly 0.5
 
 
 def test_flags_and_wiring():
