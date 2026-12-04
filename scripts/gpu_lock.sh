@@ -12,7 +12,7 @@
 # never inherit the lock fd. The holder writes LOCK.info (owner, pid, start) only after it got the lock and removes it on release. Waiters block (print
 # the holder every minute); GPU_LOCK_TIMEOUT=S gives up after S seconds (default 0 = wait forever). Nested scripts of the same
 # batch see GPU_LOCK_OWNER_PID (exported) alive and do not wait. DRY_RUN=1 (CPU control-flow tests) never takes the lock.
-GPU_LOCK_VERSION=1
+GPU_LOCK_VERSION=2   # v2 (INC-20261203-11): a holder removes LOCK.info only if it is still ITS own
 GPU_LOCK=${GPU_LOCK:-$HOME/projects/.gpu_lock}
 
 gpu_lock_status() {     # -> prints "free" / "held by OWNER (pid P, since T)"; clears info left by a dead pid
@@ -37,7 +37,7 @@ gpu_lock_acquire() {    # gpu_lock_acquire OWNER [TIMEOUT_S] -> 0 when this proc
   fi
   mkdir -p "$(dirname "$GPU_LOCK")"; touch "$GPU_LOCK"
   flock -o "$GPU_LOCK" sh -c 'printf "owner=%s\npid=%s\nstart=%s\nhost=%s\n" "$1" "$2" "$(date -u +%FT%TZ)" "$(hostname)" > "$3.info.tmp" &&
-      mv "$3.info.tmp" "$3.info"; tail --pid="$2" -f /dev/null; rm -f "$3.info"' _ "$owner" "$me" "$GPU_LOCK" </dev/null >/dev/null 2>&1 &
+      mv "$3.info.tmp" "$3.info"; tail --pid="$2" -f /dev/null; grep -qx "pid=$2" "$3.info" 2>/dev/null && rm -f "$3.info"' _ "$owner" "$me" "$GPU_LOCK" </dev/null >/dev/null 2>&1 &
   holder=$!
   t0=$(date +%s); last=$t0
   sleep 0.1
