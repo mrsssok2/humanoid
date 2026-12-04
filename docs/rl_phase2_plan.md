@@ -1133,3 +1133,7 @@ C replaces p021M for version A only if ALL hold vs B:**
 4. joint_rms <= B's + 0.02 rad, keypoint_mpjpe <= B's + 0.01 m.
 Reported, not judged: gate active fraction, the stage-2 verdict (its root_drift check likely still FAILs).
 **Fail -> p021M stays; no round 4.** Held-out only after the user's DEV review (one shot).
+
+**Round-3 RESULT (2026-12-03, Vast RTX 4090, aad71c5; `docs/results/stage2_round3.md`): STOPPED at STOP 1, NOT ADOPTED.**
+Futility: raw over-speed 0.863 -> 0.851 on the same 40 segments (> 0.95 x). Baseline again 1 stand fall; smoke 0 falls,
+episode length 345 -> 388. p021M stays; no round 4 (rule as written). Thresholds unchanged.

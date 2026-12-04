@@ -51,7 +51,8 @@ Every threshold was written down before its run (`docs/*_thresholds.yaml`, `src/
 | Stage 1 v4a, held-out | **FAIL**: falls 3/350, vy 0.106, wz 0.246, stand drift 0.913 | [plan §27](docs/rl_phase2_plan.md) |
 | Stage 2 p021M (21.8M steps), held-out (1337 segments × 3 seeds) | **FAIL on 2 checks**: root drift 0.477 m/10 s (target 0.30), speed caps 0.895 (target 0). PASS: completion in all 10 categories (0.85–1.00), joint rms 0.175 rad, keypoint 0.071 m, stand 20 s 0 falls | [plan §26](docs/rl_phase2_plan.md) |
 | Stage 1 v7 retrain (speed + path rewards) → stage-2 step 0, DEV | **None eligible**: best speed caps 0.879 (needed ≤ 0.469), best root drift 0.447 (needed ≤ 0.367); p021M kept | [section27](docs/results/data/rl_stage2/section27/summary.json), [plan §27](docs/rl_phase2_plan.md) |
-| Round 2: p021M fine-tuned **under the safety gate** (Vast RTX 4090) | **Stopped at the first checkpoint** by the pre-registered rule (side_step completion 0.778 → 0.6). Baseline under the gate: gate active on 86.9 % of frames, 1 stand fall; after 5M steps 86.3 % (rule needed ≤ 43.5 %). p021M kept; round 3 not started | [plan §29](docs/rl_phase2_plan.md) |
+| Round 2: p021M fine-tuned **under the safety gate** (Vast RTX 4090) | **Stopped at the first checkpoint** by the pre-registered rule (side_step completion 0.778 → 0.6). Baseline under the gate: gate active on 86.9 % of frames, 1 stand fall; after 5M steps 86.3 % (rule needed ≤ 43.5 %). p021M kept | [plan §29](docs/rl_phase2_plan.md) |
+| Round 3: + per-joint penalty on the raw (pre-gate) target speed | **Not adopted**: stopped at the first checkpoint by the pre-registered futility rule (raw over-speed 0.863 → 0.851, needed ≤ 0.820). p021M stays; no round 4 | [round 3](docs/results/stage2_round3.md) |
 | Version A display check (p021M in MuJoCo, Gazebo shows it; Gazebo) | **5/5**: RTF 0.987, display joint err p95 0.042 rad | [display_world](docs/results/data/rl_live/display_world/result.json) |
 | Version A mock session (40 DEV segments, policy → gate → MuJoCo) | **FAIL**, kept as known limits: stop settle 1.1–2.3 s (limit 1.0), dance completion drop 0.183 (limit 0.15); 0 falls after stop, 0 safety violations | [mock](docs/results/data/rl_live/mock/result_r2_settle_fix.json) |
 | Version A webcam dry runs (3 short runs, diagnostic; Live) | Tracking ran once and **fell after ~5.5 s** (operator lean; gate rate-limited 216/278 targets; INC-0071, open). Stop latched every time. Camera 7–10 fps with the Gazebo GUI, 16–18 without | [webcam_dryrun](docs/results/data/rl_live/webcam_dryrun/) |
@@ -118,8 +119,8 @@ measured cost vs a shared ₹1000 cap, two y/N stops), never on the shared lapto
 - **Camera walking is kinematic.** In copy-me mode the base is placed from your feet in a zero-gravity world; nothing
   balances there.
 - **The RL policy is not good enough yet.** Stage 1 and stage 2 both FAIL their held-out checks (above). Live, the
-  policy fell after ~5.5 s in the one webcam run that tracked; the mock session misses two thresholds. Round 2 (training
-  under the gate) was stopped early and did not show the needed change.
+  policy fell after ~5.5 s in the one webcam run that tracked; the mock session misses two thresholds. Rounds 2 and 3 (training
+  under the gate, then with a raw-speed penalty) were both stopped early and did not show the needed change.
 - **Live testing is thin.** Two labelled live tests, both upper-body, both failed; full-body live sessions are
   observations. No labelled live test of full-body v2. Glass-to-joint latency is not measured.
 - **The real LLM fails its accuracy thresholds**; command mode runs on the rule router, and the DEV suite is not
