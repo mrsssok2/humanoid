@@ -9,6 +9,25 @@ goes through one safety filter, and `stop` always wins.** A second track trained
 balance and imitate motion; the best one (p021M) runs live behind the same filter, with documented failures.
 All results below are measured against thresholds written down before each run.
 
+![Python](https://img.shields.io/badge/Python-3-3776AB?logo=python&logoColor=white)
+![ROS 2](https://img.shields.io/badge/ROS_2-Jazzy-22314E?logo=ros&logoColor=white)
+![Gazebo](https://img.shields.io/badge/Gazebo-Harmonic-F58113)
+![MuJoCo](https://img.shields.io/badge/MuJoCo-4.0.1-0B5FFF)
+![JAX](https://img.shields.io/badge/JAX-0.12.1-A8B9CC)
+![Docker](https://img.shields.io/badge/Docker-compose-2496ED?logo=docker&logoColor=white)
+
+## Tech stack
+| Area | What this repo uses |
+|---|---|
+| Robotics / simulation | ROS 2 Jazzy (Docker image `ros:jazzy-ros-base`), Gazebo Harmonic via `ros_gz` (sim + bridge), ros2_control + `gz_ros2_control`, joint trajectory controllers, `robot_state_publisher`, xacro, RViz 2; Unitree G1 description (BSD-3) extended to 31 DoF ("G1+"); MuJoCo 4.0.1 (RL env and live policy node) |
+| Control & planning | Own pure-Python/NumPy cores: URDF forward kinematics + direction-matching IK retargeting, trajectory safety filter (joint limits, speed caps, capsule self-collision), per-tick stop arbiter, kinematic base / gait |
+| Perception | MediaPipe 0.10.14 Holistic (body + hands) and OpenCV 4.10 on Windows, streamed over a custom UDP protocol (HMN1, port 9871) |
+| AI/ML models & training | MuJoCo Playground 0.2.0 (MJX), Brax 0.14.2 PPO, JAX 0.12.1 (CUDA 12), Flax 0.12.12, Optax 0.2.9, Orbax; ONNX 1.23.2 / JSON export for a NumPy MLP runtime; trained on Colab and rented GPUs (Vast.ai) |
+| LLM / agent & voice | Own command graph (guard → rule router or LLM → strict tool validation → act → respond), local LLMs through Ollama (qwen2.5:7b, gemma3:4b; flag off: they failed the DEV thresholds), SQLite teach library; voice = the browser's Web Speech API (dashboard, flag off) |
+| Web / UI | Python stdlib `http.server` + one HTML/JS page (canvas stick figure, token in the URL); Gazebo GUI |
+| Infra & tooling | Docker + Docker Compose, colcon, Bash scripts, a shared GPU lock (`scripts/gpu_lock.sh`), WSL2 + Windows capture app |
+| Testing / evaluation | pytest (host-side, no ROS needed), jsonschema, pre-registered YAML thresholds, held-out test splits, incident log (`docs/incidents/incidents.jsonl`) |
+
 ## Demo
 <p align="center">
   <img src="docs/media/humanoid_copy_me.gif" alt="G1 humanoid in Gazebo copying a person seen by a webcam, driven from the web dashboard" width="720">
