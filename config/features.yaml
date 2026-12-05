@@ -21,3 +21,5 @@ rl_live_walk_xy: false     # version A: the policy takes the operator's walking 
 rl_dryrun_record_landmarks: false  # webcam dry run: record the landmark stream (BODY DATA) to rl_runs/ (git-ignored, never committed); LANDMARKS=1 sets it per run
 rl_stage2_live: false      # Gazebo integration version A: stage-2 policy live, MuJoCo physics (stock G1), Gazebo display only, G1+ neck kinematic; NOT RUN yet (docs/gazebo_policy_plan.md)
 prosthetic_hand_link: false # mirror finger curls to the real 3D-printed hand
+web_ui: false              # local web dashboard (token in the URL): state, stick figure, chat to command mode, teach list, STOP -> /humanoid/stop (scripts/web_ui.sh)
+web_ui_browser_speech: false  # dashboard hold-to-talk via the BROWSER's speech service (Chrome: Google's servers); off = typed commands only

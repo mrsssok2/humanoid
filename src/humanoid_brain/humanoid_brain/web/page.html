@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>G1 humanoid dashboard</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#1d2330; --muted:#6b7280; --line:#e3e6eb; --ok:#1f7a4d; --warn:#b45309; --bad:#b91c1c; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#14171c; --card:#1c2027; --ink:#e7eaf0; --muted:#9aa3b2; --line:#2c323c; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.45 system-ui, sans-serif; background:var(--bg); color:var(--ink); }
+  header { display:flex; gap:16px; align-items:center; padding:12px 20px; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  header h1 { font-size:17px; margin:0; font-weight:600; }
+  .pill { padding:3px 10px; border-radius:999px; border:1px solid var(--line); font-size:13px; }
+  .pill.bad { color:var(--bad); border-color:var(--bad); } .pill.ok { color:var(--ok); border-color:var(--ok); }
+  main { display:grid; grid-template-columns: minmax(300px, 1.2fr) minmax(300px, 1fr); gap:16px; padding:16px 20px 140px; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+  section { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
+  section h2 { font-size:13px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); margin:0 0 10px; }
+  canvas { width:100%; height:auto; display:block; }
+  .note { color:var(--muted); font-size:12.5px; }
+  dl { display:grid; grid-template-columns: max-content 1fr; gap:4px 14px; margin:0; }
+  dt { color:var(--muted); } dd { margin:0; font-variant-numeric: tabular-nums; overflow-wrap:anywhere; }
+  #log { height:200px; overflow-y:auto; border:1px solid var(--line); border-radius:8px; padding:8px; font-size:14px; }
+  #log .me { color:var(--muted); } #log .bot { margin-bottom:6px; }
+  form { display:flex; gap:8px; margin-top:8px; }
+  input[type=text] { flex:1; padding:9px 10px; border-radius:8px; border:1px solid var(--line); background:var(--bg); color:var(--ink); font:inherit; }
+  button { padding:9px 14px; border-radius:8px; border:1px solid var(--line); background:var(--bg); color:var(--ink); font:inherit; cursor:pointer; }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  #talk.on { background:var(--warn); color:#fff; }
+  ul { margin:0; padding-left:18px; }
+  #stop { position:fixed; left:50%; bottom:20px; transform:translateX(-50%); width:min(520px, 90vw); padding:22px;
+          font-size:28px; font-weight:800; letter-spacing:.08em; color:#fff; background:#c81e1e; border:0; border-radius:14px;
+          box-shadow:0 6px 20px rgba(0,0,0,.25); }
+  #stop:active { transform:translateX(-50%) scale(.98); }
+  #err { color:var(--bad); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Unitree G1+ (simulation)</h1>
+  <span class="pill" id="mode">mode: …</span>
+  <span class="pill" id="safe">safety: …</span>
+  <span class="note" id="err"></span>
+</header>
+<main>
+  <section>
+    <h2>What the robot does</h2>
+    <canvas id="fig" width="520" height="520" aria-label="stick figure of the robot's measured joint angles"></canvas>
+    <p class="note">Stick figure from the robot's measured joint angles (front view; base drawn fixed). This stack has no camera image topic.</p>
+  </section>
+  <section>
+    <h2>Robot state</h2>
+    <dl>
+      <dt>Mode</dt><dd id="s_mode">…</dd>
+      <dt>Stopped</dt><dd id="s_stop">…</dd>
+      <dt>Safety (last)</dt><dd id="s_safety">…</dd>
+      <dt>Safety counts</dt><dd id="s_counts">…</dd>
+      <dt>Closest to a limit</dt><dd id="s_margin">…</dd>
+      <dt>Last command</dt><dd id="s_cmd">…</dd>
+    </dl>
+    <h2 style="margin-top:16px">Command</h2>
+    <div id="log" aria-live="polite"></div>
+    <form id="chat">
+      <input type="text" id="text" maxlength="300" placeholder="e.g. wave, play kick, record a move called hop" autocomplete="off">
+      <button type="submit">Send</button>
+      <button type="button" id="talk" disabled title="hold to talk">Hold to talk</button>
+    </form>
+    <p class="note" id="voice_note">Voice is off (flag web_ui_browser_speech).</p>
+    <h2 style="margin-top:16px">Teach library</h2>
+    <ul id="lib"><li class="note">…</li></ul>
+  </section>
+</main>
+<button id="stop" type="button">STOP</button>
+<script>
+const T = new URLSearchParams(location.search).get("t") || "";
+const api = (p) => p + "?t=" + encodeURIComponent(T);
+const $ = (id) => document.getElementById(id);
+function addLog(text, cls) { const d = document.createElement("div"); d.className = cls; d.textContent = text; $("log").appendChild(d); $("log").scrollTop = 1e9; }
+async function stop() {
+  try { await fetch(api("/api/stop"), {method: "POST", body: "{}"}); addLog("STOP sent", "me"); }
+  catch (e) { $("err").textContent = "STOP request failed: " + e; }
+}
+$("stop").addEventListener("click", stop);
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") stop(); });
+async function say(text, source) {
+  addLog("> " + text + (source === "voice" ? " (voice)" : ""), "me");
+  const r = await fetch(api("/api/say"), {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({text})});
+  if (!r.ok) addLog("not sent: " + (await r.json()).error, "bot");
+}
+$("chat").addEventListener("submit", (e) => { e.preventDefault(); const t = $("text").value.trim(); if (t) { say(t, "chat"); $("text").value = ""; } });
+let lastReply = null;
+async function poll() {
+  try {
+    const s = await (await fetch(api("/api/state"))).json();
+    $("err").textContent = "";
+    $("mode").textContent = "mode: " + s.mode; $("s_mode").textContent = s.mode;
+    $("s_stop").textContent = s.stopped ? "YES" : "no";
+    $("safe").textContent = s.stopped ? "STOPPED" : "safety: " + (s.safety.last_status || "no events");
+    $("safe").className = "pill " + (s.stopped || s.safety.last_status === "rejected" ? "bad" : "ok");
+    $("s_safety").textContent = (s.safety.last_status || "–") + (s.safety.last_reason ? " (" + s.safety.last_reason + ")" : "");
+    $("s_counts").textContent = Object.entries(s.safety.counts).map(([k, v]) => k + " " + v).join(", ") || "–";
+    $("s_margin").textContent = s.limit_margin_min_rad == null ? "–" :
+      s.limit_margin_min_rad.toFixed(3) + " rad" + (s.joints_near_limit.length ? " · near: " + s.joints_near_limit.join(", ") : "");
+    $("s_cmd").textContent = s.last_command ? s.last_command.text + " (" + s.last_command.source + ")" : "–";
+    if (s.last_reply && s.last_reply !== lastReply) { lastReply = s.last_reply; addLog(s.last_reply, "bot"); }
+    setupVoice(s.voice);
+    const lines = await (await fetch(api("/api/stick"))).json();
+    draw(lines);
+  } catch (e) { $("err").textContent = "no connection to the robot stack"; }
+}
+function draw(lines) {
+  const c = $("fig"), g = c.getContext("2d"), W = c.width, H = c.height, k = 280;
+  g.clearRect(0, 0, W, H);
+  g.strokeStyle = getComputedStyle(document.body).color; g.lineWidth = 5; g.lineCap = "round"; g.lineJoin = "round";
+  for (const L of lines) { g.beginPath(); L.forEach(([y, z], i) => { const px = W / 2 - y * k, pz = H * 0.55 - z * k; i ? g.lineTo(px, pz) : g.moveTo(px, pz); }); g.stroke(); }
+}
+async function loadLib() {
+  const rows = await (await fetch(api("/api/library"))).json();
+  $("lib").innerHTML = "";
+  if (!rows.length) { const li = document.createElement("li"); li.className = "note"; li.textContent = "no taught moves yet"; $("lib").appendChild(li); }
+  for (const r of rows) { const li = document.createElement("li"); li.textContent = r.name + " — " + r.duration.toFixed(1) + " s (" + r.source + ")"; $("lib").appendChild(li); }
+}
+let voiceReady = false;
+function setupVoice(on) {
+  if (voiceReady || !on) return;
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { $("voice_note").textContent = "This browser has no speech recognition."; return; }
+  voiceReady = true;
+  $("talk").disabled = false;
+  $("voice_note").textContent = "Voice uses your browser's speech service (in Chrome: Google's servers). Hold the button, speak, release.";
+  const rec = new SR(); rec.lang = "en-US"; rec.interimResults = false;
+  rec.onresult = (e) => { const t = e.results[0][0].transcript.trim(); if (t) say(t, "voice"); };
+  const down = () => { $("talk").classList.add("on"); try { rec.start(); } catch (_) {} };
+  const up = () => { $("talk").classList.remove("on"); try { rec.stop(); } catch (_) {} };
+  $("talk").addEventListener("pointerdown", down); $("talk").addEventListener("pointerup", up); $("talk").addEventListener("pointerleave", up);
+}
+poll(); loadLib(); setInterval(poll, 250); setInterval(loadLib, 5000);
+</script>
+</body>
+</html>
