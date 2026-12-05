@@ -137,3 +137,16 @@ def test_flags_node_and_script():
     assert "web_ui" in node and '"127.0.0.1"' in node and "/humanoid/stop" in node
     sh = (ROOT / "scripts/web_ui.sh").read_text()
     assert "gpu_lock_acquire" in sh and "GAZEBO" in sh
+
+
+def test_live_formats_from_the_real_stack():
+    """Added 2026-12-05 after the live check (BEFORE the fix): the safety node reports a stop as status "cancelled" with
+    reason "stopped", and the brain publishes its reply as JSON {"text", "reply", ...}."""
+    from humanoid_brain.web.state import DashboardState
+    s = DashboardState()
+    s.on_event(json.dumps({"id": "t1", "status": "cancelled", "reason": "stopped"}))
+    assert s.snapshot()["stopped"] is True
+    s.on_reply(json.dumps({"text": "wave", "reply": "I started waving but had to stop: stopped.", "claims": []}))
+    assert s.snapshot()["last_reply"] == "I started waving but had to stop: stopped."
+    s.on_reply("plain text reply")
+    assert s.snapshot()["last_reply"] == "plain text reply"
