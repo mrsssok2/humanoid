@@ -9,12 +9,26 @@ goes through one safety filter, and `stop` always wins.** A second track trained
 balance and imitate motion; the best one (p021M) runs live behind the same filter, with documented failures.
 All results below are measured against thresholds written down before each run.
 
+## Demo
 <p align="center">
-  <img src="docs/media/humanoid_copy_me.gif" alt="G1 humanoid in Gazebo copying a person seen by a webcam" width="720">
+  <img src="docs/media/humanoid_copy_me.gif" alt="G1 humanoid in Gazebo copying a person seen by a webcam, driven from the web dashboard" width="720">
 </p>
 
-*Live webcam session (full-body v1). Left: the G1 in Gazebo. Right: the Windows capture app. This motion is
-kinematic: the base is placed, not balanced.*
+*Live webcam copy-me of the whole body in Gazebo, run from the web dashboard. The base is placed from the feet
+(kinematic: nothing balances), and Gazebo ran at about 28 % of real time in this session.*
+
+<p align="center">
+  <img src="docs/media/humanoid_commands.gif" alt="Commands from the dashboard: wave, clap stopped mid-move by STOP, bow" width="720">
+</p>
+
+*Typed commands from the dashboard: wave, then clap stopped mid-move by the STOP button, then bow. Shown at 3× speed.*
+
+<p align="center">
+  <img src="docs/media/humanoid_teach_replay.gif" alt="Teach mode: record a move, then replay it with play one" width="720">
+</p>
+
+*Teach mode: a move is recorded from the webcam and saved as "one", then "play one" replays it through the safety
+filter. The saved clip was only 0.2 s long, so the replay is very short.*
 
 ## Architecture
 ```mermaid
@@ -79,6 +93,7 @@ loop; DEV = development set (used while tuning); Held-out = a set used once, aft
 | Leg-stepping animation + hip sway | Gazebo | **16/17** (0.036 rad from stand after a step; limit 0.03) | [legs1](docs/results/data/legs1/gazebo/result.json) |
 | Teach mode (record, save, list, play, rename, refuse unsafe, stop, delete) | Mock / Gazebo | Mock **8/8**; Gazebo run 1 **8/8** (clip slowed to 76 %), run 2 7/8 (clip 2.7 s > 2.6 s) | [mock](docs/results/data/teach1/mock_run8/result.json), [run 1](docs/results/data/teach1/gazebo_run1/result.json), [run 2](docs/results/data/teach1/gazebo/result.json) |
 | Safety filter: unsafe trajectories, stop, built-in clips | Gazebo | Both unsafe trajectories rejected, nothing sent; stop settled in 0.01 s (limit 0.5); unsafe teach save refused (knee 2.56 > 2.30 rad) | [day1](docs/results/data/day1/summary.txt) |
+| Teach-mode safety refusals (web dashboard session, 2026-12-05) | Live | Two saves refused with the reason shown: waist pitch 0.52 rad > 0.50 limit; elbow 7.2 rad/s > 4.0 rad/s cap. Observed in the session, not a scored test | session observation |
 | Command mode, real LLM (text input, mock robot; DEV suite, not held-out) | Host + Ollama | **FAIL**: qwen2.5:7b 29/37, gemma3:4b 25/37 model-only; both: stop never reached a model, 0 unsafe executions, 0 false claims. LLM stays off; the rule router runs | [voice2](docs/results/data/voice2/) |
 
 ### RL (MuJoCo / MJX), DEV
@@ -103,13 +118,14 @@ loop; DEV = development set (used while tuning); Held-out = a set used once, aft
 | Stage 2 p021M (1337 segments × 3 seeds) | **FAIL on 2 checks**: root drift 0.477 m/10 s (target 0.30), speed caps 0.895 (target 0). PASS: completion 0.85–1.00 in all 10 categories, joint rms 0.175 rad, keypoint 0.071 m, stand 20 s 0 falls | [plan §26](docs/rl_phase2_plan.md) |
 
 ## Honest limits
-- **Camera copy-me is kinematic.** The base is placed from your feet in a zero-gravity world; nothing balances there.
+- **Walking is kinematic.** In camera copy-me the base is placed from your feet in a zero-gravity world; nothing
+  balances there. Physics-based (RL) walking is future work: the RL policy is not good enough yet (below).
 - **The RL policy fails its held-out checks** (drift, speed caps). Live, it fell after ~5.5 s in the one webcam run that
   tracked. Two fine-tuning rounds under the safety gate barely changed the speeds it asks for.
 - **Live testing is thin.** Two labelled live tests (upper body), both failed; full-body live sessions are observations.
   Glass-to-joint latency is not measured (no common clock between Windows and ROS).
-- **Commands are typed.** The real LLM fails its accuracy thresholds on a DEV suite that is not held-out; no
-  speech-to-text has run.
+- **Commands run on the rule router.** The real LLM fails its accuracy thresholds on a DEV suite that is not
+  held-out. Voice exists only through the browser's cloud speech service on the dashboard; no local speech-to-text.
 - **Simulation only.** Gazebo ran below real time in places (RTF 0.46–0.99). No real robot; no finger joints (grip is
   a 0..1 value).
 
@@ -117,9 +133,21 @@ loop; DEV = development set (used while tuning); Held-out = a set used once, aft
 - RL policy that respects the speed caps by design (e.g. action-rate limits in the policy itself, longer training),
   then the version A mock and live tests again.
 - Version B: the policy on Gazebo's own physics ([plan](docs/version_b_plan.md)); needs the Gazebo real-time issue fixed first.
-- Speech-to-text and a held-out command suite; labelled live tests of full-body v2.
+- Physics-based walking with an RL policy that passes its held-out checks (today walking is kinematic).
+- Local speech-to-text (no cloud) and a held-out command suite; labelled live tests of full-body v2.
 
 ## How to run
+**Web dashboard (the easiest way to try it):**
+```bash
+GAZEBO=1 FULL_BODY=1 VOICE=1 scripts/web_ui.sh     # takes the shared GPU lock; prints DASHBOARD_URL http://127.0.0.1:8765/?t=<token>
+```
+Open the printed link in Chrome or Edge on the same machine. The page shows mode, safety status, joints near a limit,
+the last command and a stick figure, plus a chat box (try `wave`, `dance`, `copy me`, `record a move called one`,
+`play one`) and the teach library. **STOP and the Esc key go straight to the safety node** (never through the chat or
+an LLM). Hold-to-talk uses the browser's speech service: in Chrome, Google's servers. For copy-me, run
+`python body_cam.py --camera 0 --host 127.0.0.1` in `windows/` on the same PC and type `copy me`. Without
+`GAZEBO=1` it runs on mock hardware (no Gazebo, no GPU lock). Ctrl-C stops everything.
+
 Host tests (no ROS, no GPU):
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -r requirements-host.txt
