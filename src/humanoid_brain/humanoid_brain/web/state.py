@@ -34,12 +34,17 @@ class DashboardState:
         with self._lock:
             self.last_status, self.last_reason = st, str(d.get("reason", ""))
             self.counts[st] += 1
-            if st == "stopped":
+            if st == "stopped" or self.last_reason == "stopped":   # live: status "cancelled", reason "stopped"
                 self.stopped = True
             elif st in ("accepted", "done"):
                 self.stopped = False
 
     def on_reply(self, text: str):
+        try:                                      # the brain publishes {"text", "reply", "outcome", "claims", ...}
+            d = json.loads(text)
+            text = str(d["reply"]) if isinstance(d, dict) and "reply" in d else text
+        except (ValueError, TypeError):
+            pass
         with self._lock:
             self.last_reply = text
 
