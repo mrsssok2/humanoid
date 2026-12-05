@@ -150,3 +150,13 @@ def test_live_formats_from_the_real_stack():
     assert s.snapshot()["last_reply"] == "I started waving but had to stop: stopped."
     s.on_reply("plain text reply")
     assert s.snapshot()["last_reply"] == "plain text reply"
+
+
+def test_web_ui_script_camera_copy_me():
+    """Added 2026-12-05 BEFORE the fix: copy-me needs the webcam's UDP 9871 published (only 8765 was) and a
+    FULL_BODY=1 option (full-body flags + launch args, as scripts/full_body_check.sh); dashboard port on localhost only."""
+    sh = (ROOT / "scripts/web_ui.sh").read_text()
+    assert '-p "127.0.0.1:9871:9871/udp"' in sh
+    assert '-p "127.0.0.1:$PORT:$PORT"' in sh
+    assert "FULL_BODY" in sh and "camera_full_body=True" in sh and "camera_walk_kinematic=True" in sh
+    assert "full_body:=true kinematic_walk:=true" in sh
